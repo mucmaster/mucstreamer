@@ -1,0 +1,477 @@
+"""The HDMI screen (mucstream_display.py): its pure parts without a screen, its packaging, and, where
+pygame is installed, a render of each screen with SDL's off-screen driver."""
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+MODS = os.path.join(SRC, "src", "mucstream")
+sys.path.insert(0, MODS)
+import mucstream_display as d  # noqa: E402
+import mucstream_netmon as netmon  # noqa: E402
+
+
+def read(*path):
+    with open(os.path.join(SRC, *path), encoding="utf-8") as f:
+        return f.read()
+
+
+class Phrases(unittest.TestCase):
+    def test_bits_are_ascii_msb_first(self):
+        self.assertEqual(d.phrase_bits("A"), [0, 1, 0, 0, 0, 0, 0, 1])
+        self.assertEqual(d.phrase_bits("lo"), [0, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 1, 1, 1])
+        self.assertEqual(len(d.phrase_bits("love is on the pathway to joy")), 29 * 8)
+        self.assertEqual(d.phrase_bits("€"), d.phrase_bits("?"))   # outside Latin-1: one byte, never more
+
+    def test_packaged_phrases(self):
+        self.assertEqual(d.load_phrases([os.path.join(SRC, "data", "phrases")]),
+                         ["love is on the pathway to joy", "the spirit of our creator speaks music"])
+
+    def test_own_phrases_win(self):
+        with tempfile.TemporaryDirectory() as t:
+            mine = os.path.join(t, "mine")
+            with open(mine, "w") as f:
+                f.write("# comment\n\nmusic is love\n")
+            self.assertEqual(d.load_phrases([mine, os.path.join(SRC, "data", "phrases")]), ["music is love"])
+            self.assertEqual(d.load_phrases([os.path.join(t, "missing")]), ["music"])
+
+    def test_bits_fill_the_bar_at_the_end(self):
+        bits = d.phrase_bits("joy")
+        played, _, _ = d.progress_points(bits, 1.0, 0.0, 100, 1100, 50)
+        xs = sorted({round(x, 6) for x, _ in played})
+        self.assertAlmostEqual(xs[-1], 1100)
+        self.assertEqual(len(played), 2 * len(bits) + 2)   # every bit drawn exactly once
+
+
+
+class Wire(unittest.TestCase):
+    """The "wire" progress line: bits travel ahead of the playhead, sound and noise behind it."""
+
+    @staticmethod
+    def levels(line):
+        """The bit values a bits polyline shows, left to right (one per horizontal step)."""
+        out = []
+        for (xa, ya), (xb, yb) in zip(line, line[1:]):
+            if ya == yb and xb > xa and ya != 50:
+                out.append(1 if ya < 50 else 0)
+        return out
+
+    def test_crawl_then_the_whole_phrase(self):
+        bits = d.phrase_bits("joy")
+        ahead, _, _ = d.wire_points(bits, 0.0, 300, 0.0, 100, 1100, 50)
+        self.assertEqual(ahead, [])   # nothing sent yet
+        ahead, _, _ = d.wire_points(bits, d.CRAWL_SECONDS / 2, 1e9, 0.0, 100, 1100, 50)
+        self.assertAlmostEqual(min(x for x, _ in ahead), 600)   # in from the right, halfway across
+        self.assertEqual(max(x for x, _ in ahead), 1100)
+        self.assertEqual(self.levels(ahead), bits[:len(bits) // 2])   # the front carries the first bits
+        ahead, _, _ = d.wire_points(bits, d.CRAWL_SECONDS, 1e9, 0.0, 100, 1100, 50)
+        self.assertEqual(self.levels(ahead), bits)   # the phrase, once, in order
+
+    def test_bits_keep_moving_until_the_music_reaches_them(self):
+        bits = d.phrase_bits("joy")
+        bw = 1000 / len(bits)
+        step = bw / (1000 / d.CRAWL_SECONDS)   # seconds the train takes to move one bit
+        a, _, _ = d.wire_points(bits, 100.0, 1e9, 0.0, 100, 1100, 50)
+        b, _, _ = d.wire_points(bits, 100.0 + step, 1e9, 0.0, 100, 1100, 50)
+        la, lb = self.levels(a), self.levels(b)
+        self.assertEqual(lb[:len(la) - 1], la[1:])   # shifted left by one bit, into the playhead
+        c, _, _ = d.wire_points(bits, 100.0, 1000, 0.0, 100, 1100, 50)
+        self.assertGreaterEqual(min(x for x, _ in c), 100 + 1000 * 0.1 - 1e-6)   # none behind the playhead
+
+    def test_sound_behind_the_playhead_then_noise(self):
+        bits = d.phrase_bits("joy")
+        ahead, burst, noise = d.wire_points(bits, 150.0, 300, 1.0, 100, 1100, 50)
+        p = 600
+        self.assertTrue(all(p - d.BURST_LEN - 1 <= x <= p for seg in burst for x, _ in seg))
+        self.assertTrue(all(x <= p - d.BURST_LEN + 1e-6 for x, _ in noise))
+        self.assertGreater(max(abs(y - 50) for seg in burst for _, y in seg), 10)
+        ahead, burst, noise = d.wire_points(bits, 300.0, 300, 1.0, 100, 1100, 50)
+        self.assertEqual(ahead, [])   # the end: the music has taken every bit
+
+    def test_art_drifts_and_wraps(self):
+        self.assertEqual(d.art_position(0), (d.ART_X, d.ART_Y))
+        last = d.art_position(0)
+        wraps = 0
+        for t in range(1, 4000):
+            x, y = d.art_position(t)
+            self.assertTrue(d.W - d.ART // 2 - d.WRAP <= x < d.W - d.ART // 2)
+            self.assertTrue(d.BOUNCE_Y[0] <= y <= d.BOUNCE_Y[1] and y + d.ART <= d.STRIP_TOP)
+            if x < last[0]:
+                wraps += 1
+                self.assertIn(last[0] - d.WRAP - x, (-2, -3))   # it wraps as it is half off the right edge
+            else:
+                self.assertIn(x - last[0], (2, 3))   # 2.4 px a second
+            last = (x, y)
+        self.assertEqual(wraps, 6)   # a lap of 1580 px takes about 11 minutes
+        self.assertEqual(d.art_position(100, 0)[0], d.ART_X)   # art_speed = 0 holds it still
+
+
+class LogoWave(unittest.TestCase):
+    def test_burst_then_steep_fall(self):
+        icon, wave = d.icon_wave(), d.screen_wave()
+        self.assertEqual([p for p in wave if p[0] <= 14.5], [p for p in icon if p[0] <= 14.5])   # same bits
+        lead = 14.5 + d.WAVE_LEAD
+        ups = [-min(y for x, y in wave if lead + 3 * c <= x < lead + 1.5 + 3 * c) for c in range(5)]   # crests
+        for got, want in zip(ups, d.WAVE_CRESTS):
+            self.assertAlmostEqual(got, want, delta=0.05)
+        self.assertGreater(max(abs(y) for x, y in wave if 33 <= x < 36), 0.8)   # the sustain holds
+        self.assertAlmostEqual(wave[-1][1], 0.0)
+
+
+class IdleDrift(unittest.TestCase):
+    def test_the_nothing_playing_screen_wanders(self):
+        offs = [d.idle_offset(t) for t in range(0, 3600)]
+        xs, ys = {o[0] for o in offs}, {o[1] for o in offs}
+        self.assertEqual((min(xs), max(xs)), (-d.IDLE_DRIFT[0], d.IDLE_DRIFT[0]))
+        self.assertEqual((min(ys), max(ys)), (-d.IDLE_DRIFT[1], d.IDLE_DRIFT[1]))
+        for a, b in zip(offs, offs[1:]):   # slowly: at most a pixel a second each way
+            self.assertLessEqual(max(abs(a[0] - b[0]), abs(a[1] - b[1])), 1)
+        self.assertGreater(len(set(offs)), 500)   # never still for long
+
+
+class Smooth(unittest.TestCase):
+    """What keeps the strip from flickering or jumping on a slow Pi."""
+
+    def test_position_moves_between_readings(self):
+        app = d.App.__new__(d.App)
+        app.polled_at, app.shown_el = 100.0, 0.0
+        now = {"elapsed": 10.0, "duration": 200}
+        self.assertAlmostEqual(app.elapsed(now, True, clock=lambda: 100.25), 10.25)
+        self.assertAlmostEqual(app.elapsed(now, True, clock=lambda: 100.45), 10.45)
+        app.polled_at = 100.5   # a fresh reading a hair behind the clock: hold, don't step back
+        self.assertAlmostEqual(app.elapsed({"elapsed": 10.40, "duration": 200}, True, clock=lambda: 100.5), 10.45)
+        app.polled_at = 101.0   # a seek back is taken at once
+        self.assertAlmostEqual(app.elapsed({"elapsed": 3.0, "duration": 200}, True, clock=lambda: 101.0), 3.0)
+        self.assertAlmostEqual(app.elapsed({"elapsed": 3.0, "duration": 200}, False, clock=lambda: 109.0), 3.0)
+        self.assertAlmostEqual(app.elapsed({"elapsed": 199.9, "duration": 200}, True, clock=lambda: 109.0), 200)
+
+    def test_faint_line_does_not_shimmer(self):
+        a = [d.faint_noise(x, 1.00) for x in range(0, 600, 3)]
+        b = [d.faint_noise(x, 1.20) for x in range(0, 600, 3)]   # a few frames later: the same
+        c = [d.faint_noise(x, 1.30) for x in range(0, 600, 3)]   # renewed 4 times a second
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+        self.assertTrue(all(abs(v) <= 0.8 for v in a))
+
+class Helpers(unittest.TestCase):
+    def test_times(self):
+        self.assertEqual(d.fmt_time(134.9), "2:14")
+        self.assertEqual(d.fmt_time(3725), "1:02:05")
+        self.assertEqual(d.fmt_time(-3), "0:00")
+        self.assertEqual(d.parse_hms("0:05:21.000"), 321)
+        self.assertIsNone(d.parse_hms("junk"))
+        self.assertEqual(d.pretty_format("192000:24:2"), "24 / 192")
+        self.assertEqual(d.pretty_format("44100:16:2"), "16 / 44.1")
+
+    def test_settings(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = os.path.join(t, "display.conf")
+            self.assertEqual(d.read_settings(p), {"title": False, "saver_minutes": 5, "progress": "wire",
+                                                   "art_speed": 2.4, "render": "native"})
+            with open(p, "w") as f:
+                f.write("title = on\nsaver_minutes = 10\nprogress = classic\nart_speed = 5\nrender = scaled\n# x = y\n")
+            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 10, "progress": "classic",
+                                                  "art_speed": 5.0, "render": "scaled"})
+
+    def test_hdmi_status(self):
+        with tempfile.TemporaryDirectory() as t:
+            self.assertFalse(d.hdmi_connected(t))
+            os.makedirs(os.path.join(t, "card1-HDMI-A-1"))
+            with open(os.path.join(t, "card1-HDMI-A-1", "status"), "w") as f:
+                f.write("disconnected\n")
+            self.assertFalse(d.hdmi_connected(t))
+            os.makedirs(os.path.join(t, "card1-HDMI-A-2"))
+            with open(os.path.join(t, "card1-HDMI-A-2", "status"), "w") as f:
+                f.write("connected\n")
+            self.assertTrue(d.hdmi_connected(t))
+
+    def test_didl(self):
+        xml = ('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
+               'xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">'
+               '<item id="1"><dc:title>So What</dc:title><upnp:artist>Miles Davis</upnp:artist>'
+               '<upnp:albumArtURI>http://nas/art.jpg</upnp:albumArtURI>'
+               '<res duration="0:09:22.000" protocolInfo="http-get:*:audio/flac:*">http://nas/1.flac</res>'
+               '</item></DIDL-Lite>')
+        t = d.didl_track(xml)
+        self.assertEqual((t["title"], t["artist"], t["art"], t["duration"], t["uri"]),
+                         ("So What", "Miles Davis", "http://nas/art.jpg", 562, "http://nas/1.flac"))
+        self.assertEqual(d.didl_track(""), {})
+        self.assertEqual(d.didl_track("<not xml"), {})
+
+    def test_ss(self):
+        text = ("0      0      192.0.2.70:43210      151.101.2.1:443\n"
+                "\t cubic wscale:7,7 rto:204 rtt:3.1/1.5 bytes_sent:500 bytes_received:123456 "
+                "segs_in:100 rcv_ooopack:4 rcv_space:14480\n"
+                "0      0      127.0.0.1:6600      127.0.0.1:40000\n"
+                "\t cubic bytes_received:99999999\n")
+        conns = netmon.parse_ss(text)
+        self.assertEqual(conns[0], {"peer": "151.101.2.1:443", "received": 123456, "ooo": 4})
+        self.assertTrue(netmon.is_loopback(conns[1]["peer"]))
+        self.assertFalse(netmon.is_loopback("[2606:4700::1]:443"))
+
+    def test_spotify_event(self):
+        ev = d.spotify_event({"PLAYER_EVENT": "track_changed", "TRACK_ID": "abc", "NAME": "Song",
+                              "ARTISTS": "A\nB", "COVERS": "https://i.scdn.co/image/big\nhttps://i.scdn.co/small",
+                              "DURATION_MS": "200000"})
+        self.assertEqual((ev["name"], ev["artist"], ev["cover"], ev["duration"]),
+                         ("Song", "A, B", "https://i.scdn.co/image/big", 200))
+        self.assertIsNone(d.spotify_event({}))
+        sp = d.Spotify()
+        sp.apply(ev, 100.0)
+        sp.apply(d.spotify_event({"PLAYER_EVENT": "paused", "TRACK_ID": "abc", "POSITION_MS": "5000"}), 101.0)
+        now = sp.snapshot()
+        self.assertEqual((now["state"], now["position"], now["name"]), ("pause", 5.0, "Song"))
+
+
+class StreamHealthColour(unittest.TestCase):
+    good = {"playing": True, "smooth": True, "link_up": True, "signal": -50, "iface": "wlan0",
+            "link_mbps": 300, "need_bps": 1_500_000, "ooo": 0}
+
+    def run_of(self, n, **change):
+        return [dict(self.good)] * (60 - n) + [dict(self.good, **change)] * n
+
+    def test_good(self):
+        self.assertEqual(d.classify([self.good] * 60), "good")
+        self.assertEqual(d.classify([]), "good")
+
+    def test_stall_is_impacted(self):
+        self.assertEqual(d.classify(self.run_of(3, smooth=False)), "impacted")
+        self.assertEqual(d.classify(self.run_of(1, link_up=False)), "impacted")
+
+    def test_warning_signs_are_at_risk(self):
+        self.assertEqual(d.classify(self.run_of(1, smooth=False)), "at risk")   # one hiccup
+        self.assertEqual(d.classify(self.run_of(1, signal=-80)), "at risk")
+        self.assertEqual(d.classify(self.run_of(1, ooo=3)), "at risk")
+        self.assertEqual(d.classify(self.run_of(1, link_mbps=5)), "at risk")    # 2.5 Mb/s usable < 2 x 1.5
+
+    def test_warning_fades_after_30_seconds(self):
+        old = [dict(self.good, signal=-80)] + [dict(self.good)] * 30
+        self.assertEqual(d.classify(old), "good")
+        self.assertEqual(d.classify(old[:-1]), "at risk")
+
+    def test_not_playing_is_not_a_stall(self):
+        self.assertEqual(d.classify(self.run_of(5, playing=False, smooth=False)), "good")
+
+
+
+class SharedSampler(unittest.TestCase):
+    """The screen reads the control service's sampler over a local socket; the connection is its lease."""
+
+    def test_feed(self):
+        h = d.StreamHealth("/nonexistent")
+        h.running.set()
+        wlan = [1000, 100, 0, 3.2, 0, 1, -50, 300]
+        h.feed({"sample": {"wlan0": wlan, "_mpd": [1, 1411, 1], "_music": [180000, 0]}}, iface="wlan0")
+        self.assertEqual(h.state, "good")
+        self.assertEqual(h.figures, {"iface": "wlan0", "signal": -50, "link": 300, "disconnects": 0})
+        self.assertEqual(h.samples[-1]["need_bps"], 1411000)
+        for _ in range(3):
+            h.feed({"sample": {"wlan0": wlan, "_mpd": [1, 1411, 0]}}, iface="wlan0")
+        self.assertEqual(h.state, "impacted")   # mpd stopped keeping time
+        h.feed({"sample": {"wlan0": [0, 0, 0, None, 0, 0, None, None], "_mpd": [1, 1411, 1]}}, iface="wlan0")
+        self.assertEqual(h.figures["disconnects"], 1)
+
+    def test_spotify_rate_from_the_music_connection(self):
+        h = d.StreamHealth("/nonexistent")
+        h.running.set()
+        h.feed({"sample": {"eth0": [0, 0, 0, 1.0, 0, 1, None, 100], "_mpd": [0, 0, 1], "_music": [40000, 5]}},
+               iface="eth0")
+        self.assertEqual(h.samples[-1]["need_bps"], 320000)
+        self.assertEqual(h.state, "at risk")   # out-of-order packets: the server is resending
+
+    def test_lease_follows_the_connection(self):
+        class Monitor:
+            def __init__(self):
+                self.watchers, self.seq = {}, 0
+
+            def watch(self, name):
+                self.watchers[name] = True
+
+            def unwatch(self, name):
+                self.watchers.pop(name, None)
+
+            def since(self, after, name):
+                self.seq += 1
+                return {"seq": self.seq, "audio": "44100:16:2", "other": "",
+                        "samples": [{"eth0": [0, 0, 0, 1.0, 0, 1, None, 1000], "_mpd": [1, 1411, 1]}]}
+
+        import socket
+        import time
+        m = Monitor()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "net", "net.sock")
+            srv = netmon.serve_local(m, path, group="no-such-group-here")
+            try:
+                self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+                c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                c.connect(path)
+                line = json.loads(c.makefile("r").readline())
+                self.assertEqual(line["audio"], "44100:16:2")
+                self.assertIn("_mpd", line["sample"])
+                self.assertEqual(list(m.watchers), [netmon.LOCAL_PREFIX + "1"])
+                c.close()
+                for _ in range(40):
+                    if not m.watchers:
+                        break
+                    time.sleep(0.1)
+                self.assertEqual(m.watchers, {})   # closing the connection ends the lease
+            finally:
+                srv.close()
+
+    def test_the_sampler_pings_nothing(self):
+        src = read("src", "mucstream", "mucstream_netmon.py")
+        self.assertNotIn('"ping"', src)
+        self.assertNotIn("Pinger", src)
+        self.assertFalse(hasattr(netmon, "Pinger"))
+
+
+class Packaging(unittest.TestCase):
+    def test_every_unit_is_installed_enabled_and_removed(self):
+        meson, postinst, prerm = read("meson.build"), read("debian", "mucstreamer.postinst"), \
+            read("debian", "mucstreamer.prerm")
+        for f in os.listdir(os.path.join(SRC, "systemd")):
+            if f.endswith(".service"):
+                self.assertIn(f"systemd/{f}", meson)
+                self.assertIn(f, postinst)
+                self.assertIn(f, prerm)
+
+    def test_display_user_and_groups(self):
+        users = read("systemd", "mucstream.sysusers")
+        self.assertRegex(users, r"(?m)^u mucstream-display ")
+        self.assertRegex(users, r"(?m)^m mucstream-display video$")
+        self.assertRegex(users, r"(?m)^m mucstream-display render$")
+        unit = read("systemd", "mucstream-display.service")
+        self.assertIn("User=mucstream-display", unit)
+        self.assertIn("CPUSchedulingPolicy=idle", unit)
+        self.assertIn("SDL_VIDEODRIVER=kmsdrm", unit)
+
+    def test_never_touches_the_sound_card(self):
+        code = read("src", "mucstream", "mucstream_display.py")
+        self.assertNotRegex(code, r"/dev/snd|alsaaudio|pygame\.mixer\.init|SDL_AUDIODRIVER")
+        self.assertIn("pygame.display.init()", code)   # never pygame.init(), which opens audio too
+
+    def test_depends(self):
+        control = read("debian", "control")
+        for pkg in ("python3-pygame", "libegl1", "libgles2", "libgl1-mesa-dri", "iproute2"):
+            self.assertRegex(control, rf"(?m)^ {re.escape(pkg)},$")
+
+    def test_spotify_hook_port(self):
+        self.assertIn(f'("127.0.0.1", {d.SPOTIFY_PORT})', read("src", "mucstream", "mucstream-spotify-event"))
+
+
+try:
+    import pygame  # noqa: F401
+except ImportError:
+    pygame = None
+
+
+@unittest.skipIf(pygame is None, "pygame not installed")
+class Render(unittest.TestCase):
+    """Each screen drawn once with SDL's off-screen driver; set MUCSTREAM_RENDER_DIR to keep the PNGs."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+        d.FONTS = os.path.join(SRC, "www", "fonts")
+        d.LOGO = os.path.join(SRC, "www", "logo-mark.svg")
+
+        class H:
+            state = "good"
+            figures = {"iface": "wlan0", "signal": -37, "link": 351, "rtt": 3.2, "disconnects": 0}
+        cls.screen = d.Screen(H(), size=(1920, 1080))   # a 1080p TV, drawn at its own size
+        cls.out = os.environ.get("MUCSTREAM_RENDER_DIR")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.screen.close()
+
+    def save(self, name):
+        if self.out:
+            pygame.image.save(self.screen.win, os.path.join(self.out, name + ".png"))
+
+    def test_now_playing(self):
+        sc = self.screen
+        for health in ("good", "at risk", "impacted"):
+            bg = sc.now_playing_background("Artist · Title", (5, -3))
+            sc.win.blit(bg, (0, 0))
+            rect = sc.draw_strip(sc.win, bg, {"duration": 321, "elapsed": 134}, "love is on the pathway to joy",
+                                 3.3, health, True)
+            self.assertEqual(rect.bottom, sc.size[1])
+            self.save("now-playing-" + health.replace(" ", "-"))
+        for el in (4, 40):
+            sc.draw_strip(sc.win, bg, {"duration": 321, "elapsed": el}, "love is on the pathway to joy", 3.3,
+                          "good", True)
+            self.save(f"now-playing-wire-{el}s")
+        sc.draw_strip(sc.win, bg, {"duration": 321, "elapsed": 134}, "love is on the pathway to joy", 3.3,
+                      "good", True, "classic")
+        self.save("now-playing-classic")
+
+    def test_no_art_logo_moves_with_the_art(self):
+        sc = self.screen
+        sc.art = None
+        for pos in ((d.ART_X, d.BOUNCE_Y[0]), (d.W - d.ART // 2 - 1, d.BOUNCE_Y[1]), (-400, d.BOUNCE_Y[0])):
+            bg = sc.now_playing_background("", pos)
+            # Every brass or red pixel of the logo and wave lies inside the brown square.
+            px = pygame.PixelArray(bg)
+            x0, y0 = sc.s(pos[0]), sc.s(pos[1])
+            side = sc.s(d.ART)
+            w, h = bg.get_size()
+            for y in range(0, h, 2):
+                for x in range(0, w, 2):
+                    r, g, b, _ = bg.unmap_rgb(px[x, y])
+                    if max(r, g, b) > 120:
+                        inside = any(x1 <= x < x1 + side for x1 in (x0, x0 + sc.s(d.WRAP)))
+                        self.assertTrue(inside and y0 <= y < y0 + side, (x, y, pos))
+            del px
+
+    def test_strip_drawn_off_screen_in_one_blit(self):
+        sc = self.screen
+        bg = sc.now_playing_background("", (d.ART_X, d.ART_Y))
+        sc.win.blit(bg, (0, 0))
+        rect = sc.draw_strip(sc.win, bg, {"duration": 300, "elapsed": 60}, "joy", 2.0, "good", True)
+        top = sc.win.subsurface(rect).copy()
+        self.assertEqual(pygame.image.tostring(top, "RGB"),
+                         pygame.image.tostring(sc.frame.subsurface(rect), "RGB"))
+        self.assertNotEqual(pygame.image.tostring(top, "RGB"),
+                            pygame.image.tostring(bg.subsurface(rect), "RGB"))   # something was drawn
+
+    def test_black_around_the_art(self):
+        sc = self.screen
+        art = pygame.Surface((600, 600))
+        art.fill((30, 40, 90))
+        pygame.draw.ellipse(art, (240, 200, 150), (180, 150, 240, 300))   # a bright face in the middle
+        sc.fetch_art = lambda url: art
+        sc.art_for = None
+        try:
+            sc.set_art("test")
+            bg = sc.now_playing_background("", (900, 22))
+            w, h = bg.get_size()
+            for x in range(0, int(sc.s(900)), max(1, w // 64)):   # left of the art: no ghost of it
+                for y in range(0, h, max(1, h // 36)):
+                    self.assertEqual(bg.get_at((x, y))[:3], (0, 0, 0), (x, y))
+        finally:
+            del sc.fetch_art
+            sc.art = sc.art_for = None
+
+    def test_idle_and_saver(self):
+        sc = self.screen
+        bg = sc.idle_background(sc.health.figures, "1.29.0", "24 / 192")
+        self.assertEqual(bg.get_at((2, 2))[:3], (0, 0, 0))   # black, like the other screens
+        sc.win.blit(bg, (0, 0))
+        self.save("nothing-playing")
+        sc.saver({"name": "kitchen", "address": "192.0.2.70", "software": "1.29.0",
+                  "services": {"mpd": True, "raspotify": False}}, 700, "")
+        self.save("screen-saver")
+        px = pygame.PixelArray(sc.win)   # the logo's red is on the saver
+        w, h = sc.win.get_size()
+        reds = sum(1 for x in range(0, w, 2) for y in range(0, h, 2)
+                   if (lambda c: c[0] > 100 and c[1] < 60)(sc.win.unmap_rgb(px[x, y])))
+        del px
+        self.assertGreater(reds, 50)
+
+
+if __name__ == "__main__":
+    unittest.main()

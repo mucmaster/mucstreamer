@@ -1,0 +1,278 @@
+"""The control service's local admin socket, for the web settings page.
+
+The web server (mucstream_web.py) runs as the unprivileged user mucstream-web.
+Everything that needs root it asks for here, over a Unix socket that only root
+and that user's group can open. Each request is one JSON line
+{"op": ..., "args": {...}} and gets one JSON line back {"ok": true, ...} or
+{"ok": false, "error": "..."}. Only the operations below exist, so a fault
+in the web server can't do more than the settings page itself can.
+
+The web server checks the browser's certificate in TLS (it must come from this
+streamer's CA) and then asks `auth` whether that certificate is still paired,
+because revocation and the 60-day expiry live here.
+"""
+import base64
+import grp
+import json
+import logging
+import os
+import pwd
+import socket
+import socketserver
+import struct
+import threading
+import time
+
+import mucstream_ca as ca
+import mucstream_music as music
+import mucstream_settings as settings
+import mucstream_webca as webca
+
+SOCKET = os.environ.get("MUCSTREAM_ADMIN_SOCKET", "/run/mucstream-admin/admin.sock")
+WEB_USER = "mucstream-web"
+MAX_REQUEST = 65536
+LOG_UNITS = ["mucstream-control", "mucstream-web", "mucstream-provision", "mucstream-wifiwatch",
+             "mpd", "upmpdcli", "raspotify", "qobuz-proxy", "NetworkManager"]
+log = logging.getLogger("mucstream-admin")
+
+
+class Failure(Exception):
+    pass
+
+
+def _phone_list(me=None):
+    return [{"id": k, "name": v.get("name", ""), "kind": v.get("kind", "phone"),
+             "added": v.get("added", 0), "seen": v.get("seen", 0), "you": k == me}
+            for k, v in sorted(ca.phones().items(), key=lambda kv: kv[1].get("added", 0))]
+
+
+def _output():
+    try:
+        return music.card_output()
+    except Exception:   # best effort: mpd may be restarting
+        return {}
+
+
+class Ops:
+    """One method per operation. `ctl` is the mucstream_control module (status helpers)."""
+
+    def __init__(self, ctl):
+        self.ctl = ctl
+
+    # ---- who is asking
+    def op_auth(self, a):
+        serial = str(a.get("serial", ""))
+        info = ca.phones().get(serial)
+        if not info or not ca.check_phone(serial):
+            return {"paired": False}
+        return {"paired": True, "name": info.get("name", ""), "kind": info.get("kind", "phone")}
+
+    def op_enrol(self, a):
+        code = str(a.get("code", "")).replace(" ", "")
+        name = str(a.get("name", "")).strip()[:64] or "browser"
+        if not (code.isdigit() and len(code) == 6) or not self.ctl.take_pair_code(code):
+            raise Failure("wrong or expired code")
+        p12, serial = ca.issue_browser(name, code)
+        log.info("browser %r enrolled (%s)", name, serial[:12])
+        return {"p12": base64.b64encode(p12).decode(), "id": serial}
+
+    def op_root(self, a):
+        which = "next" if a.get("which") == "next" else "current"
+        try:
+            return {"pem": webca.root_pem(which).decode()}
+        except OSError:
+            raise Failure("no such certificate")
+
+    # ---- pages
+    def op_status(self, a):
+        c = self.ctl
+        return {"name": socket.gethostname(), "version": c.bundle_version(), "build": c.build_info(), "uptime": c.uptime(),
+                "temperature": c.temperature(), "power": c.power(), "disk": c.disk(),
+                "services": c.services(), "output": _output(),
+                "rebootNeeded": os.path.exists(settings.REBOOT_FLAG)}
+
+    def op_settings(self, a):
+        return {"settings": settings.get()}
+
+    def op_choices(self, a):
+        return settings.choices()
+
+    def op_set(self, a):
+        try:
+            new = settings.apply(a.get("changes"))
+        except ValueError as e:
+            raise Failure(str(e))
+        webca.ensure()   # a new name needs a new server certificate
+        return {"settings": new}
+
+    def op_qobuz(self, a):
+        return music.qobuz_status(str(a.get("address", "")))
+
+    def op_qobuz_signout(self, a):
+        music.qobuz_sign_out()
+        return music.qobuz_status(str(a.get("address", "")))
+
+    def op_libraries(self, a):
+        conf = music.configured()
+        libs = music.music(fresh=bool(a.get("fresh")))["libraries"]
+        for lib in libs:
+            lib["added"] = lib["location"] in conf
+        known = {l["location"] for l in libs}
+        missing = [{"name": "", "location": u, "udn": "", "local": False, "added": True, "offline": True}
+                   for u in conf if u not in known]
+        return {"libraries": libs + missing}
+
+    def op_library_add(self, a):
+        host = str(a.get("host", "")).strip()
+        if not host or len(host) > 200 or any(ch.isspace() for ch in host):
+            raise Failure("give a host name, address or URL")
+        if "://" in host and not host.startswith("http://"):
+            raise Failure("only http:// description URLs")
+        info = music.find_description(host)
+        if not info:
+            raise Failure(f"no media server found at {host}")
+        music.save_configured([u for u in music.configured() if u != info["location"]] + [info["location"]])
+        return {"name": info["name"], "location": info["location"]}
+
+    def op_library_remove(self, a):
+        loc = str(a.get("location", ""))
+        keep = [u for u in music.configured() if u != loc]
+        if len(keep) == len(music.configured()):
+            raise Failure("not an added library")
+        music.save_configured(keep)
+        return {}
+
+    def op_network(self, a):
+        c = self.ctl
+        rc, out, _ = c.run("nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL,FREQ,RATE", "device", "wifi")
+        wifi = None
+        for line in out.splitlines():
+            f = c.split_terse(line)
+            if len(f) >= 5 and f[0] == "yes":
+                wifi = {"ssid": f[1], "signal": int(f[2] or 0), "freq": f[3], "rate": f[4]}
+        return {"wifi": wifi, "addresses": c.addresses()}
+
+    def op_access(self, a):
+        return {"devices": _phone_list(str(a.get("me", ""))), "certs": webca.info(),
+                "expireDays": ca.EXPIRE_SECONDS // 86400}
+
+    def op_access_remove(self, a):
+        if not ca.remove_phone(str(a.get("id", ""))):
+            raise Failure("no such device")
+        return {}
+
+    def op_access_code(self, a):
+        code, expires = self.ctl.new_pair_code()
+        return {"code": code, "expires": int(expires)}
+
+    def op_certs_renew(self, a):
+        return webca.renew()
+
+    def op_certs_switch(self, a):
+        try:
+            return webca.switch()
+        except ValueError as e:
+            raise Failure(str(e))
+
+    def op_logs(self, a):
+        unit = str(a.get("unit", ""))
+        if unit not in LOG_UNITS:
+            raise Failure("unknown service")
+        _, out, _ = self.ctl.run("journalctl", "-u", unit, "-n", "200", "--no-pager", "-o", "short-iso",
+                                 timeout=20)
+        return {"units": LOG_UNITS, "text": out[-60000:]}
+
+    def op_service_restart(self, a):
+        name = str(a.get("name", ""))
+        if name not in self.ctl.SERVICES:
+            raise Failure("unknown service")
+        rc, _, err = self.ctl.run("systemctl", "restart", name, timeout=60)
+        if rc != 0:
+            raise Failure(err.strip() or "restart failed")
+        return {}
+
+    def op_power(self, a):
+        action = {"restart": "reboot", "shutdown": "poweroff"}.get(a.get("action"))
+        if not action:
+            raise Failure("restart or shutdown")
+        log.info("%s requested from the web settings", action)
+        threading.Timer(1.5, self.ctl.run, ("systemctl", action)).start()
+        return {}
+
+
+class _Handler(socketserver.StreamRequestHandler):
+    def handle(self):
+        creds = self.request.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        _, uid, _ = struct.unpack("3i", creds)
+        if uid not in self.server.allowed_uids:
+            log.warning("admin socket: refused uid %d", uid)
+            return
+        line = self.rfile.readline(MAX_REQUEST + 1)
+        try:
+            if len(line) > MAX_REQUEST:
+                raise Failure("request too large")
+            req = json.loads(line)
+            op = str(req.get("op", "")).replace(".", "_")
+            fn = getattr(self.server.ops, "op_" + op, None)
+            if fn is None:
+                raise Failure("unknown operation")
+            args = req.get("args") or {}
+            if not isinstance(args, dict):
+                raise Failure("bad arguments")
+            res = {"ok": True, **fn(args)}
+        except Failure as e:
+            res = {"ok": False, "error": str(e)}
+        except (ValueError, TypeError) as e:
+            res = {"ok": False, "error": "bad request"}
+            log.warning("admin socket: %s", e)
+        except Exception:
+            log.exception("admin socket")
+            res = {"ok": False, "error": "internal error"}
+        self.wfile.write(json.dumps(res).encode() + b"\n")
+
+
+class _Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def start(ctl):
+    """Serve the admin socket in background threads (called from mucstream-control)."""
+    sock_dir = os.path.dirname(SOCKET)
+    os.makedirs(sock_dir, mode=0o750, exist_ok=True)
+    try:
+        os.remove(SOCKET)
+    except FileNotFoundError:
+        pass
+    server = _Server(SOCKET, _Handler)
+    server.ops = Ops(ctl)
+    server.allowed_uids = {0, os.getuid()}
+    try:
+        server.allowed_uids.add(pwd.getpwnam(WEB_USER).pw_uid)
+        gid = grp.getgrnam(WEB_USER).gr_gid
+        os.chown(sock_dir, os.getuid(), gid)
+        os.chmod(sock_dir, 0o750)
+        os.chown(SOCKET, os.getuid(), gid)
+        os.chmod(SOCKET, 0o660)
+    except KeyError:
+        os.chmod(SOCKET, 0o600)   # no web user: root only
+    threading.Thread(target=server.serve_forever, name="admin", daemon=True).start()
+
+    def keep_certs():
+        while True:
+            try:
+                client_ca = os.path.join(webca.WEB_DIR, "client-ca.pem")
+                pem = ca.ca_pem()
+                try:
+                    with open(client_ca, "rb") as f:
+                        same = f.read() == pem
+                except OSError:
+                    same = False
+                if not same:   # the web server checks browser certificates against this (public)
+                    webca._write(client_ca, pem, 0o644)
+                if webca.ensure():
+                    log.info("web server certificate issued for %s", ", ".join(webca.info()["server"]["names"]))
+            except Exception:
+                log.exception("web certificates")
+            time.sleep(60)
+    threading.Thread(target=keep_certs, name="webcerts", daemon=True).start()
+    return server

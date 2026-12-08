@@ -1,0 +1,4 @@
+# The phrases the HDMI screen's progress line spells in bits, one per line, one per track in turn.
+# To use your own, copy this file to /etc/mucstream/phrases and edit it there (that copy wins).
+love is on the pathway to joy
+the spirit of our creator speaks music

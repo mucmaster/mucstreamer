@@ -1,0 +1,42 @@
+Source: mucstreamer
+Section: sound
+Priority: optional
+Maintainer: MUCstreamer <faqenright@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+ meson,
+ python3,
+ python3-cryptography,
+ python3-dbus-next
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: mucstreamer
+Architecture: all
+Depends: ${misc:Depends},
+ python3,
+ python3-dbus-next,
+ python3-cryptography,
+ python3-pygame,
+ libegl1,
+ libgles2,
+ libgl1-mesa-dri,
+ iproute2,
+ bluez,
+ network-manager,
+ avahi-daemon,
+ iputils-ping,
+ iw,
+ alsa-utils,
+ mpd,
+ upmpdcli,
+ upmpdcli-qobuz,
+ raspotify
+Recommends: qobuz-proxy
+Description: Raspberry Pi music streamer (MUCstreamer)
+ Wi-Fi setup over Bluetooth LE, the control service the Android app talks to,
+ the HTTPS settings page, the Wi-Fi watchdog, the HDMI now-playing screen, and
+ the configuration that makes mpd, upmpdcli and raspotify share one HiFiBerry
+ sound card.
+ .
+ upmpdcli and raspotify come from their own apt repositories, which must be
+ added before installing (see BUILDING.md, "Apt repositories").

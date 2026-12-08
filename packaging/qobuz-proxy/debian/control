@@ -1,0 +1,39 @@
+Source: qobuz-proxy
+Section: sound
+Priority: optional
+Maintainer: MUCstreamer <faqenright@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+ dh-sequence-python3,
+ pybuild-plugin-pyproject,
+ python3-all,
+ python3-setuptools,
+ protobuf-compiler,
+ python3-protobuf,
+ python3-websockets,
+ python3-aiohttp,
+ python3-zeroconf,
+ python3-async-upnp-client,
+ python3-yaml,
+ python3-jwt,
+ python3-pytest,
+ python3-pytest-asyncio
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/leolobato/qobuz-proxy
+
+Package: qobuz-proxy
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends}, python3,
+ python3-protobuf,
+ python3-websockets,
+ python3-aiohttp,
+ python3-zeroconf,
+ python3-async-upnp-client,
+ python3-yaml,
+ python3-jwt
+Description: Qobuz Connect receiver that plays to a DLNA renderer
+ Makes a box appear as a speaker in the Qobuz app and plays what is cast to it
+ on a UPnP/DLNA renderer (on MUCstreamer: upmpdcli's AV renderer). Packaged for
+ MUCstreamer; it runs as the system user qobuz-proxy with its settings and
+ sign-in in /var/lib/qobuz-proxy. The service is installed but not
+ enabled: MUCstreamer's settings page turns it on.

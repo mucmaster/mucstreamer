@@ -1,0 +1,26 @@
+#!/bin/sh
+# Move a manual install (/usr/local and /etc/systemd/system) out of the way, so the
+# packaged files are the ones that run. A unit file in /etc/systemd/system would override the packaged
+# one in /usr/lib/systemd/system. Data in /var/lib/mucstream and /etc/mucstream is kept.
+set -e
+case "$1" in
+install|upgrade)
+  for u in mucstream-provision mucstream-control mucstream-wifiwatch mucstream-web; do
+    if [ -f /etc/systemd/system/$u.service ]; then
+      systemctl disable $u.service 2>/dev/null || true
+      rm -f /etc/systemd/system/$u.service
+    fi
+  done
+  rm -rf /usr/local/lib/mucstream
+  rm -f /usr/local/bin/mucstream-pair /usr/local/bin/mucstream-reset \
+        /usr/local/bin/mucstream-library /usr/local/bin/mucstream-qobuz
+  # Now shipped by the package (mpd drop-in under /usr/lib, NetworkManager file under /usr/lib).
+  rm -f /etc/systemd/system/mpd.service.d/mucstream.conf
+  rmdir /etc/systemd/system/mpd.service.d 2>/dev/null || true
+  rm -f /etc/NetworkManager/conf.d/mucstream-wifi-powersave.conf
+  # The avahi file becomes a package conffile; an unowned copy would make dpkg ask about it.
+  [ "$1" = install ] && rm -f /etc/avahi/services/mucstream.service
+  ;;
+esac
+#DEBHELPER#
+exit 0

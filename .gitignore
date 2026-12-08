@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+android/local.properties
+# Debian package build; BUILD-INFO is written by the build, never committed
+/BUILD-INFO
+/obj-*/
+/debian/.debhelper/
+/debian/mucstreamer/
+/debian/mucstreamer.substvars
+/debian/debhelper-build-stamp
+/debian/files

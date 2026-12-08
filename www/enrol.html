@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUCstreamer</title>
+<link rel="icon" href="/static/logo-mark.svg">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/enrol.js" defer></script>
+</head>
+<body>
+<div class="enrol">
+  <img class="logo" src="/static/logo.svg" alt="MUC">
+  <form class="card" id="form" autocomplete="off">
+    <div class="row"><span class="k">Code</span><span class="v"><input id="code" inputmode="numeric" maxlength="6" placeholder="123456" required></span></div>
+    <div class="row"><span class="k">Browser</span><span class="v"><input id="name" maxlength="64" placeholder="Laptop Firefox" required></span></div>
+    <div class="actions"><button class="primary" type="submit" id="go">Get certificate</button></div>
+  </form>
+  <div class="error" id="err"></div>
+  <div class="card steps">
+    <div class="row"><span class="k">1</span><span class="v"><a href="/root.crt">Root certificate</a> <span class="muted">· trust for websites</span></span></div>
+    <div class="row"><span class="k">2</span><span class="v">Code <span class="mono muted">sudo mucstream-pair --browser</span> <span class="muted">or ADD in the app</span></span></div>
+    <div class="row"><span class="k">3</span><span class="v">Import the .p12 <span class="muted">· password = code</span></span></div>
+  </div>
+</div>
+</body>
+</html>

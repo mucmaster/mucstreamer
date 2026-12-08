@@ -1,0 +1,62 @@
+#!/bin/sh
+# Sets up the services after the files are in place. Never brings networking down: installing over
+# SSH or Wi-Fi must not cut the session.
+set -e
+case "$1" in
+configure) ;;
+*) exit 0 ;;
+esac
+
+systemd-sysusers /usr/lib/sysusers.d/mucstream.conf
+systemd-tmpfiles --create /usr/lib/tmpfiles.d/mucstream.conf
+rm -f /etc/mucstream-provision.conf /var/lib/mucstream/keys.json  # replaced by the CA
+
+# Bluetooth setup needs no pairing (the app checks the PIN), so keep Android from prompting:
+#  Client = false (BlueZ doesn't read the phone's GATT services), Channels = 1 (no Enhanced ATT,
+#  which Android encrypts), and AutoEnable = true (radio on at boot). BlueZ reads only main.conf,
+#  so it is edited in place, as before.
+conf=/etc/bluetooth/main.conf
+changed=
+set_key() {  # set_key SECTION KEY VALUE
+  if grep -q "^$2 *= *$3\$" "$conf"; then return; fi
+  if grep -q "^$2 *=" "$conf"; then
+    sed -i "s/^$2 *=.*/$2 = $3/" "$conf"
+  elif grep -q "^#$2 *= *$3\$" "$conf"; then
+    sed -i "s/^#$2 *= *$3\$/$2 = $3/" "$conf"
+  elif grep -q "^\[$1\]" "$conf"; then
+    sed -i "/^\[$1\]/a $2 = $3" "$conf"
+  else
+    printf '\n[%s]\n%s = %s\n' "$1" "$2" "$3" >> "$conf"
+  fi
+  changed=1
+}
+if [ -f "$conf" ]; then
+  set_key GATT Client false
+  set_key GATT Channels 1
+  set_key Policy AutoEnable true
+  [ -z "$changed" ] || systemctl try-restart bluetooth.service
+fi
+
+# Wi-Fi power saving adds jitter; the NetworkManager file (from the package) covers new connections,
+# this covers the one that is up now. It changes no connection.
+iw dev wlan0 set power_save off 2>/dev/null || true
+
+systemctl daemon-reload
+# Debian 13 installs mpd disabled; upmpdcli needs it.
+systemctl enable mpd.service mpd.socket 2>/dev/null || true
+systemctl enable mucstream-provision.service mucstream-control.service \
+  mucstream-wifiwatch.service mucstream-web.service mucstream-display.service
+# mpd, upmpdcli and raspotify read MUCstreamer's own files in /etc/mucstream (the package's drop-ins), so
+# they must exist before those services start again: a failure here fails the install. The distributions'
+# own files are never edited; settings.json is created once and never rewritten.
+python3 /usr/lib/mucstream/mucstream_control.py write-service-configs
+# Music: OpenHome renderer named after the host, Spotify and mpd sharing the card.
+python3 /usr/lib/mucstream/mucstream_control.py configure-audio || \
+  echo "mucstreamer: configure-audio failed; run it again with: sudo python3 /usr/lib/mucstream/mucstream_control.py configure-audio"
+systemctl restart mucstream-control.service mucstream-wifiwatch.service mucstream-web.service \
+  mucstream-display.service
+systemctl reload avahi-daemon 2>/dev/null || systemctl try-restart avahi-daemon || true
+
+echo "mucstreamer $(python3 /usr/lib/mucstream/mucstream_buildinfo.py) installed. Web settings: https://$(hostname).local"
+#DEBHELPER#
+exit 0

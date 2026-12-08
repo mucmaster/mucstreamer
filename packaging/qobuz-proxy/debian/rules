@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+export PYBUILD_NAME=qobuz-proxy
+# The local (PortAudio) backend needs numpy/sounddevice, which MUCstreamer doesn't use (it plays to DLNA);
+# its tests are left out. test_takeover_... waits a hard 1 s for a local WebSocket connection, which
+# a build under qemu emulation can miss; it passes natively.
+export PYBUILD_TEST_ARGS=--ignore-glob=tests/backends/test_local_* \
+  --ignore=tests/integration/test_local_prefetch_skip.py --ignore=tests/test_app_local_backend.py \
+  --deselect=tests/webui/test_speaker_routes.py::TestDiscoverAudioDevices::test_returns_devices_when_enabled \
+  --deselect=tests/integration/test_external_playback.py::test_takeover_leaves_cloud_and_http_reselection_recovers_playback_and_volume
+
+%:
+	dh $@ --buildsystem=pybuild
+
+# Upstream's generated *_pb2.py need protobuf >= 6.31 at run time (runtime_version check); Debian 13 has
+# python3-protobuf 4.21 (protobuf 3.21.12). Regenerate them with Debian's own protoc from upstream's
+# .proto files, which makes them match Debian's runtime, and relax the version in the metadata to match.
+execute_before_dh_auto_configure:
+	protoc --python_out=qobuz_proxy/proto -I protos protos/*.proto
+	sed -i -E 's/^import (qconnect_[a-z_]+_pb2) as /from . import \1 as /' qobuz_proxy/proto/*_pb2.py
+	sed -i 's/"protobuf>=4.25.0"/"protobuf>=3.20"/' pyproject.toml
+	grep -q '"protobuf>=3.20"' pyproject.toml
+
+# Installed, not enabled or started: MUCstreamer's settings page switches Qobuz Connect on.
+override_dh_installsystemd:
+	dh_installsystemd --no-enable --no-start
+
+# At compat 13 dh doesn't run dh_installsysusers (it joins the sequence at compat 14).
+execute_after_dh_installsystemd:
+	dh_installsysusers

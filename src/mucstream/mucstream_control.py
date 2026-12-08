@@ -1,0 +1,567 @@
+#!/usr/bin/env python3
+"""MucStream control service.
+
+Lets the MUCstreamer Setup app find the streamer on the local network
+(mDNS `_mucstream._tcp`, announced by avahi) and control it over Wi-Fi.
+
+Security: each streamer is its own small CA (see mucstream_ca.py). The app
+and streamer talk HTTPS with mutual TLS: the app pins this streamer's CA,
+and every request except /pair must present a phone certificate that this
+CA issued and that is still in the paired-phones list.
+
+Endpoints (JSON):
+    POST /pair      {"pubkey": b64 SPKI, "name": "...", "code"?: "123456"}
+                    -> {"cert": b64 DER, "ca": b64 DER}. Allowed when the
+                    key was approved during Bluetooth setup, with a one-time
+                    code (from a paired phone or `sudo mucstream-pair`), or
+                    within 2 minutes of power-on while no phone is paired yet.
+    POST /pair/code -> {code, expires}: a one-time code (5 minutes) for adding
+                    another phone ("Add a phone" in the app)
+    GET  /status    -> name, ssid, addresses, uptime, temperature, power,
+                       disk, services, version
+    POST /net/start, POST /net/stop  start or stop network sampling for this
+                       phone (it also stops 15 s after the phone's last GET /net)
+    GET  /net?after=N -> {seq, interval, samples}: 1 s network samples, up to
+                       5 minutes (see mucstream_netmon.py)
+    GET  /phones    -> [{id, name, added, seen, you}]
+    POST /phones/remove {"id"}
+    POST /unpair    removes the calling phone (the app's Forget)
+    GET  /music?fresh=1 -> {renderer: {name, location, udn} | null,
+                       libraries: [{name, location, udn, local}]}: this
+                       streamer's OpenHome player and the media servers it
+                       knows (discovered, plus `mucstream-library add`)
+    GET  /search?udn=U&q=Q -> {ready, albums, artists, tracks}: instant search
+                       of a remote library from the streamer's in-memory index
+                       (404 if that library isn't indexed)
+    GET  /output    -> {rate, bits, format, owner}: what the sound card is being sent ({} if idle)
+    GET  /qobuz     -> {signedIn, link}: link is Qobuz's sign-in page, which hands upmpdcli a token
+    POST /qobuz     {"signOut": true} -> forgets the token
+                       and restarts upmpdcli
+    GET  /wifi      -> visible networks
+    POST /wifi      {"ssid", "password"} -> switches network (202)
+    POST /service/restart {"name"}
+    POST /shutdown, POST /reboot
+"""
+import base64
+import hmac
+import json
+import logging
+import os
+import socket
+import ssl
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from cryptography import x509
+from cryptography.hazmat.primitives import serialization
+
+import mucstream_admin
+import mucstream_buildinfo
+import mucstream_ca as ca
+import mucstream_mdnsname
+import mucstream_music
+import mucstream_netmon
+
+PORT = 47120
+PAIR_FILE = "/run/mucstream/pair-code"   # "<code> <expiry unix time>"
+PAIR_WINDOW = 180   # seconds after this service starts at boot when pairing needs no code
+                    # (only while no phone is paired). Counted from the service start, not
+                    # power-on: a Pi 2 takes about a minute to get this far.
+BOOT_START = 600    # ... and only if the service started within this long of power-on
+STARTED = time.monotonic()
+PAIR_CODE_SECONDS = 300
+MAX_BODY = 8192
+SERVICES = ["mpd", "upmpdcli", "raspotify", "qobuz-proxy"]
+log = logging.getLogger("mucstream-control")
+
+
+def bundle_version():
+    """Version of the installed Pi bundle (BUILD-INFO, else VERSION; see mucstream_buildinfo)."""
+    return mucstream_buildinfo.read()["version"]
+
+
+def build_info():
+    """What the installed package was built from: version, commit, branch, build time."""
+    return mucstream_buildinfo.read()
+
+
+# ------------------------------------------------------------ system info
+
+def run(*args, timeout=10):
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout, p.stderr
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return 1, "", str(e)
+
+
+def split_terse(line):
+    out, cur, esc = [], "", False
+    for ch in line:
+        if esc:
+            cur += ch
+            esc = False
+        elif ch == "\\":
+            esc = True
+        elif ch == ":":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    out.append(cur)
+    return out
+
+
+def current_ssid():
+    _, out, _ = run("nmcli", "-t", "-f", "ACTIVE,SSID", "device", "wifi")
+    for line in out.splitlines():
+        f = split_terse(line)
+        if len(f) >= 2 and f[0] == "yes":
+            return f[1]
+    return ""
+
+
+def addresses():
+    _, out, _ = run("ip", "-br", "-4", "addr")
+    res = {}
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[0] != "lo":
+            res[parts[0]] = parts[2].split("/")[0]
+    return res
+
+
+def pair_window_open():
+    """The no-code pairing window: the first minutes after the service started at boot."""
+    since_start = time.monotonic() - STARTED
+    return since_start < PAIR_WINDOW and uptime() - since_start < BOOT_START
+
+
+def uptime():
+    try:
+        with open("/proc/uptime") as f:
+            return int(float(f.read().split()[0]))
+    except OSError:
+        return 0
+
+
+def temperature():
+    try:
+        with open("/sys/class/thermal/thermal_zone0/temp") as f:
+            return round(int(f.read()) / 1000, 1)
+    except (OSError, ValueError):
+        return None
+
+
+def power():
+    """Undervoltage now / since boot, from the Pi firmware."""
+    rc, out, _ = run("vcgencmd", "get_throttled")
+    if rc != 0 or "=" not in out:
+        return None
+    bits = int(out.split("=")[1], 16)
+    return {"undervoltage_now": bool(bits & 0x1), "undervoltage_since_boot": bool(bits & 0x10000)}
+
+
+def disk():
+    st = os.statvfs("/")
+    return {"free_mb": st.f_bavail * st.f_frsize // 2**20, "total_mb": st.f_blocks * st.f_frsize // 2**20}
+
+
+def services():
+    """State of the music services installed on this streamer."""
+    res = {}
+    for name in SERVICES:
+        if run("systemctl", "cat", name)[0] != 0:
+            continue  # not installed
+        _, out, _ = run("systemctl", "is-active", name)
+        res[name] = out.strip() or "unknown"
+    return res
+
+
+def visible_networks():
+    _, out, _ = run("nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto",
+                    timeout=20)
+    best = {}
+    for line in out.splitlines():
+        f = split_terse(line)
+        if len(f) < 3 or not f[0]:
+            continue
+        sec = f[2]
+        if "WPA" not in sec or "802.1X" in sec:
+            continue
+        sig = int(f[1] or 0)
+        if sig > best.get(f[0], -1):
+            best[f[0]] = sig
+    return [s for s, _ in sorted(best.items(), key=lambda kv: -kv[1])]
+
+
+def switch_wifi(ssid, password):
+    name = "mucstream-" + ssid
+    run("nmcli", "connection", "delete", "id", name)
+    rc, _, err = run("nmcli", "--wait", "45", "device", "wifi", "connect", ssid, "password", password,
+                     "name", name, timeout=60)
+    if rc != 0:
+        log.warning("could not join %s: %s", ssid, err.strip())
+        run("nmcli", "connection", "delete", "id", name)
+    else:
+        log.info("joined %s", ssid)
+
+
+# ---------------------------------------------------------------- pairing
+
+_pair_failures = 0
+NET = None
+_pair_lock = threading.Lock()
+
+
+def take_pair_code(code: str) -> bool:
+    """Checks the one-time code. Five wrong tries burn it."""
+    global _pair_failures
+    with _pair_lock:
+        try:
+            with open(PAIR_FILE) as f:
+                want, expiry = f.read().split()
+        except (OSError, ValueError):
+            return False
+        if time.time() > float(expiry) or not hmac.compare_digest(want, code):
+            _pair_failures += 1
+            if _pair_failures >= 5:
+                _pair_failures = 0
+                try:
+                    os.remove(PAIR_FILE)
+                except OSError:
+                    pass
+            return False
+        _pair_failures = 0
+        os.remove(PAIR_FILE)  # one use only
+        return True
+
+
+# ------------------------------------------------------------------ HTTP
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "mucstream"
+    timeout = 15
+
+    def log_message(self, fmt, *args):
+        log.info("%s %s", self.client_address[0], fmt % args)
+
+    def setup(self):
+        self.request.settimeout(self.timeout)
+        self.request.do_handshake()  # in this thread, not the accept loop
+        super().setup()
+
+    def reply(self, code, obj=None):
+        body = json.dumps(obj if obj is not None else {}).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > MAX_BODY:
+            raise ValueError("body too large")
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def phone_serial(self):
+        """Serial (hex) of the presented phone certificate if it's still paired."""
+        der = self.request.getpeercert(binary_form=True)
+        if not der:
+            return None
+        serial = format(x509.load_der_x509_certificate(der).serial_number, "x")
+        return serial if ca.check_phone(serial) else None
+
+    def handle_any(self):
+        try:
+            body = self.read_json()
+        except ValueError:
+            return self.reply(400)
+        path = self.path.split("?")[0]
+        if self.command == "POST" and path == "/pair":
+            return self.pair(body)
+        me = self.phone_serial()
+        if not me:
+            return self.reply(401)
+        route = (self.command, path)
+        if route == ("GET", "/status"):
+            return self.reply(200, {
+                "name": socket.gethostname(), "ssid": current_ssid(), "addresses": addresses(),
+                "uptime": uptime(), "temperature": temperature(), "power": power(),
+                "disk": disk(), "services": services(), "version": bundle_version(), "build": build_info(),
+            })
+        if route == ("GET", "/output"):
+            return self.reply(200, mucstream_music.card_output())
+        if route == ("GET", "/qobuz"):
+            return self.reply(200, mucstream_music.qobuz_status(self.connection.getsockname()[0]))
+        if route == ("POST", "/qobuz"):
+            if body.get("signOut") is not True:
+                return self.reply(400)
+            log.info("Qobuz signed out by phone %s", me)
+            mucstream_music.qobuz_sign_out()
+            return self.reply(200, mucstream_music.qobuz_status(self.connection.getsockname()[0]))
+        if route == ("GET", "/search"):
+            q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+            idx = mucstream_music.INDEXER.get(q.get("udn", ""))
+            if not idx:
+                return self.reply(404)
+            return self.reply(200, idx.search(q.get("q", "")))
+        if route == ("GET", "/music"):
+            return self.reply(200, mucstream_music.music(fresh="fresh=1" in self.path))
+        if route == ("GET", "/net"):
+            q = dict(p.partition("=")[::2] for p in self.path.partition("?")[2].split("&") if p)
+            try:
+                after = int(q.get("after", "0"))
+            except ValueError:
+                after = 0
+            return self.reply(200, NET.since(after, me))
+        if route == ("POST", "/net/start"):
+            NET.watch(me)
+            return self.reply(200, {"ok": True})
+        if route == ("POST", "/net/stop"):
+            NET.unwatch(me)
+            return self.reply(200, {"ok": True})
+        if route == ("GET", "/phones"):
+            return self.reply(200, [{"id": k, "name": v.get("name", ""), "added": v.get("added", 0),
+                                     "seen": v.get("seen", 0), "you": k == me, "kind": v.get("kind", "phone")}
+                                    for k, v in ca.phones().items()])
+        if route == ("POST", "/pair/code"):
+            code, expires = new_pair_code()
+            log.info("phone %s made a pairing code", me)
+            return self.reply(200, {"code": code, "expires": int(expires)})
+        if route == ("POST", "/unpair"):
+            ca.remove_phone(me)
+            log.info("phone %s unpaired itself", me)
+            return self.reply(200, {"ok": True})
+        if route == ("POST", "/phones/remove"):
+            ok = ca.remove_phone(str(body.get("id", "")))
+            return self.reply(200 if ok else 404)
+        if route == ("GET", "/wifi"):
+            return self.reply(200, {"current": current_ssid(), "networks": visible_networks()})
+        if route == ("POST", "/wifi"):
+            ssid, pw = str(body.get("ssid", "")), str(body.get("password", ""))
+            if not 1 <= len(ssid.encode()) <= 32 or not 8 <= len(pw) <= 63:
+                return self.reply(400)
+            self.reply(202, {"ok": True})
+            threading.Thread(target=switch_wifi, args=(ssid, pw), daemon=True).start()
+            return
+        if route == ("POST", "/service/restart"):
+            name = str(body.get("name", ""))
+            if name not in SERVICES:
+                return self.reply(404)
+            rc, _, err = run("systemctl", "restart", name, timeout=30)
+            return self.reply(200 if rc == 0 else 500, {"ok": rc == 0, "error": err.strip()})
+        if self.command == "POST" and path in ("/shutdown", "/reboot"):
+            action = "poweroff" if path == "/shutdown" else "reboot"
+            log.info("%s requested by phone %s", action, me)
+            self.reply(200, {"ok": True})
+            threading.Timer(1.5, run, ("systemctl", action)).start()
+            return
+        self.reply(404)
+
+    def pair(self, body):
+        try:
+            spki = base64.b64decode(str(body["pubkey"]))
+            code = str(body.get("code") or "")
+            if ca.take_preauth(spki):
+                via = "bluetooth setup"
+            elif code:
+                if not take_pair_code(code):
+                    log.info("pairing refused from %s: wrong or expired code", self.client_address[0])
+                    return self.reply(403, {"error": "wrong or expired code"})
+                via = "code"
+            elif pair_window_open() and not ca.phones():
+                # First phone only: once one is paired, others need a code from it
+                # (otherwise anyone on the network could pair after any restart).
+                via = "power-on"
+            elif ca.phones():
+                log.info("pairing refused from %s: already paired, no code", self.client_address[0])
+                return self.reply(403, {"error": "already paired: get a code from a paired phone", "paired": True})
+            else:
+                log.info("pairing refused from %s: no code and the power-on window is closed", self.client_address[0])
+                return self.reply(403, {"error": "restart the streamer, then pair within 3 minutes", "paired": False})
+            cert = ca.issue_phone_cert(spki, str(body.get("name", "phone")))
+        except (KeyError, ValueError, TypeError) as e:
+            log.warning("bad pairing request: %s", e)
+            return self.reply(400)
+        log.info("paired a phone (%s) from %s", via, self.client_address[0])
+        ca_der = ca.ca_cert().public_bytes(serialization.Encoding.DER)
+        self.reply(200, {"cert": base64.b64encode(cert).decode(), "ca": base64.b64encode(ca_der).decode()})
+
+    do_GET = handle_any
+    do_POST = handle_any
+
+
+class QuietErrors:
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        # Failed TLS handshakes (no or foreign certificate, port scans) are
+        # routine; log one line instead of a traceback.
+        log.info("connection from %s dropped: %s", client_address[0], sys.exc_info()[1])
+
+
+class DualStackServer(QuietErrors, ThreadingHTTPServer):
+    """Listens on IPv6 and IPv4; mDNS may hand the phone either address."""
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+class V4Server(QuietErrors, ThreadingHTTPServer):
+    pass
+
+
+def tls_context():
+    cert, key, ca_pem = ca.server_files()
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.load_cert_chain(cert, key)
+    ctx.load_verify_locations(ca_pem)
+    ctx.verify_mode = ssl.CERT_OPTIONAL   # /pair comes without a certificate
+    return ctx
+
+
+def make_server(port=PORT, host6="::", host4="0.0.0.0"):
+    try:
+        server = DualStackServer((host6, port), Handler)
+    except OSError:  # no IPv6 on this system
+        server = V4Server((host4, port), Handler)
+    server.socket = tls_context().wrap_socket(server.socket, server_side=True,
+                                              do_handshake_on_connect=False)
+    return server
+
+
+# ------------------------------------------------------------------ CLI
+
+def new_pair_code():
+    """A fresh one-time pairing code (replaces any earlier one). Returns (code, expiry)."""
+    import secrets
+    global _pair_failures
+    code = f"{secrets.randbelow(10**6):06d}"
+    expires = time.time() + PAIR_CODE_SECONDS
+    with _pair_lock:
+        os.makedirs(os.path.dirname(PAIR_FILE), mode=0o700, exist_ok=True)
+        fd = os.open(PAIR_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(f"{code} {expires:.0f}\n")
+        _pair_failures = 0
+    return code, expires
+
+
+def pair_main():
+    """`mucstream-pair`: print a one-time code to pair the app over Wi-Fi."""
+    code, _ = new_pair_code()
+    print(f"Pairing code: {code}  (valid for 5 minutes)")
+
+
+def browser_main():
+    """`mucstream-pair --browser`: a one-time code for adding a web browser, and the root
+    to compare against what the browser shows."""
+    import mucstream_webca as webca
+    webca.ensure()
+    code, _ = new_pair_code()
+    host = socket.gethostname()
+    root = webca.info()["root"]
+    print(f"Browser code: {code}  (valid for 5 minutes)")
+    print(f"Open https://{host}.local/enrol")
+    print(f"Root certificate: {root['name']}")
+    print(f"  SHA-256 {root['fingerprint']}")
+
+
+def list_main():
+    """`mucstream-pair --list`: show paired phones."""
+    phones = ca.phones()
+    if not phones:
+        print("No paired phones or browsers.")
+        return
+    fmt = lambda t: time.strftime("%Y-%m-%d", time.localtime(t)) if t else "-"
+    print(f"{'ID':<12} {'NAME':<24} {'PAIRED':<11} LAST USED")
+    for k, v in sorted(phones.items(), key=lambda kv: kv[1].get("added", 0)):
+        print(f"{k[:12]:<12} {(v.get('name', '') + (' (browser)' if v.get('kind') == 'browser' else ''))[:24]:<24} "
+              f"{fmt(v.get('added')):<11} {fmt(v.get('seen'))}")
+    print(f"Phones unused for {ca.EXPIRE_SECONDS // 86400} days are removed automatically.")
+
+
+def revoke_main(which):
+    """`mucstream-pair --revoke ID|all`: unpair phones. ID may be a prefix."""
+    if which == "all":
+        print(f"Removed {ca.remove_all_phones()} phone(s).")
+        return 0
+    hits = [k for k in ca.phones() if k.startswith(which.lower())] if which else []
+    if len(hits) != 1:
+        print("No such phone." if not hits else "That matches more than one phone; give more of the ID.")
+        list_main()
+        return 1
+    ca.remove_phone(hits[0])
+    print(f"Removed {hits[0][:12]}.")
+    return 0
+
+
+def reset_main():
+    """`mucstream-reset`: new CA, forget all paired phones."""
+    ca.reset()
+    print("New certificate authority created; all phones must pair again.")
+    run("systemctl", "restart", "mucstream-control")
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "pair":
+        args = sys.argv[2:]
+        if args[:1] == ["--list"]:
+            return list_main()
+        if args[:1] == ["--browser"]:
+            return browser_main()
+        if args[:1] == ["--revoke"]:
+            return revoke_main(args[1] if len(args) > 1 else "")
+        if args:
+            print("usage: mucstream-pair [--browser | --list | --revoke ID|all]")
+            return 2
+        return pair_main()
+    if cmd == "reset":
+        return reset_main()
+    if cmd == "qobuz":
+        return mucstream_music.qobuz_main(sys.argv[2:])
+    if cmd == "library":
+        return mucstream_music.library_main(sys.argv[2:])
+    if cmd == "configure-audio":
+        return mucstream_music.configure_audio()
+    if cmd == "write-service-configs":
+        mucstream_music.write_service_configs()
+        return 0
+    ca.ensure_ca()
+    mucstream_admin.start(sys.modules[__name__])   # local socket for the web settings page
+    global NET
+    NET = mucstream_netmon.NetMonitor()
+    try:
+        mucstream_netmon.serve_local(NET)   # the HDMI screen's feed (mucstream-display)
+    except OSError as e:
+        log.warning("network feed for the screen: %s", e)
+    mucstream_mdnsname.start()   # puts avahi back on the real hostname after a false name conflict
+    mucstream_music.dac_levels(quiet=True)   # DAC boards: 0 dB, no de-emphasis, every start
+    # Every start, too: on a first install the HiFiBerry often appears only after the reboot (an overlay line
+    # configure-audio just added), so raspotify's 24-bit, no-dither, HiFiBerry settings arrive here; an
+    # upgraded distribution file becomes the new base. Restarts only the services whose file changed.
+    try:
+        for unit in mucstream_music.write_service_configs(wait=False):
+            log.info("%s: its file in /etc/mucstream changed; restarting it", unit)
+    except Exception as e:   # the services keep their last file; the control service still starts
+        log.warning("service configs: %s", e)
+    mucstream_music.AudioArbiter().start()
+    mucstream_music.INDEXER.start()
+    server = make_server()
+    log.info("version %s, listening on port %d (CA %s)", bundle_version() or "?", PORT, ca.ca_fingerprint()[:16])
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
