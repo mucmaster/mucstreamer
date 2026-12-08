@@ -1,0 +1,34 @@
+[Unit]
+Description=MucStream HDMI screen (album art and progress; sleeps while no screen is connected)
+After=mpd.service mucstream-control.service
+
+[Service]
+Type=simple
+User=mucstream-display
+Group=mucstream-display
+# KMS/DRM straight to the screen (no X or Wayland); /dev/dri needs the video and render groups
+# (sysusers.d). Mesa and SDL keep their caches in the service's own folders.
+Environment=SDL_VIDEODRIVER=kmsdrm XDG_RUNTIME_DIR=/run/mucstream-display XDG_CACHE_HOME=/var/cache/mucstream-display
+RuntimeDirectory=mucstream-display
+CacheDirectory=mucstream-display
+ExecStart=/usr/bin/python3 /usr/lib/mucstream/mucstream_display.py
+Restart=on-failure
+RestartSec=10
+# Below the music: mpd, upmpdcli and librespot always win the CPU.
+Nice=10
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+# AF_NETLINK: `ss` and `ip` read the network state through it.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

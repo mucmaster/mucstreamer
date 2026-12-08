@@ -1,0 +1,11 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- Lets the MUCstreamer Setup app find this streamer on the local network. -->
+<service-group>
+  <name replace-wildcards="yes">%h</name>
+  <service>
+    <type>_mucstream._tcp</type>
+    <port>47120</port>
+    <txt-record>v=1</txt-record>
+  </service>
+</service-group>

@@ -1,0 +1,250 @@
+# MUCstreamer
+
+A network music streamer for the Raspberry Pi (Raspberry Pi OS 13 "trixie") with a HiFiBerry sound card,
+and its Android app.
+
+- **`src/mucstream/`, `bin/`, `www/`, `systemd/`, `conf/`, `debian/`**: the Pi side, shipped as the
+  `mucstreamer` Debian package.
+- **`packaging/qobuz-proxy/`**: Debian packaging for [qobuz-proxy](https://github.com/leolobato/qobuz-proxy)
+  (optional, for Qobuz Connect).
+- **`android/`**: a Kotlin + Jetpack Compose app for Android 16 and later.
+
+How to build and install everything: [BUILDING.md](BUILDING.md).
+
+## How it works
+
+1. At boot the Pi scans for its saved Wi-Fi networks. If none is in range, setup opens straight away. If some are, it tries each one once, strongest first, and opens setup as soon as they have all failed (30 seconds at most). If one connects, the service exits and Bluetooth setup never opens.
+2. If not, the Pi picks a random 6-digit setup PIN and advertises the BLE service. The PIN is in the advert, obfuscated with a key derived from the Pi's Bluetooth address. Any phone can connect without Bluetooth pairing, but the streamer only accepts Wi-Fi details sent with this session's PIN. After 5 wrong PINs in a row it ignores attempts for a minute.
+3. The app finds the streamer, decodes and shows its setup PIN, connects, and shows the networks the Pi can see in a dropdown. The PIN is filled in for you. You pick a network, type the password and tap **Send**. The app shows when the streamer has joined.
+4. The Pi creates a NetworkManager profile and tries to join. If it fails, the profile is removed and setup stays open so you can try again. If it succeeds, or if the normal Wi-Fi comes back on its own, the Pi stops advertising and the service exits.
+
+Only WPA/WPA2 personal (PSK) networks are listed. Hidden and open networks are not supported.
+
+### GATT service
+
+| UUID | Access | Contents |
+|---|---|---|
+| `8f1d0001-6c2b-4c9e-9a3f-6d7563737472` | service, advertised with manufacturer data (ID `0xFFFF`) holding the encoded PIN | |
+| `8f1d0002-…` | read | JSON array of visible SSIDs, strongest first (rescanned every 20 s) |
+| `8f1d0003-…` | write | `{"ssid": "...", "password": "...", "pin": "...", "pubkey": "..."}`, sent in frames that each fit one ATT write: byte 0 is `1` if more frames follow, `0` on the last |
+| `8f1d0004-…` | read, notify | `waiting`, `connecting: <ssid>`, `failed: <reason>`, `connected: <ssid>` |
+| `8f1d0005-…` | read | the streamer's hostname |
+| `8f1d0006-…` | write | `{"cmd": "shutdown", "pin": "..."}` (framed like credentials); powers the streamer off |
+| `8f1d0007-…` | read | sha256 of the streamer's CA certificate, hex (pinned by the app) |
+
+## Player
+
+Tap a paired streamer to get its player: **Now** (art, transport, position), **Library** (browse and search the media servers the streamer knows) and **Queue**. The queue lives on the streamer (upmpdcli's OpenHome playlist), so playback carries on when the phone sleeps or leaves.
+
+The app asks the streamer where things are (`GET /music` on the control service): the streamer finds its own OpenHome renderer and the media servers it can see, plus servers added by hand. A NAS on another network never answers discovery from here, so add it once on the Pi:
+
+```sh
+sudo mucstream-library add 192.168.1.50        # tries the usual description URLs
+sudo mucstream-library add http://nas:8200/rootDesc.xml
+mucstream-library                               # list what the app will see
+sudo mucstream-library remove nas
+```
+
+Search in a NAS library is answered by the streamer from an in-memory index (`GET /search`), rebuilt when the server reports changes and every 6 hours; MiniDLNA itself takes about a second per search and serves one request at a time.
+
+To browse Qobuz in the app, sign upmpdcli's Qobuz media server in once (needs upmpdcli 1.10 or newer, from the lesbonscomptes **raspbian** repository on a Pi). Qobuz no longer accepts passwords from apps: in the app, open the streamer's status page and tap QOBUZ › SIGN IN, then sign in on Qobuz's page. Qobuz sends the browser back to upmpdcli on the streamer (port 49149), which keeps a token in `/var/cache/upmpdcli/qobuz/` (folder readable by upmpdcli only). Hi-res where your plan allows. From the command line:
+
+```sh
+sudo mucstream-qobuz          # prints the sign-in link (or says you're signed in)
+sudo mucstream-qobuz --off    # signs out
+```
+
+The package also sets up the audio side:
+
+- A HiFiBerry as the only sound card: detected from its ID chip, or `dtoverlay=hifiberry-digi-pro` in config.txt, the Pi's own and HDMI audio off (reboot once after the first install), and mpd playing straight to `hw:CARD=sndrpihifiberry` with no mixer (stock outputs commented out).
+- upmpdcli: OpenHome on, named after the hostname (the plain UPnP AV device is `<hostname>-av`). qobuz-proxy is pointed at the AV device, since it only speaks AVTransport; the control service re-checks this every 10 minutes, because the device's address and UUID follow the network port in use.
+- Qobuz media server: `qobuzaudiodetails` off (with it on the plugin asks Qobuz once per listed track, and long favourite lists time out), so browse results don't carry the real sample rate; the app shows what the sound card is actually sent (`GET /output`).
+- raspotify: named after the hostname, signed-in state cached (so Spotify always lists it), 320 kb/s, fixed volume, no normalisation, straight to the HiFiBerry.
+- One sound card, two players: picking the streamer in Spotify stops mpd (librespot's event hook), and when mpd starts playing while Spotify holds the card the control service restarts librespot.
+
+There is no volume control: the format is preserved, with no resampling or processing in the configuration, and the amplifier sets the level.
+
+Wi-Fi watchdog (`mucstream-wifiwatch`): the Pi 3's Wi-Fi firmware can lock up under sustained hi-res streaming (kernel log `brcmf_... -110`; the Pi keeps running but drops off the network). While traffic goes over Wi-Fi, the watchdog pings the router every 10 s; after 30 s without answers (or on those kernel errors) it reloads the `brcmfmac` driver, and if Wi-Fi is still down and the firmware errors continue it reboots, at most once every 30 minutes. It stands down when the default route is Ethernet. A Pi 4 or 5 doesn't have this problem.
+
+## HDMI screen
+
+Plug a TV or monitor into the Pi's HDMI port and `mucstream-display` shows what is playing; unplug it
+and the service sleeps, reading only the HDMI connector's status every 5 s (no drawing, no network
+checks). It draws straight to the screen through KMS/DRM with pygame (no desktop or browser), runs as
+the user `mucstream-display` at idle CPU priority, and never opens the sound card: HDMI audio stays
+off and nothing is added to the audio path.
+
+- **Now playing:** the album art fills most of the screen, on black. Along
+  the bottom, the progress line and the time used and left. Brass bits spelling a phrase in ASCII (8
+  bits a letter) come in at the right end and stream left, crossing the line in about 9 s (the whole
+  phrase then lies on it once, in order), into the burst of wave at the playhead, which turns them into
+  sound that decays behind it to a faint noisy line. At the end of the track it has taken every bit. Each track's art starts in the middle of the screen, then drifts right at 2.4 pixels a second and wraps round: when it is half off the right edge it
+  starts coming in on the left, a lap about every 11 minutes; up and down it bounces slowly.
+- **Stream health:** the burst shows whether this stream is arriving and playing on time (not a test
+  of the network as such). It is green when all is well, yellow when the music is at risk (a
+  playback hiccup in the last 30 s, Wi-Fi under −75 dBm, out-of-order
+  packets on the music's connection, or a link with less than twice the stream's rate to spare) and
+  red while playback stalls or the link is down. Yellow also jitters and red breaks into gaps. The
+  app's MUSIC QUALITY panel uses the same colours. The figures come from the control service's network
+  sampler, the same one the app's Network page uses, so nothing is measured twice; the screen holds a
+  lease on it (an open local socket, `/run/mucstream-net/net.sock`) only while a screen is plugged in,
+  and the sampler stops when no phone or screen is left. The sampler pings nothing.
+- **Nothing playing:** black, the MUC logo, host and address, and the network type, signal, link rate,
+  Wi-Fi disconnects since the screen came on, and last format; the whole screen wanders slowly
+  up to 30 pixels each way, so nothing stays lit in one place. After 5 minutes it becomes a **screen saver**: black, with the
+  MUC logo and the streamer's figures drifting slowly together.
+- **Where it gets the track:** mpd (position, length, format), upmpdcli (title and art of what it
+  plays: Qobuz, the NAS) and, for Spotify, librespot's event hook (`mucstream-spotify-event` sends
+  each event to the screen on 127.0.0.1:47121).
+
+Settings, all optional: `/etc/mucstream/phrases` (one phrase per line, used one per track in turn;
+the defaults are in `/usr/share/mucstream/phrases`), and `/etc/mucstream/display.conf` with
+`title = on` (an Artist · Title line under the art), `saver_minutes = 10`, `art_speed = 4` (pixels a second; 0 holds the art still) or `progress = classic` (the
+first progress line: bits behind the playhead, the whole phrase by the end of the track, noise ahead), or `render = scaled` (draw at 1280 × 720 and let the display smooth it up, less
+work than the default, which draws sharp at the display's own resolution). Restart
+`mucstream-display` after changing them.
+
+## Install on the Pi
+
+Build the packages and install them as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
+upmpdcli, raspotify and the rest; updating works the same way. Settings in `/etc/mucstream` and pairings in
+`/var/lib/mucstream` are kept across upgrades.
+
+### A new Pi (Raspberry Pi OS 13 "trixie", 64-bit)
+
+upmpdcli and raspotify come from their own apt repositories. Add them once, before the first install
+(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check each key's fingerprint:
+
+| Source | Key | Fingerprint | Where the publisher shows it |
+| --- | --- | --- | --- |
+| upmpdcli (lesbonscomptes) | Jean-Francois Dockes, rsa4096, 2016-02-21, expires 2028-11-02 | `F8E3 3472 5692 2A8A E767 605B 7808 CE96 D38B 9201` | [lesbonscomptes.com signatures page](https://www.lesbonscomptes.com/pages/signatures.html), and the same value on the author's second site, [recoll.org](http://www.recoll.org/pages/dockes-key.html) |
+| raspotify (dtcooper) | David Cooper, rsa4096, 2017-06-15 | `2CC9 B80F 5AE2 B7AC EFF2 BA32 0914 6F2F 7953 A455` | not printed by the publisher; the [key file](https://dtcooper.github.io/raspotify/key.asc) and the copy on [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?op=index&search=0x2CC9B80F5AE2B7ACEFF2BA3209146F2F7953A455) have this fingerprint |
+
+Checked December 2026. To check a keyring on the Pi: `gpg --show-keys /usr/share/keyrings/<file>`.
+
+Then install the package (above) and reboot once. The package enables mpd (Debian 13 installs it disabled)
+and ships a 2-minute systemd watchdog for it (`/usr/lib/systemd/system/mpd.service.d/mucstream.conf`).
+
+- **HiFiBerry with an ID chip (Digi2 Pro, DAC2 Pro):** nothing to do. When the firmware has read a HiFiBerry ID chip, the package adds no `dtoverlay=` line. A board without a chip (older Digi+ Pro) needs its `dtoverlay=` line in config.txt; with none, the package adds `hifiberry-digi-pro`.
+- **HiFiBerry DAC boards (DAC+, DAC+ Pro, DAC2 Pro):** the DAC chip has its own volume and filters. With no mixer in mpd, the control service sets them at every start: Digital and Analogue at 0 dB, no Analogue boost, de-emphasis off (stored with `alsactl store`). Set the volume on the amplifier.
+- **Pi 2 (no Wi-Fi or Bluetooth):** use Ethernet and the 32-bit Lite image. Bluetooth setup stops at boot when there is no Wi-Fi device; pair phones with `sudo mucstream-pair`.
+- **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound card's controls, the desktop catches the power button, and tty1 logs in automatically.
+- **Qobuz Connect** (optional) uses [qobuz-proxy](https://github.com/leolobato/qobuz-proxy), packaged from `packaging/qobuz-proxy/` and installed with mucstreamer (a Recommends). It runs as the system user `qobuz-proxy` and keeps its settings and sign-in in `/var/lib/qobuz-proxy/`. The package writes a default `config.yaml` there on its first install (one speaker named after the host, `backend: dlna`, `max_quality: 27`; owner `qobuz-proxy`, mode 600). Turn it on in the web settings (Qobuz Connect). The control service then points it at upmpdcli's AV renderer. Sign in at `http://<hostname>.local:8689`.
+- **Logs across reboots:** Raspberry Pi OS keeps the journal in RAM only. To keep it, add `/etc/systemd/journald.conf.d/50-persistent.conf` with `[Journal]`, `Storage=persistent`, `SystemMaxUse=64M`.
+
+### Known issue: Spotify plays nothing
+
+Spotify stopped giving audio decryption keys to unofficial Connect clients such as librespot ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). The streamer appears in Spotify and signs in, but every track fails with `error audio key 0 1` and is skipped. Restarting raspotify doesn't help on a new device, and there's no known fix. Use Qobuz instead.
+
+### Setup PIN
+
+The PIN changes every time setup opens. It is also written to the log, so you can check it or type it in by hand if the app can't read it:
+
+```sh
+journalctl -u mucstream-provision -b | grep PIN
+```
+
+The encoding is obscurity, not encryption: anyone with this code can decode the PIN from the advert. It stops casual use, not a determined attacker nearby.
+
+The package enables `mucstream-provision.service`, which runs once at each boot.
+
+To try it without rebooting, bring Wi-Fi down from a wired or console session and start the service:
+
+```sh
+sudo systemctl start mucstream-provision
+journalctl -u mucstream-provision -f
+```
+
+The service needs NetworkManager (default on Raspberry Pi OS) and BlueZ. Profiles it creates are named `mucstream-<SSID>`.
+
+To uninstall everything: `sudo apt remove mucstreamer`.
+
+## Control over Wi-Fi
+
+`mucstream-control` runs all the time on the Pi. It announces the streamer
+on the local network over mDNS (`_mucstream._tcp`, via avahi) and serves
+HTTPS on port 47120. The app lists streamers it finds under My streamers,
+with a brass dot when they are online.
+
+**Trust.** Each streamer is its own small certificate authority
+(`mucstream_ca.py`, files in `/var/lib/mucstream/ca`, root only). It makes
+its CA and server certificate on first start, back-dated to 2020 because
+the Pi has no real-time clock. The phone keeps a P-256 key in the Android
+keystore; at pairing the streamer certifies the phone's public key. From
+then on every request uses mutual TLS: the streamer accepts only phones it
+certified and still lists, and the app accepts only a server certificate
+signed by that streamer's CA.
+
+**Pairing** happens in one of three ways:
+
+1. During Bluetooth setup. The app sends its public key with the Wi-Fi
+   credentials (protected by the setup PIN) and reads the CA fingerprint
+   (`8f1d0007-…`). When the streamer appears on Wi-Fi, the app collects its
+   certificate automatically and checks the CA against that fingerprint.
+2. With a one-time code (valid 5 minutes, five wrong tries burn it), typed
+   under "Use a code instead". A paired phone makes one with ADD on its
+   PHONES list (`POST /pair/code`); `sudo mucstream-pair` prints one too.
+3. Only while no phone is paired (first setup, or after every phone was
+   removed): within 3 minutes of the streamer coming online after power-on
+   (its control service starting; about a minute after power-on on a Pi 2),
+   unplug the streamer, plug it back
+   in and tap Pair. Once a phone is paired this window stays shut, so a
+   restart doesn't let other devices on the network pair.
+
+`sudo mucstream-reset` makes a new CA and forgets every phone.
+
+### Unpairing
+
+- Forgetting a streamer in the app (long-press) tells it to drop this
+  phone's certificate, then clears the phone's copy.
+- `sudo mucstream-pair --list` shows paired phones; `--revoke ID` (a prefix
+  is enough) or `--revoke all` removes them.
+- A phone unused for 60 days is dropped automatically, which covers phones
+  that were uninstalled or lost.
+- The app's data is excluded from Android backup and device transfer, and
+  its keystore key is deleted on uninstall, so a reinstall always pairs
+  afresh.
+
+| Endpoint | |
+|---|---|
+| `POST /pair` | `{"pubkey", "name", "code"?}` → `{"cert", "ca"}` (no client certificate needed) |
+| `GET /music` | the player (OpenHome renderer) and libraries this streamer can reach |
+| `GET /search?udn&q` | instant search in the streamer's index of a library |
+| `GET /output` | rate, bits and format the sound card is being sent now (`{}` when idle) |
+| `GET /qobuz`, `POST /qobuz` | Qobuz sign-in state and link; `{"signOut": true}` |
+| `GET /status` | name, network, addresses, uptime, temperature, undervoltage, disk, music services |
+| `POST /net/start`, `POST /net/stop` | start or stop network sampling for this phone; it also stops 15 s after the phone's last `GET /net`, so nothing runs unless the status page (or a plugged-in HDMI screen) is watching |
+| `GET /net?after=N` | 1-second samples up to 5 minutes while sampling: per interface (eth0, wlan0) bytes in/out, drops and errors, two unused slots (were the router ping; always null and 0), link up, Wi-Fi signal, link rate in Mb/s; `_mpd` is [playing, stream kbps, playback kept time]; `_music` is [bytes in per second, out-of-order packets] on the connection bringing the music in, while something plays; `audio` is mpd's format; `other` names a non-mpd player using the sound card (e.g. librespot) |
+| `GET /phones`, `POST /phones/remove` | paired phones |
+| `POST /unpair` | remove the calling phone |
+| `POST /pair/code` | one-time code for adding another phone |
+| `GET /wifi`, `POST /wifi` | visible networks; switch network |
+| `POST /service/restart` | mpd, upmpdcli, raspotify or qobuz-proxy |
+| `POST /shutdown`, `POST /reboot` | |
+
+## Build the Android app
+
+See [BUILDING.md](BUILDING.md), "Android app". On first launch the app asks for the Nearby devices permission
+(Bluetooth scan and connect). It does not need location.
+
+## Fonts
+
+The app bundles Archivo Black, Inter and JetBrains Mono (latin subsets), all under the SIL Open Font License 1.1. The licenses are in `android/font-licenses/`.
+
+## Versions
+
+One version for both the app and the Pi package, taken from the newest annotated release tag `vX.Y.Z`
+(no version file to edit). A build of a later commit is `X.Y.Z+gitN.g<commit>`. The streamer's status page
+in the app and in the web settings shows the version under Software. Details: [BUILDING.md](BUILDING.md).
+
+## Licence
+
+MIT; see [LICENSE](LICENSE). The bundled fonts keep their own licence, the SIL Open Font License 1.1
+(`android/font-licenses/`). MUCstreamer runs mpd (GPL-2.0), upmpdcli (LGPL-2.1+), raspotify and librespot
+(MIT) and qobuz-proxy (MIT) as separate programs installed from their own packages; it contains none of
+their code, and their licences are unchanged.
+
+## Trademarks
+
+Qobuz, Spotify, HiFiBerry and Raspberry Pi are trademarks of their owners. This project is not affiliated
+with, endorsed or sponsored by any of them.

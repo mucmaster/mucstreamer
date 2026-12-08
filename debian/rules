@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+# Build on Debian 13 (trixie) arm64, natively or in a chroot; see BUILDING.md.
+%:
+	dh $@ --buildsystem=meson
+
+override_dh_auto_test:
+	dh_auto_test -- --print-errorlogs --timeout-multiplier=10
+
+# The maintainer scripts enable and restart units themselves, in a fixed order.
+override_dh_installsystemd override_dh_installtmpfiles override_dh_installsysusers:
+
+# The package's version is BUILD-INFO's when the build wrote one (a git-describe version such as
+# 1.29.0+git3.gabc1234); without it, debian/changelog's.
+BUILD_VERSION := $(shell python3 src/mucstream/mucstream_buildinfo.py --deb-version .)
+override_dh_gencontrol:
+	dh_gencontrol -- $(if $(BUILD_VERSION),-v$(BUILD_VERSION))

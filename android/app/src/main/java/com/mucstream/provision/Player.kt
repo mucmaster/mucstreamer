@@ -1,0 +1,234 @@
+package com.mucstream.provision
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+/** A media server the streamer told us about. */
+data class LibraryRef(val name: String, val location: String, val udn: String)
+
+/**
+ * The player for one streamer: its OpenHome renderer (queue, transport,
+ * now playing) and the libraries it can play from. The phone talks to the
+ * renderer and the media servers directly; the streamer only tells it where
+ * they are (GET /music), since discovery doesn't cross networks.
+ */
+class Music(private val remote: Remote, val streamer: String) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** One renderer action at a time, so a burst of taps keeps its order. */
+    private val lock = Mutex()
+
+    var renderer by mutableStateOf<OpenHome?>(null); private set
+    val libraries = mutableStateListOf<LibraryRef>()
+    /** Short problem text for the player page, "" when all is well. */
+    var problem by mutableStateOf(""); private set
+    var loaded by mutableStateOf(false); private set
+
+    var state by mutableStateOf("Stopped"); private set
+    var current by mutableStateOf<Entry?>(null); private set
+    var currentId by mutableStateOf(0L); private set
+    var position by mutableStateOf(0); private set
+    var duration by mutableStateOf(0); private set
+    val queue = mutableStateListOf<QueueEntry>()
+    /** (rate, bits) the sound card is being sent now, from the streamer; null if idle or unknown. */
+    var output by mutableStateOf<Pair<Int, Int>?>(null); private set
+    /** The program holding the sound card ("mpd", "librespot" …), "" when idle or unknown. */
+    var cardOwner by mutableStateOf(""); private set
+    private var outputCheck = 0
+    private var outputFor = -1L
+    private var misses = 0
+    private var token = -1L
+    private val known = HashMap<Long, QueueEntry>()
+    private val servers = HashMap<String, MediaServer>()
+
+    val playing: Boolean get() = state == "Playing" || state == "Buffering"
+
+    fun close() = scope.cancel()
+
+    /** Asks the streamer where its player and libraries are. */
+    suspend fun load(fresh: Boolean = false) {
+        val json = remote.music(streamer, fresh)
+        if (json == null) { problem = "Couldn't reach $streamer"; return }
+        val r = json.optJSONObject("renderer")
+        val libs = json.optJSONArray("libraries")
+        libraries.clear()
+        if (libs != null) for (i in 0 until libs.length()) {
+            val o: JSONObject = libs.getJSONObject(i)
+            libraries += LibraryRef(o.optString("name"), o.optString("location"), o.optString("udn"))
+        }
+        val loc = r?.optString("location").orEmpty()
+        if (loc.isEmpty()) { problem = "Player not running"; loaded = true; return }
+        renderer = runCatching { withContext(Dispatchers.IO) { OpenHome(UpnpDevice.fetch(loc)) } }
+            .onFailure { problem = "Player not running" }.getOrNull()
+        if (renderer != null) problem = ""
+        loaded = true
+    }
+
+    suspend fun server(ref: LibraryRef): MediaServer = servers[ref.location] ?: withContext(Dispatchers.IO) {
+        MediaServer(UpnpDevice.fetch(ref.location))
+    }.also { servers[ref.location] = it }
+
+    /** One status round trip; call about once a second while the player is shown. */
+    suspend fun poll() {
+        val oh = renderer ?: return
+        try {
+            withContext(Dispatchers.IO) {
+                val st = oh.transportState()
+                val id = oh.currentId()
+                val t = oh.time()
+                val (tok, ids) = oh.idArray()
+                val fresh = if (tok != token) {
+                    val missing = ids.filter { it !in known }
+                    missing.chunked(40).flatMap { oh.readList(it) }
+                } else emptyList()
+                val now = if (id == 0L || id != currentId || current == null) oh.track() else current
+                withContext(Dispatchers.Main) {
+                    state = st
+                    if (tok != token) {
+                        fresh.forEach { known[it.id] = it }
+                        known.keys.retainAll(ids.toSet())
+                        queue.clear(); queue.addAll(ids.mapNotNull { known[it] })
+                        token = tok
+                    }
+                    currentId = id
+                    current = known[id]?.entry ?: now
+                    position = t?.seconds ?: 0
+                    duration = t?.duration?.takeIf { it > 0 } ?: current?.seconds ?: 0
+                    problem = ""
+                }
+            }
+            // What actually reaches the DAC: right after a track change, then every few seconds.
+            if (currentId != outputFor || ++outputCheck >= 5) {
+                outputCheck = 0
+                outputFor = currentId
+                val o = remote.output(streamer)
+                output = o?.let { j -> j.optInt("rate").takeIf { it > 0 }?.let { it to j.optInt("bits") } }
+                cardOwner = o?.optString("owner").orEmpty()
+            }
+            misses = 0
+        } catch (e: Exception) {
+            problem = "Lost the player"
+            // It may have moved (new address, or Ethernet instead of Wi-Fi): find it again.
+            if (++misses >= 5) { misses = 0; renderer = null }
+        }
+    }
+
+    private fun act(block: (OpenHome) -> Unit) {
+        val oh = renderer ?: return
+        scope.launch {
+            lock.withLock {
+                runCatching { withContext(Dispatchers.IO) { block(oh) } }
+                    .onFailure { problem = it.message ?: "Player error" }
+            }
+            poll()
+        }
+    }
+
+    fun toggle() = act { if (playing) it.pause() else it.play() }
+    fun next() = act { it.next() }
+    fun previous() = act { it.previous() }
+    fun seek(seconds: Int) { position = seconds; act { it.seekSeconds(seconds) } }
+    fun playQueued(id: Long) = act { it.seekId(id) }
+    fun remove(id: Long) = act { it.deleteId(id) }
+    fun clear() = act { it.deleteAll() }
+
+    /** Replaces the queue with [tracks] and plays from [start]. Starts playing first,
+     *  then fills in the rest: each insert is a round trip, and a long list took
+     *  long enough that taps seemed to do nothing. */
+    fun playNow(tracks: List<Entry>, start: Int = 0) = act { oh ->
+        val list = tracks.filter { it.isAudio }.take(MAX_INSERT)
+        if (list.isEmpty()) return@act
+        val first = start.coerceIn(0, list.size - 1)
+        oh.deleteAll()
+        val startId = oh.insert(0L, list[first])
+        oh.seekId(startId)
+        var after = startId
+        for (e in list.subList(first + 1, list.size)) after = oh.insert(after, e)
+        after = 0L
+        for (e in list.subList(0, first)) after = oh.insert(after, e)
+    }
+
+    /** Inserts after the current track. */
+    fun playNext(tracks: List<Entry>) = act { oh ->
+        var after = oh.currentId()
+        tracks.filter { it.isAudio }.take(MAX_INSERT).forEach { after = oh.insert(after, it) }
+    }
+
+    /** Appends to the end of the queue. */
+    fun addToQueue(tracks: List<Entry>) = act { oh ->
+        var after = oh.idArray().second.lastOrNull() ?: 0L
+        tracks.filter { it.isAudio }.take(MAX_INSERT).forEach { after = oh.insert(after, it) }
+    }
+
+    class Found(val albums: List<Entry>, val artists: List<Entry>, val tracks: List<Entry>)
+
+    /** Search from the streamer's index (instant); null when it has no index for this library yet. */
+    suspend fun searchIndex(server: MediaServer, q: String): Found? {
+        val j = remote.search(streamer, server.device.udn, q) ?: return null
+        if (!j.optBoolean("ready")) return null
+        fun list(key: String) = j.optJSONArray(key)?.let { a -> List(a.length()) { entryFromJson(a.getJSONObject(it)) } }.orEmpty()
+        return Found(list("albums"), list("artists"), list("tracks").filter { it.isAudio })
+    }
+
+    private val albumArt = HashMap<String, String?>()
+
+    /** Art for an album container; MiniDLNA puts it only on the tracks, so look at the first one. */
+    suspend fun artFor(server: MediaServer, album: Entry): String? {
+        album.art?.let { return it }
+        val key = server.device.udn + "|" + album.id
+        if (key in albumArt) return albumArt[key]
+        val art = runCatching { withContext(Dispatchers.IO) { server.browse(album.id, 0, 1).entries.firstOrNull()?.art } }.getOrNull()
+        albumArt[key] = art
+        return art
+    }
+
+    /** All playable tracks under a container (album, artist, folder), depth-first, up to [MAX_INSERT]. */
+    suspend fun tracksUnder(server: MediaServer, container: Entry): List<Entry> = withContext(Dispatchers.IO) {
+        val out = ArrayList<Entry>()
+        fun walk(id: String, depth: Int) {
+            var start = 0
+            while (out.size < MAX_INSERT) {
+                val page = server.browse(id, start, 200)
+                for (e in page.entries) {
+                    if (out.size >= MAX_INSERT) break
+                    if (e.isAudio) out += e
+                    else if (e.container && depth < 3) walk(e.id, depth + 1)
+                }
+                start += page.entries.size
+                if (page.entries.isEmpty() || start >= page.total) break
+            }
+        }
+        walk(container.id, 0)
+        out
+    }
+
+    companion object {
+        /** upmpdcli handles big queues, but inserting is one call per track. */
+        const val MAX_INSERT = 500
+    }
+}
+
+/** An entry as the streamer's index sends it (see mucstream_music.didl_entries). */
+fun entryFromJson(o: JSONObject): Entry {
+    val r = o.optJSONObject("res")
+    fun JSONObject.str(k: String) = if (has(k) && !isNull(k)) optString(k).ifEmpty { null } else null
+    fun JSONObject.int(k: String) = if (has(k) && !isNull(k)) optString(k).toIntOrNull() else null
+    return Entry(
+        id = o.optString("id"), parentId = o.optString("parentId"), title = o.optString("title"),
+        upnpClass = o.optString("class"), container = o.optBoolean("container"),
+        artist = o.str("artist"), album = o.str("album"), art = o.str("art"),
+        res = r?.let { Res(it.optString("url"), it.optString("protocolInfo"), it.str("duration"), it.int("sampleRate"), it.int("bitsPerSample"), it.int("bitrate")) },
+        track = o.int("track"), childCount = o.int("childCount"),
+    )
+}
+

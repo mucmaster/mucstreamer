@@ -1,0 +1,10 @@
+qobuz-proxy (1.7.8-1) trixie; urgency=medium
+
+  * Packaged for MUCstreamer from upstream tag v1.7.8
+    (12f76a28cd3b244e8053fe01a1460d1daa6acddb). Protocol buffer modules
+    regenerated with Debian's protoc for Debian's python3-protobuf. On a
+    first install, writes a default /var/lib/qobuz-proxy/config.yaml with
+    one DLNA speaker named after the host. The service is installed but
+    not enabled.
+
+ -- MUCstreamer <faqenright@gmail.com>  Tue, 08 Dec 2026 12:00:00 +0000

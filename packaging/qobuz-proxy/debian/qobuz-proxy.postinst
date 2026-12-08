@@ -1,0 +1,31 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  systemd-sysusers /usr/lib/sysusers.d/qobuz-proxy.conf
+  install -d -m 0700 -o qobuz-proxy -g qobuz-proxy /var/lib/qobuz-proxy
+  # First install with no settings: one DLNA speaker named after the host, so qobuz-proxy can start once
+  # MUCstreamer's settings page turns Qobuz Connect on. Keys as upstream v1.7.8 reads them
+  # (qobuz_proxy/config.py, _parse_yaml_speakers). MUCstreamer's control service rewrites dlna_ip/dlna_port to upmpdcli's AV device (mucstream_music.py). The unit stays disabled.
+  cfg=/var/lib/qobuz-proxy/config.yaml
+  if [ -z "$2" ] && [ ! -e "$cfg" ]; then
+    name=$(cat /proc/sys/kernel/hostname)
+    id=$(cat /proc/sys/kernel/random/uuid)
+    tmp=$(mktemp /var/lib/qobuz-proxy/.config.yaml.XXXXXX)
+    cat > "$tmp" <<EOF
+# Written by the qobuz-proxy package on first install. The web UI (:8689) and MUCstreamer change it.
+speakers:
+  - name: "$name"
+    uuid: "$id"
+    backend: dlna
+    dlna_ip: "127.0.0.1"
+    dlna_port: 49152
+    max_quality: 27
+EOF
+    chown qobuz-proxy:qobuz-proxy "$tmp"
+    chmod 0600 "$tmp"
+    mv "$tmp" "$cfg"
+    echo "qobuz-proxy: wrote a default $cfg (speaker '$name'; Qobuz Connect stays off until turned on)"
+  fi
+fi
+#DEBHELPER#
+exit 0

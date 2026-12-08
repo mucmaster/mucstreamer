@@ -1,0 +1,9 @@
+#!/bin/sh
+# Pair the MUCstreamer Setup app over Wi-Fi, or manage paired phones.
+#   mucstream-pair                 print a one-time pairing code
+#   mucstream-pair --browser       a one-time code for adding a web browser
+#   mucstream-pair --list          show paired phones and browsers
+#   mucstream-pair --revoke ID     unpair one phone (ID prefix is enough)
+#   mucstream-pair --revoke all    unpair every phone
+if [ "$(id -u)" != 0 ]; then echo "mucstream-pair needs sudo: sudo mucstream-pair $*" >&2; exit 1; fi
+exec /usr/bin/python3 /usr/lib/mucstream/mucstream_control.py pair "$@"

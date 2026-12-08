@@ -1,0 +1,185 @@
+"""Checks that need no Pi: every module compiles, units point at installed paths, the Pi's PIN
+encoding matches the vectors the Android app is tested against (PinCodecTest.kt), and the version comes
+from BUILD-INFO / the release tag."""
+import json
+import os
+import py_compile
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+MODS = os.path.join(SRC, "src", "mucstream")
+
+
+class Compile(unittest.TestCase):
+    def test_modules_compile(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in sorted(os.listdir(MODS)):
+                if name.endswith(".py"):
+                    py_compile.compile(os.path.join(MODS, name), cfile=os.path.join(d, name + "c"), doraise=True)
+
+
+class Paths(unittest.TestCase):
+    def test_no_usr_local(self):
+        """The package installs under /usr; a leftover /usr/local path would point at a manual install."""
+        for top in ("src", "bin", "systemd", "conf"):
+            for root, _, files in os.walk(os.path.join(SRC, top)):
+                for f in files:
+                    with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
+                        self.assertNotIn("/usr/local", fh.read(), os.path.join(root, f))
+
+    def test_units_run_installed_files(self):
+        installed = set(os.listdir(MODS))
+        for f in os.listdir(os.path.join(SRC, "systemd")):
+            if not f.endswith(".service"):
+                continue
+            with open(os.path.join(SRC, "systemd", f), encoding="utf-8") as fh:
+                for m in re.finditer(r"/usr/lib/mucstream/(\S+)", fh.read()):
+                    self.assertIn(m.group(1), installed, f)
+
+
+class BuildInfo(unittest.TestCase):
+    """The version comes from BUILD-INFO (JSON, written by a release build) and falls back to VERSION."""
+
+    def setUp(self):
+        sys.path.insert(0, MODS)
+        import mucstream_buildinfo
+        self.b = mucstream_buildinfo
+        self.tmp = tempfile.TemporaryDirectory()
+        self.d = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, name, text):
+        with open(os.path.join(self.d, name), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_build_info_wins(self):
+        self.write("VERSION", "1.28\n")
+        self.write("BUILD-INFO", json.dumps({"version": "1.29.0+git3.gabc1234", "commit": "abc1234def",
+                                             "branch": "main", "build_time": "2026-12-05T21:00:00Z"}))
+        info = self.b.read(self.d)
+        self.assertEqual(info, {"version": "1.29.0+git3.gabc1234", "commit": "abc1234def", "branch": "main",
+                                "built": "2026-12-05T21:00:00Z", "source": "BUILD-INFO"})
+        self.assertEqual(self.deb_version(), "1.29.0+git3.gabc1234")
+
+    def test_version_fallback(self):
+        self.write("VERSION", "1.28\n")
+        self.write("BUILD-INFO", "not json")
+        self.assertEqual(self.b.read(self.d)["version"], "1.28")
+        self.assertEqual(self.b.read(self.d)["source"], "VERSION")
+        self.assertEqual(self.deb_version(), "")  # debian/changelog's version stays
+
+    def test_nothing(self):
+        self.assertEqual(self.b.read(self.d)["version"], "")
+
+    def test_order(self):
+        k = self.b.version_key
+        self.assertEqual(k("1.28"), k("1.28.0"))
+        self.assertLess(k("1.28"), k("1.29.0"))
+        self.assertLess(k("1.29.0"), k("1.29.0+git3.gabc1234"))
+        self.assertLess(k("1.29.0+git3.gabc1234"), k("1.29.0+git12.gdef5678"))
+        self.assertLess(k("1.29.0+git99.gabc1234"), k("1.29.1"))
+        self.assertIsNone(k("unknown"))
+
+    def test_repository_version_parses(self):
+        # The repository has no VERSION file: only a build with BUILD-INFO has a version here.
+        if not os.path.exists(os.path.join(SRC, "BUILD-INFO")):
+            self.skipTest("no BUILD-INFO in this build")
+        self.assertIsNotNone(self.b.version_key(self.b.read(SRC)["version"]))
+
+    def deb_version(self):
+        r = subprocess.run([sys.executable, os.path.join(MODS, "mucstream_buildinfo.py"), "--deb-version", self.d],
+                           capture_output=True, text=True, check=True)
+        return r.stdout.strip()
+
+
+class Pin(unittest.TestCase):
+    def test_vectors_match_app(self):
+        try:
+            sys.path.insert(0, MODS)
+            import mucstream_provision as p
+        except ImportError as e:  # dbus-next missing outside the build root
+            self.skipTest(str(e))
+        self.assertEqual(p.encode_pin("012345", "DC:A6:32:01:02:03").hex(), "831de8bd")
+        self.assertEqual(p.encode_pin("999999", "DC:A6:32:01:02:03").hex(), "8c6fee78")
+
+
+sys.path.insert(0, os.path.join(SRC, "scripts"))
+import version as ver  # noqa: E402  (scripts/version.py)
+
+
+class Version(unittest.TestCase):
+    def test_describe_forms(self):
+        self.assertEqual(ver.from_describe("v1.29.0-0-gabc1234"), "1.29.0")
+        self.assertEqual(ver.from_describe("v1.29.0-3-gabc1234\n"), "1.29.0+git3.gabc1234")
+        self.assertEqual(ver.from_describe("v1.29.0-3-gabc1234-dirty"), "1.29.0+git3.gabc1234+dirty")
+        self.assertEqual(ver.from_describe("v1.29.0-0-gabc1234-dirty"), "1.29.0+dirty")
+        self.assertIsNone(ver.from_describe("v1.29-3-gabc1234"))  # not three numbers: no guess
+
+    def test_meson_build_info_wins(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(ver.from_build_info(d))
+            with open(os.path.join(d, "BUILD-INFO"), "w") as f:
+                json.dump({"format": 1, "version": "1.29.0+git3.gabc1234"}, f)
+            self.assertEqual(ver.version(d), "1.29.0+git3.gabc1234")
+            with open(os.path.join(d, "BUILD-INFO"), "w") as f:
+                f.write("version=1.0; not json")
+            self.assertIsNone(ver.from_build_info(d))
+
+    def test_no_version_file(self):
+        """The release tag is the one version; a VERSION file would be a second, hand-edited one."""
+        self.assertFalse(os.path.exists(os.path.join(SRC, "VERSION")))
+
+    def test_package_version_is_build_info(self):
+        """In a build with BUILD-INFO, meson's version (and so the package's) is BUILD-INFO's."""
+        if not os.path.exists(os.path.join(SRC, "BUILD-INFO")):
+            self.skipTest("no BUILD-INFO in this build")
+        with open(os.path.join(SRC, "BUILD-INFO"), encoding="utf-8") as f:
+            info = json.load(f)
+        if "MUCSTREAM_VERSION" in os.environ:
+            self.assertEqual(os.environ["MUCSTREAM_VERSION"], info["version"])
+
+
+
+class PackageFiles(unittest.TestCase):
+    """What the package installs and the order its maintainer script works in."""
+
+    def test_dropins_installed(self):
+        """Every drop-in under systemd/ is installed by meson.build (the services read /etc/mucstream through them)."""
+        with open(os.path.join(SRC, "meson.build"), encoding="utf-8") as f:
+            meson = f.read()
+        found = 0
+        for d in os.listdir(os.path.join(SRC, "systemd")):
+            if d.endswith(".service.d"):
+                for f in os.listdir(os.path.join(SRC, "systemd", d)):
+                    found += 1
+                    self.assertIn(f"'systemd/{d}/{f}'", meson)
+                    self.assertIn(f"unitdir / '{d}'", meson)
+        self.assertGreaterEqual(found, 3)
+
+    def test_postinst_writes_configs_before_restarts(self):
+        """The drop-ins point at /etc/mucstream: the files must be written after daemon-reload and before
+        configure-audio and the restarts, without '|| true' (a failure fails the install)."""
+        with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
+            text = f.read()
+        line = "python3 /usr/lib/mucstream/mucstream_control.py write-service-configs\n"
+        self.assertIn(line, text)
+        at = text.index(line)
+        self.assertLess(text.index("systemctl daemon-reload"), at)
+        self.assertLess(at, text.index("configure-audio"))
+        self.assertLess(at, text.index("systemctl restart"))
+
+    def test_control_rewrites_configs_at_start(self):
+        """The HiFiBerry may appear only after the first reboot: the control service regenerates the files
+        every start, without waiting on the restarts (it starts at boot alongside mpd)."""
+        with open(os.path.join(MODS, "mucstream_control.py"), encoding="utf-8") as f:
+            self.assertIn("write_service_configs(wait=False)", f.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,95 @@
+@font-face { font-family: Inter; font-weight: 400; src: url(fonts/inter_400.ttf); }
+@font-face { font-family: Inter; font-weight: 500; src: url(fonts/inter_500.ttf); }
+@font-face { font-family: Inter; font-weight: 600; src: url(fonts/inter_600.ttf); }
+@font-face { font-family: Mono; font-weight: 500; src: url(fonts/jetbrains_mono_500.ttf); }
+
+:root {
+  --ground: #0E0E0F; --surface: #17171A; --line: #2C2C30; --line-strong: #3A3A3F;
+  --ink: #ECE8E1; --muted: #A39E95; --brass: #C9A45C; --red: #C0182A; --live: #7FBF8E;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); }
+body { font: 15px/1.45 Inter, system-ui, sans-serif; min-height: 100vh; }
+a { color: var(--brass); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.mono { font-family: Mono, ui-monospace, monospace; font-size: 13px; }
+.muted { color: var(--muted); }
+.caps { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+
+/* layout */
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+nav { border-right: 1px solid var(--line); padding: 28px 18px; position: sticky; top: 0; height: 100vh; }
+nav .logo { display: block; width: 116px; margin: 0 0 6px 6px; }
+nav .host { margin: 0 0 26px 8px; font-weight: 500; color: var(--muted); font-size: 13px; letter-spacing: 1px; }
+nav a { display: block; padding: 8px 10px; border-radius: 6px; color: var(--muted); font-weight: 500; }
+nav a:hover { color: var(--ink); text-decoration: none; background: var(--surface); }
+nav a.on { color: var(--ink); background: var(--surface); box-shadow: inset 2px 0 0 var(--brass); }
+main { padding: 36px 40px 60px; max-width: 760px; width: 100%; }
+h1 { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 0 0 18px; }
+h2 { font-size: 11px; font-weight: 600; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin: 34px 0 12px; }
+
+/* cards and rows */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+.row { display: flex; align-items: center; gap: 14px; padding: 13px 16px; border-top: 1px solid var(--line); min-height: 50px; }
+.row:first-child { border-top: 0; }
+.row .k { color: var(--muted); flex: 0 0 150px; }
+.row .v { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.row .end { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); flex: none; display: inline-block; }
+.dot.up { background: var(--live); }
+.tag { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 4px; padding: 1px 6px; margin-left: 8px; }
+.tag.you { color: var(--brass); border-color: var(--brass); }
+.banner { border: 1px solid var(--brass); color: var(--ink); border-radius: 6px; padding: 12px 16px; margin: 0 0 22px; display: flex; gap: 12px; align-items: center; }
+.banner .end { margin-left: auto; }
+.error { color: #E0707B; margin-top: 10px; }
+.error:empty { display: none; }
+
+/* controls */
+button, .btn {
+  font: 500 13px Inter, sans-serif; letter-spacing: .5px; color: var(--ink); background: transparent;
+  border: 1px solid var(--line-strong); border-radius: 6px; padding: 7px 14px; cursor: pointer; white-space: nowrap;
+}
+button:hover, .btn:hover { border-color: var(--brass); color: var(--brass); text-decoration: none; }
+button.primary { border-color: var(--brass); color: var(--brass); }
+button.danger:hover, button.confirm { border-color: var(--red); color: #E0707B; }
+button:disabled { opacity: .45; cursor: default; }
+input, select {
+  font: 15px Inter, sans-serif; color: var(--ink); background: var(--ground); border: 1px solid var(--line-strong);
+  border-radius: 6px; padding: 8px 10px; min-width: 0; width: 100%;
+}
+input:focus, select:focus, button:focus-visible { outline: none; border-color: var(--brass); }
+.inline { display: flex; gap: 8px; align-items: center; flex: 1; }
+label.choice { display: flex; gap: 12px; align-items: center; cursor: pointer; flex: 1; }
+input[type=radio] { width: 16px; height: 16px; accent-color: var(--brass); flex: none; }
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span { position: absolute; inset: 0; border-radius: 11px; background: var(--line-strong); transition: .2s; cursor: pointer; }
+.switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: .2s; }
+.switch input:checked + span { background: #3C5A44; }
+.switch input:checked + span::after { transform: translateX(18px); background: var(--live); }
+.code { font: 500 28px Mono, monospace; letter-spacing: 6px; color: var(--brass); }
+pre.log { margin: 0; padding: 14px 16px; max-height: 60vh; overflow: auto; font: 12px/1.5 Mono, monospace; color: var(--muted); white-space: pre-wrap; }
+.fp { font: 12px/1.6 Mono, monospace; color: var(--muted); overflow-wrap: anywhere; }
+
+/* enrol */
+.enrol { max-width: 420px; margin: 0 auto; padding: 72px 16px; text-align: center; }
+.enrol .logo { width: 210px; display: block; margin: 0 auto 44px; }
+.enrol .card { text-align: left; padding: 6px 0; }
+.enrol .row .k { flex-basis: 90px; }
+.enrol .actions { padding: 14px 16px; display: flex; justify-content: flex-end; }
+.steps { text-align: left; margin-top: 28px; }
+.steps .row .k { flex-basis: 28px; color: var(--brass); font-family: Mono, monospace; }
+
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; }
+  nav { position: sticky; z-index: 2; height: auto; padding: 14px 16px 0; border-right: 0; border-bottom: 1px solid var(--line); background: var(--ground);
+        display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; }
+  nav .logo { width: 64px; margin: 0 14px 10px 0; flex: none; }
+  nav .host { display: none; }
+  nav a { flex: none; margin-bottom: 10px; }
+  nav a.on { box-shadow: inset 0 -2px 0 var(--brass); }
+  main { padding: 24px 16px 48px; }
+  .row { flex-wrap: wrap; }
+  .row .k { flex-basis: 110px; }
+}

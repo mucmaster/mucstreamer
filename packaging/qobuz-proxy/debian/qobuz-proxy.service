@@ -1,0 +1,32 @@
+[Unit]
+Description=qobuz-proxy (Qobuz Connect to a DLNA renderer)
+Documentation=https://github.com/leolobato/qobuz-proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=qobuz-proxy
+Group=qobuz-proxy
+# config.yaml and credentials.json (the Qobuz sign-in) live here; the web UI on :8689 writes both.
+Environment=QOBUZPROXY_DATA_DIR=/var/lib/qobuz-proxy
+StateDirectory=qobuz-proxy
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/qobuz-proxy
+ExecStart=/usr/bin/qobuz-proxy --config /var/lib/qobuz-proxy/config.yaml
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

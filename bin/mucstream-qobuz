@@ -1,0 +1,6 @@
+#!/bin/sh
+# Browse Qobuz in the app: signs upmpdcli's Qobuz media server in to Qobuz.
+#   sudo mucstream-qobuz         prints Qobuz's sign-in link (or says you're signed in); signing in there
+#                                hands upmpdcli a token, kept in /var/cache/upmpdcli/qobuz/config
+#   sudo mucstream-qobuz --off   removes the token (signs out)
+exec /usr/bin/python3 /usr/lib/mucstream/mucstream_control.py qobuz "$@"

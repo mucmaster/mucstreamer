@@ -1,0 +1,101 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// One version for the app and the Pi package: the newest annotated release tag vX.Y.Z before this
+// commit, in the same form as the .deb's version (scripts/version.py):
+//   on the tag        1.29.0
+//   3 commits after   1.29.0+git3.gabc1234
+//   uncommitted work  ...+dirty
+// No tag, or a shallow clone (tags may be missing): the build stops rather than guess.
+fun git(vararg args: String) = providers.exec {
+    workingDir = rootProject.projectDir
+    commandLine("git", *args)
+    isIgnoreExitValue = true
+}.standardOutput.asText.get().trim()
+
+if (git("rev-parse", "--is-shallow-repository") == "true")
+    throw GradleException("Shallow clone: release tags may be missing. Fetch full history (CI: actions/checkout fetch-depth: 0).")
+val describe = git("describe", "--long", "--abbrev=7", "--dirty", "--match", "v[0-9]*")
+val tagged = Regex("""^v(\d+)\.(\d+)\.(\d+)-(\d+)-g([0-9a-f]+)(-dirty)?$""").matchEntire(describe)
+    ?: throw GradleException("No annotated release tag vX.Y.Z before this commit (git describe: '$describe'). " +
+        "Releases are tagged on main: git tag -a vX.Y.Z -m 'Release X.Y.Z' && git push origin vX.Y.Z")
+val (vMajor, vMinor, vPatch, vSince, vCommit) = tagged.destructured
+val appVersionName = "$vMajor.$vMinor.$vPatch" +
+    (if (vSince != "0") "+git$vSince.g$vCommit" else "") + (if (tagged.groupValues[6].isNotEmpty()) "+dirty" else "")
+// Android needs a growing integer: 1.29.0 -> 1290000, 3 commits later 1290003 (capped at 99 per release).
+val appVersionCode = vMajor.toInt() * 1_000_000 + vMinor.toInt() * 10_000 + vPatch.toInt() * 100 +
+    minOf(vSince.toInt(), 99)
+
+// CI names the APK after this: ./gradlew -q :app:printVersion
+tasks.register("printVersion") {
+    val v = appVersionName
+    doLast { println(v) }
+}
+
+// Spotify browsing needs a Spotify app's Client ID (developer.spotify.com, redirect URI
+// mucstream://spotify-callback). It is a public PKCE client: there is no client secret.
+// Give it as -PspotifyClientId=... or the SPOTIFY_CLIENT_ID environment variable; without it the
+// app builds and works, and its Spotify tab says Spotify isn't set up.
+val spotifyClientId = (providers.gradleProperty("spotifyClientId").orNull
+    ?: providers.environmentVariable("SPOTIFY_CLIENT_ID").orNull ?: "").trim()
+if (spotifyClientId.isNotEmpty() && !Regex("[0-9a-f]{32}").matches(spotifyClientId))
+    throw GradleException("spotifyClientId must be 32 hex digits")
+
+android {
+    namespace = "com.mucstream.provision"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.mucstream.provision"
+        minSdk = 36          // Android 16
+        targetSdk = 36
+        versionCode = appVersionCode   // from the release tag (top of this file)
+        versionName = appVersionName
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
+    }
+
+    // CI signs with the stable key from the repository's secrets, so every
+    // build installs over the last. Without them it falls back to the debug key.
+    val releaseKey = System.getenv("SIGNING_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = releaseKey
+            storePassword = System.getenv("SIGNING_PASSWORD")
+            keyAlias = System.getenv("SIGNING_ALIAS") ?: "mucstream"
+            keyPassword = System.getenv("SIGNING_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2025.06.01")
+    implementation(composeBom)
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.core:core-ktx:1.16.0")
+    implementation("androidx.browser:browser:1.8.0")     // Custom Tabs for Spotify sign-in
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")  // real org.json in place of the Android stub
+}

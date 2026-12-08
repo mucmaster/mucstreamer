@@ -1,0 +1,94 @@
+name: Build Android app
+
+# Every push and pull request builds and tests the APK; download it from the run's Artifacts.
+# A push of a release tag vX.Y.Z also publishes it as a GitHub Release asset,
+# mucstreamer-X.Y.Z.apk with its .sha256.
+# The version comes from the release tag (android/app/build.gradle.kts).
+# A manual run (workflow_dispatch) can build any commit given in the `commit` input.
+# Manual runs never publish a Release.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit (SHA), branch or tag to build; empty builds the ref the run was started on"
+        required: false
+        default: ""
+
+permissions:
+  contents: write   # only used by the release step, on tag pushes
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.commit }}   # empty except in a manual run asked for a commit
+          fetch-depth: 0   # the version needs the release tags and history (git describe)
+      # On a tag push, checkout can leave the pushed tag as a lightweight one, which git describe
+      # skips; fetching the tags again restores the annotated ones.
+      - run: git fetch --force --tags origin
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # Pull requests are built with a throwaway debug key (GitHub gives fork pull requests no secrets anyway).
+      - name: Load signing key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No SIGNING_KEYSTORE_B64 secret; signing with a throwaway debug key"
+          fi
+      - run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
+        env:
+          SIGNING_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.SIGNING_PASSWORD || '' }}
+          SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}   # a repository variable (public, not a secret); optional
+      - name: Name the APK after its version
+        id: apk
+        run: |
+          version=$(./gradlew -q --no-daemon :app:printVersion)
+          apk="mucstreamer-$version.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/$apk"
+          (cd "$RUNNER_TEMP" && sha256sum "$apk" > "$apk.sha256")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "APK $apk"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mucstreamer-apk-${{ steps.apk.outputs.version }}
+          path: |
+            ${{ runner.temp }}/${{ steps.apk.outputs.apk }}
+            ${{ runner.temp }}/${{ steps.apk.outputs.apk }}.sha256
+      - name: Publish the release APK
+        if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          APK: ${{ steps.apk.outputs.apk }}
+          SIGNED: ${{ env.SIGNING_KEYSTORE != '' }}
+        run: |
+          # Only a release build exactly on an annotated tag is published.
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::$TAG built as $VERSION: not an annotated vX.Y.Z tag on this commit, or uncommitted changes; not published"
+            exit 1
+          fi
+          if [ "$SIGNED" != true ]; then
+            echo "::error::No signing key: a debug-signed APK would not install over the last one; not published"
+            exit 1
+          fi
+          cd "$RUNNER_TEMP"
+          gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" \
+            --title "MUCstreamer $VERSION" --notes "Android app $VERSION, built by CI from $TAG ($GITHUB_SHA)." \
+            || gh release upload "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --clobber
