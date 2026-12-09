@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnostics · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html" aria-current="page">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Status › Diagnostics</p>
+<h1 id="top">Diagnostics</h1>
+<p>Network tools that run <em>on the router</em>, so you see the network from its point of view. Fill in a card and
+press <span class="ui">Start</span>; the output appears below as it comes.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Run safely</span>
+Each tool runs as an unprivileged user with a fixed time limit; at most 3 run at once; every start is written to the
+audit log. Output stays in memory, and finished jobs are kept for 30 minutes.</div></aside>
+
+<h2 id="ping">ping</h2>
+<p>Is a device or site reachable, and how fast does it answer? Target (name or address), count, interval, packet
+size, IPv4/IPv6, and optionally the network to send from.</p>
+
+<h2 id="trace">traceroute</h2>
+<p>The path to a target, hop by hop: where on the way a connection gets lost or slow.</p>
+
+<h2 id="dig">dig</h2>
+<p>Ask a DNS question and see the full answer. Pick the record type (A, AAAA, MX, TXT…, or PTR to look up an
+address) and which <strong>resolver</strong> to ask: the regular or the strict one (to see whether a name is
+blocked for IoT devices), or an outside one such as Quad9 (to compare). A blocked name answers NXDOMAIN; see
+<a href="dns.html#lists">blocklists</a>.</p>
+
+<h2 id="iperf3">iperf3</h2>
+<p>A speed test between a device and the router. Starting it opens the port on the trusted networks until the test
+ends or the wait runs out. Then, on the device:</p>
+<pre><code>iperf3 -c mucrouter.home.arpa -p 5201          # device → router
+iperf3 -c mucrouter.home.arpa -p 5201 -R       # router → device
+iperf3 -c mucrouter.home.arpa -p 5201 -u -b 0  # UDP</code></pre>
+<p>While a test holds the port open, <a href="changes.html#apply">apply</a> waits (it would reset the firewall and
+cut the test).</p>
+
+<h2 id="capture">tcpdump (packet capture)</h2>
+<p>Records the packets on one interface for a while, with an optional filter (e.g. <code>udp port 53 and host
+172.16.10.20</code>), up to a number of packets and bytes per packet. Download the result and open it in
+Wireshark. Captures are kept in memory only, within a fixed size.</p>
+
+<h2 id="jobs">Jobs</h2>
+<p>Running and recent tools: command, state, start, elapsed time against the limit, and who started it. Click one to
+see its output again, or stop it.</p>
+<footer class="pn"><a href="drops.html">← Drops</a><a href="troubleshooting.html">Troubleshooting →</a></footer>
+</main>
+</div>
+</body>
+</html>

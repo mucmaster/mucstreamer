@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drops · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html" aria-current="page">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Status › Drops</p>
+<h1 id="top">Drops</h1>
+<p>What the <a href="firewall.html">firewall</a> turned away. Seeing drops is normal: the internet is constantly
+probed, and IoT devices try things they aren't allowed. The page is for answering "is something being blocked that
+shouldn't be?". Recording is set under <a href="firewall.html#ping">Firewall → Ping and drop logging</a>.</p>
+
+<h2 id="points">Drop points</h2>
+<table>
+  <tr><th>Drop point</th><th>Traffic refused</th></tr>
+  <tr><td><code>in</code></td><td>addressed to the router itself (a service the sender isn't allowed to use)</td></tr>
+  <tr><td><code>fwd</code></td><td>passing through the router to another network (not allowed by the
+    <a href="firewall.html#matrix">matrix</a>)</td></tr>
+  <tr><td><code>in_invalid</code>, <code>fwd_invalid</code></td><td>packets that belong to no known connection
+    (often late replies after a connection ended; harmless in small numbers)</td></tr>
+</table>
+<p>The first table counts packets and bytes per drop point, the rate now, and how many were logged in the chosen
+window (<span class="ui">15 min</span>, <span class="ui">1 h</span>, <span class="ui">24 h</span>).</p>
+
+<h2 id="tops">Top sources and destination ports</h2>
+<p>Which addresses were refused most, and which ports they tried. A device of yours near the top of
+<strong>Top sources</strong> is trying something the firewall doesn't allow: compare with the
+<a href="firewall.html#matrix">matrix</a>, its <a href="firewall.html#groups">host group</a>, or check whether it
+needs a <a href="discovery.html">discovery</a> exception.</p>
+
+<h2 id="recent">Recent drops</h2>
+<p>The latest refused packets: time, drop point, from which network to which, protocol, source, destination and
+detail. Filter by address or interface, or by drop point; <strong>pause</strong> stops the list moving while you read.
+Only a limited number is kept in memory; the line above the lists says how much of the window it covers.</p>
+<footer class="pn"><a href="usage.html">← Usage</a><a href="diagnostics.html">Diagnostics →</a></footer>
+</main>
+</div>
+</body>
+</html>

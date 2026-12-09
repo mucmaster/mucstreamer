@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrity check · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html" aria-current="page">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Help › Integrity check</p>
+<h1 id="top">Integrity check</h1>
+<p>The integrity check watches the router from your desktop computer. Every hour it asks the router for
+fingerprints (SHA-256 hashes) of its programs and important settings files, and compares them with a
+<a href="#baseline">baseline</a> you approved. If anything differs, it e-mails you. It isn't part of the web
+pages: it runs on the desktop, as a timer, with its own e-mail settings.</p>
+
+<h2 id="what">What it looks at</h2>
+<ul>
+  <li>The router's own programs, web pages, scripts and services.</li>
+  <li>The settings files the router generates (network, firewall, DNS, Wi-Fi), and the running config.</li>
+  <li>Who may log in: users, SSH keys and settings, sudo, PAM, scheduled jobs.</li>
+  <li>Important system programs and libraries, the kernel and the boot settings.</li>
+  <li>Which network ports the router listens on, and which software packages are installed.</li>
+</ul>
+<p>Files that hold secrets (Wi-Fi passphrases, the mail password, the admin password) can't be read by the check.
+For those it compares size, owner and modification time only, so no secret leaves the router.</p>
+
+<h2 id="baseline">The baseline: approve your own changes</h2>
+<p>The baseline is the router as it was when you last approved it. Your own changes differ from it too, so
+after you change the router, approve the new state on the desktop:</p>
+<ul>
+  <li>after an <a href="changes.html#confirm">apply and Confirm</a> on any settings page (the banner at the top
+    reminds you after you press Confirm);</li>
+  <li>after installing a new version of the router software;</li>
+  <li>after updating the system (apt upgrade).</li>
+</ul>
+<p>Run <code>mucrouter-approve</code> (short for <code>mucrouter-integrity approve</code>) in a terminal on the desktop. It lists what changed and asks before it saves. If you
+forget, the next hourly check e-mails you about your own change; approving then is fine.</p>
+
+<h2 id="email">The e-mails</h2>
+<ul>
+  <li><strong>Changes since the approved baseline</strong>: each changed, added or removed file, port or
+    package. A line marked <em>matches the repository</em> means the file is now identical to the released
+    software: that is what installing a new version looks like. The e-mail separates what it found (the
+    differences) from what it guesses (the hints). The same alert is repeated once a day until you approve
+    or the change goes away.</li>
+  <li><strong>The check can't reach the router</strong>: three hourly checks in a row failed while the desktop
+    was at home. When the router answers again, you get one more e-mail. Away from home the check is skipped.</li>
+  <li><strong>Weekly status</strong>: when the last successful check was. If these stop coming, the check
+    isn't running.</li>
+</ul>
+<aside class="warn"><span class="label">If you didn't make the change</span> Don't approve it. Keep the e-mail
+and look at the router (or ask for help) before changing anything else.</aside>
+
+<h2 id="limits">What it can't do</h2>
+<p>The router works out the fingerprints itself. Someone who has taken full control of the router (root) could make
+it report the old fingerprints. The check catches changes made by someone who doesn't know about it, and
+mistakes. Only checking the router's storage card in another computer gets around this.</p>
+
+<p>Setting it up, and the desktop commands (<code>mucrouter-integrity diff</code>, <code>test-email</code>), are in
+<code>tools/integrity/README.md</code> in the router's source. Related: <a href="alerts.html">Alerts</a>,
+<a href="changes.html">Making changes safely</a>.</p>
+<footer class="pn"><a href="troubleshooting.html">← Troubleshooting</a><a href="glossary.html">Glossary →</a></footer>
+</main>
+</div>
+</body>
+</html>

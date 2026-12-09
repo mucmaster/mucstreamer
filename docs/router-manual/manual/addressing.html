@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Addressing · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html" aria-current="page">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › Addressing</p>
+<h1 id="top">Addressing</h1>
+<p>The router's local networks (<a href="glossary.html#g-lan">LANs</a>): which addresses each one uses, which
+<a href="glossary.html#g-zone">zone</a> it belongs to, whether it hands out addresses (<a href="glossary.html#g-dhcp">DHCP</a>),
+and fixed addresses for particular devices. Edits go to the <a href="changes.html#candidate">candidate</a>.</p>
+
+<h2 id="lans">LAN interfaces</h2>
+<p>One card per network. The top line shows its live state: link up or down, and the addresses it has now.</p>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td>Description</td><td>A note for you, e.g. "mesh Wi-Fi" or "the NAS".</td></tr>
+  <tr><td>Zone</td><td><a href="glossary.html#g-zone">trusted or iot</a>. The zone decides what the network may reach
+    (<a href="firewall.html#matrix">Firewall</a>), which DNS resolver it uses (<a href="dns.html#who">DNS</a>) and
+    whether its devices may manage the router.</td></tr>
+  <tr><td>IPv4 address / prefix</td><td>The router's own address on this network and its size, e.g.
+    <code>172.16.10.1/24</code> (devices get <code>172.16.10.x</code>). Networks may not overlap.</td></tr>
+  <tr><td>IPv6 subnet id</td><td>Which slice of the internet provider's <a href="glossary.html#g-prefix">IPv6
+    prefix</a> this network gets, e.g. <code>0x20</code>. Each network needs its own. It must fit the prefix size set
+    on <a href="system.html#wan">System → Internet (WAN)</a>.</td></tr>
+  <tr><td>DHCP</td><td>On: the router hands out addresses from <strong>start</strong> to <strong>end</strong> for
+    the <strong>lease</strong> time (e.g. 12h). Off: devices need fixed addresses.</td></tr>
+</table>
+<p><span class="ui">Save to candidate</span> saves that card. <span class="ui">Remove interface</span> (Ethernet only)
+takes the network out of the configuration, together with its place in the
+<a href="discovery.html">discovery</a> lists. A network that <a href="#vlans">carries VLANs</a> can't be removed
+until they are moved or removed.</p>
+<aside class="warn"><span class="label">Changing the network you're on</span> Changing the address of the network
+your browser uses may cut you off; <a href="changes.html#lockout">Check apply</a> refuses it if it would, and
+otherwise you reconnect. Do it from another network or the cable.</aside>
+
+<h2 id="adapters">Unconfigured Ethernet adapters</h2>
+<p>Network adapters that are plugged in but not part of the configuration (a new USB adapter, or a port on a new
+board). <span class="ui">Configure…</span> offers a ready-to-use setup: a free <code>172.16.X.0/24</code> network, the
+name <code>lanX</code>, IPv6 subnet id <code>0xX</code>, DHCP on, zone trusted. Change anything before saving.</p>
+<ul>
+  <li><strong>VLANs only</strong>: the adapter gets no address of its own and only carries
+    <a href="#vlans">VLANs</a> (a <a href="glossary.html#g-trunk">trunk</a>). Its card then shows only its
+    description, <span class="ui">Add VLAN…</span> and <span class="ui">Remove</span>, with a red note while it
+    carries no VLAN yet.</li>
+</ul>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Found by its hardware address</span>
+The router recognises each adapter by its <a href="glossary.html#g-mac">MAC address</a>, so a USB adapter keeps
+its name and settings whichever socket it is plugged into. When you apply, a new adapter is renamed and set up at
+once, and its address is checked.</div></aside>
+
+<h2 id="vlans">VLANs</h2>
+<p>A <a href="glossary.html#g-vlan">VLAN</a> lets several separate networks share one cable to a managed switch. On
+an example router, <code>laniot</code> is VLAN 30 on the <code>lan10</code> cable, so a NAS sits on its own
+IoT network behind the same switch as the mesh Wi-Fi.</p>
+<ul>
+  <li><span class="ui">Add VLAN…</span> on an Ethernet card: a new network carried on that adapter, with a VLAN
+    number (1–4094), an optional MTU, and the usual address, zone and DHCP fields. Its card reads e.g.
+    "VLAN 30 on lan10".</li>
+  <li><span class="ui">Convert to VLAN…</span> turns an existing network into a VLAN on another adapter, keeping
+    its name, zone, addresses, DHCP and <a href="#reservations">reservations</a>. That is how a network moves from
+    its own adapter onto a switch.</li>
+  <li><strong>MTU</strong>: leave it empty (1500). Set 1496 only if full-size packets don't get through the switch.</li>
+</ul>
+<p>The switch has to be set up to match (which port carries which VLAN, tagged or untagged). The step-by-step
+checklist used for the router's switch is in the repository: <code>docs/vlan-cutover.md</code>.</p>
+<aside class="warn"><span class="label">A name already in use</span> A VLAN can't take the name of an adapter
+that is still plugged in. Check apply shows "VLAN names: FAILED" until that adapter is unplugged.</aside>
+
+<h2 id="reservations">DHCP reservations</h2>
+<p>A fixed address for one device, so it is always found at the same place: printers, the NAS, devices with
+<a href="firewall.html#forwards">port forwards</a> or <a href="discovery.html#exceptions">discovery exceptions</a>.
+Give <strong>Name</strong>, <strong>MAC</strong> and <strong>IPv4</strong>, then <span class="ui">Add to candidate</span>. Like every edit, that saves the reservation to the
+<a href="changes.html#candidate">candidate</a> only, and the result ("saved to the candidate", or what is wrong) shows
+just below the form. To put it on the router, go to <a href="config.html">Config</a>: Check apply, Apply, then
+Confirm (see <a href="changes.html">Making changes safely</a>).</p>
+<ul>
+  <li>The name becomes the device's name in DNS: <code>printer</code> is found as <code>printer.home.arpa</code>
+    from trusted networks.</li>
+  <li>The address must be inside one of the networks above. Inside that network's DHCP range is allowed (with a
+    warning); outside it is tidier.</li>
+  <li>A device whose own settings give it a fixed address (like a managed switch) should still get a reservation,
+    so DHCP never hands that address to anything else.</li>
+  <li>The MAC is on the device's label, or on the <a href="clients.html">Clients</a> page once it has been
+    connected.</li>
+</ul>
+<p>Related: <a href="clients.html">Clients</a> (who is where), <a href="interfaces.html">Interfaces</a> (the live
+ports), <a href="wifi.html">WiFi</a> (the wireless networks' radios).</p>
+<footer class="pn"><a href="config.html">← Config</a><a href="wifi.html">WiFi →</a></footer>
+</main>
+</div>
+</body>
+</html>
