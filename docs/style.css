@@ -78,3 +78,4 @@ nav.top .links a:hover { color: var(--ink); }
 .cta.ghost:hover { background: transparent; color: var(--ink); border-color: var(--ink); }
 .product.first { border-top: 0; }
 @media (max-width: 520px) { nav.top .links { gap: 1rem; } nav.top .brand img { height: 18px; } }
+footer .fine { font-size: .75rem; opacity: .7; margin-top: .4rem; }
