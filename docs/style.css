@@ -47,8 +47,10 @@ h3 { font-weight: 600; font-size: 1.15rem; margin: 1rem 0 .4rem; letter-spacing:
 .specs li { padding: .7rem 0 .7rem 1.6rem; border-bottom: 1px solid var(--line); position: relative; color: var(--muted); }
 .specs li::before { content: ""; position: absolute; left: 0; top: 1.35rem; width: .7rem; height: 1px; background: var(--brass); }
 
-.placeholder { color: var(--muted); font-style: italic; }
 .join p { color: var(--muted); margin: -1.5rem 0 2.5rem; }
 
 footer { text-align: center; padding: 4rem 6vw 3rem; color: var(--muted); font-size: .85rem; }
 footer a { color: var(--muted); }
+.variants.single { grid-template-columns: minmax(260px, 420px); justify-content: center; margin-bottom: 0; }
+.cross { height: 1em; width: auto; vertical-align: -0.12em; margin-right: .3rem; }
+.router-mark { width: 120px; }
