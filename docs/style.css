@@ -91,3 +91,6 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .ref a:hover { color: var(--brass); }
 .ref .soon { color: var(--muted); font-style: italic; }
 @media (max-width: 640px) { nav.top { flex-wrap: wrap; gap: .5rem; } nav.top .links { gap: .9rem; flex-wrap: wrap; } nav.top .links a { font-size: .85rem; } }
+
+/* compliance notes: small, quiet, under the specs or a heading */
+.note { color: var(--muted); font-size: .85rem; max-width: 46rem; margin: 1rem auto 0; text-align: center; }
