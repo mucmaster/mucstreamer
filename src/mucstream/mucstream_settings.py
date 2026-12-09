@@ -1,11 +1,10 @@
 """Streamer settings for the web settings page: read from the live system, applied
 straight to it. Runs as root (inside mucstream-control).
 
-    name         hostname; also the UPnP renderer, Spotify Connect and Qobuz Connect names
+    name         hostname; also the UPnP renderer and Qobuz Connect names
     country      Wi-Fi regulatory country (cmdline.txt + `iw reg set`)
     timezone     system time zone
-    qobuzConnect qobuz-proxy on/off (cast from the Qobuz app)
-    spotify      raspotify on/off (Spotify Connect)
+    qobuzConnect qobuz-proxy on/off (cast from the Qobuz app): on demand, off after every reboot
 
 Audio output settings are not here on purpose: the format is passed through
 unchanged, so there is nothing to choose. The HiFiBerry board is detected from
@@ -24,7 +23,9 @@ CMDLINE = next((p for p in ("/boot/firmware/cmdline.txt", "/boot/cmdline.txt") i
 # The qobuz-proxy package keeps its settings and sign-in here.
 QOBUZ_PROXY_DIR = "/var/lib/qobuz-proxy"
 QOBUZ_PROXY_CONF = QOBUZ_PROXY_DIR + "/config.yaml"
-TOGGLES = {"qobuzConnect": "qobuz-proxy", "spotify": "raspotify"}
+TOGGLES = {"qobuzConnect": "qobuz-proxy"}
+# qobuz-proxy starts only while this exists (its drop-in, ConditionPathExists): /run is empty at boot.
+QOBUZ_CONNECT_FLAG = "/run/mucstream/qobuz-connect"
 _HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
@@ -70,7 +71,7 @@ def set_name(name):
         hosts += f"127.0.1.1\t{name}\n"
     _write_inplace("/etc/hosts", hosts)
     restart = []
-    # MUCstreamer's own upmpdcli and raspotify files take the new name (mucstream_svcconf)
+    # MUCstreamer's own upmpdcli file takes the new name (mucstream_svcconf)
     restart += music.svcconf.write_all(name, os.path.isdir(music.QOBUZ_PLUGIN),
                                        os.path.exists("/proc/asound/sndrpihifiberry"))
     conf = _read(QOBUZ_PROXY_CONF)
@@ -81,9 +82,8 @@ def set_name(name):
             restart.append("qobuz-proxy")
     restart.append("avahi-daemon")   # announce the new .local name
     for unit in restart:
-        if unit == "qobuz-proxy" and not _enabled(unit):
-            continue
-        run("systemctl", "restart", unit, timeout=60)
+        # try-restart: Qobuz Connect stays off if it was off (each start is a Qobuz sign-in)
+        run("systemctl", "try-restart" if unit == "qobuz-proxy" else "restart", unit, timeout=60)
 
 
 # ---------------------------------------------------------------- country
@@ -146,17 +146,49 @@ def _installed(unit):
     return run("systemctl", "cat", unit)[0] == 0
 
 
-def _enabled(unit):
-    return run("systemctl", "is-enabled", unit)[1].strip() == "enabled"
+def _active(unit):
+    return run("systemctl", "is-active", unit)[1].strip() == "active"
+
+
+def _on(key):
+    """Qobuz Connect: running now (it never starts at boot)."""
+    return _active(TOGGLES[key])
 
 
 def set_toggle(key, on):
     unit = TOGGLES[key]
     if not _installed(unit):
         raise ValueError(f"{unit} is not installed")
-    rc, _, err = run("systemctl", "enable" if on else "disable", "--now", unit, timeout=60)
+    return set_qobuz_connect(on)
+
+
+def set_qobuz_connect(on):
+    """Starts or stops qobuz-proxy until the next reboot; never enables it (each start signs in to Qobuz).
+    reset-failed: the drop-in's start limit is for crash loops, not for someone switching it on."""
+    if on:
+        os.makedirs(os.path.dirname(QOBUZ_CONNECT_FLAG), mode=0o755, exist_ok=True)
+        with open(QOBUZ_CONNECT_FLAG, "w"):
+            pass
+        run("systemctl", "reset-failed", "qobuz-proxy")
+        rc, _, err = run("systemctl", "start", "qobuz-proxy", timeout=60)
+    else:
+        try:
+            os.remove(QOBUZ_CONNECT_FLAG)
+        except FileNotFoundError:
+            pass
+        rc, _, err = run("systemctl", "stop", "qobuz-proxy", timeout=60)
     if rc != 0:
         raise ValueError(err.strip() or "systemctl failed")
+    if on and not _active("qobuz-proxy"):
+        raise ValueError("qobuz-proxy did not start")
+
+
+def qobuz_connect():
+    """{installed, on, signedIn} for the app's QOBUZ CONNECT row."""
+    if not _installed("qobuz-proxy"):
+        return {"installed": False, "on": False, "signedIn": False}
+    return {"installed": True, "on": _active("qobuz-proxy"),
+            "signedIn": os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json")}
 
 
 # ------------------------------------------------------------------- all
@@ -165,7 +197,7 @@ def get():
     out = {"name": socket.gethostname(), "country": country(), "timezone": timezone(),
            "rebootNeeded": os.path.exists(REBOOT_FLAG)}
     for key, unit in TOGGLES.items():
-        out[key] = _enabled(unit) if _installed(unit) else None
+        out[key] = _on(key) if _installed(unit) else None
     qp = _read(QOBUZ_PROXY_CONF)
     m = re.search(r"^\s*http_port:\s*(\d+)", qp, re.M)
     out["qobuzConnectPort"] = int(m.group(1)) if m else None

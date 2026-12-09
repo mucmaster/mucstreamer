@@ -18,7 +18,7 @@ the network has to carry), and whether playback kept time that second
 (elapsed advanced about one second), which is the real test of whether the
 network is keeping up.
 
-While music plays (mpd, or another player such as librespot), the busiest connection bringing data
+While music plays (mpd, or another player), the busiest connection bringing data
 in (the music) is read with `ss` (no root needed): its bytes in per second and the out-of-order
 packets it received that second, which is how a server resending lost packets shows on our side.
 
@@ -26,7 +26,7 @@ Each sample is {iface: [rx_Bps, tx_Bps, drops, null, 0, up, signal_dBm|null, lin
 "_mpd": [playing, kbps, smooth], "_music": [rx_Bps, out_of_order]}.
 The response also carries "audio": mpd's current format, e.g. "44100:16:2",
 and "other": the program playing to the sound card when it isn't mpd
-(e.g. "librespot" for Spotify), or "".
+(its process name), or "".
 """
 import collections
 import grp

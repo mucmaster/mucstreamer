@@ -99,6 +99,10 @@ internal val Line = Color(0xFF2C2C30)
 internal val LineStrong = Color(0xFF3A3A3F)
 internal val Ink = Color(0xFFECE8E1)
 internal val Muted = Color(0xFFA39E95)
+
+/** Shown with Qobuz Connect (compliance): qobuz-proxy is not a certified Qobuz Connect device. */
+internal const val QOBUZ_UNOFFICIAL =
+    "Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz."
 internal val Brass = Color(0xFFC9A45C)
 internal val LogoRed = Color(0xFFC0182A)
 /** Soft green for "up and running", and for music playing in time. */
@@ -134,7 +138,7 @@ class MainActivity : ComponentActivity() {
         provisioner = Provisioner(this)
         // Back where you were after Android recreated the app (rotation is handled in place).
         savedInstanceState?.getString("player")?.let { provisioner.remote.player = it }
-        intent?.data?.let { provisioner.spotify.onRedirect(it) }
+        intent?.data?.let { provisioner.dropbox.onRedirect(it) }
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -154,10 +158,10 @@ class MainActivity : ComponentActivity() {
         provisioner.remote.player?.let { outState.putString("player", it) }
     }
 
-    /** Spotify's sign-in page comes back here (mucstream://spotify-callback). */
+    /** Dropbox's sign-in page comes back here (mucstream://dropbox-callback). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.let { provisioner.spotify.onRedirect(it) }
+        intent.data?.let { provisioner.dropbox.onRedirect(it) }
     }
 
     override fun onStart() {
@@ -405,7 +409,6 @@ private fun MusicRow(mpd: List<NetPoint>, audio: String, other: String, need: Lo
         "$b/${if (k % 1.0 == 0.0) "%.0f".format(k) else "%.1f".format(k)}"
     }
     val value = if (!playing) when {
-        other.startsWith("librespot") -> "Spotify  ·  not measuring"
         other.isNotEmpty() -> "Not measuring"
         else -> "Not playing"
     } else listOfNotNull(
@@ -997,7 +1000,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
     BackHandler { close() }
 
     androidx.compose.runtime.LaunchedEffect(name, o?.paired) {
-        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name) }
+        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadQobuzConnect(name) }
     }
     // Keep the status live while this page is open (e.g. services coming
     // back after a restart).
@@ -1180,22 +1183,23 @@ private fun ControlScreen(p: Provisioner, name: String) {
                                 modifier = Modifier.clickable {
                                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.qobuzLink))) }
                                 })
+                            else if (r.qobuzUnavailable.isNotEmpty()) Text(r.qobuzUnavailable.uppercase(), style = Caps.copy(color = Muted))
                         }
                         if (signedIn) Panel { InfoRow("Signed in", "", dot = Live) }
                     }
                 }
 
-                // Spotify: the phone's own sign-in (browsing, and playing on this streamer's Spotify Connect).
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("SPOTIFY", style = Caps)
-                    if (p.spotify.signedIn) Text("SIGN OUT", style = Caps, modifier = Modifier.clickable { p.spotify.signOut() })
-                    else Text("SIGN IN", style = Caps.copy(color = Brass), modifier = Modifier.clickable {
-                        runCatching {
-                            androidx.browser.customtabs.CustomTabsIntent.Builder()
-                                .setColorScheme(androidx.browser.customtabs.CustomTabsIntent.COLOR_SCHEME_DARK).build()
-                                .launchUrl(ctx, p.spotify.signInUri())
+                // Qobuz Connect (cast from the Qobuz app): on demand, off after every reboot.
+                r.qobuzConnect?.let { on ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("QOBUZ CONNECT", style = Caps)
+                            Text(if (on) "TURN OFF" else "TURN ON", style = if (on) Caps else Caps.copy(color = Brass),
+                                modifier = Modifier.clickable(enabled = !r.busy) { r.setQobuzConnect(name, !on) })
                         }
-                    })
+                        if (on) Panel { InfoRow("On until reboot", "", dot = Live) }
+                        else Text(QOBUZ_UNOFFICIAL, style = Body.copy(fontSize = 12.sp, color = Muted))
+                    }
                 }
 
                 // Phones
@@ -1221,7 +1225,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
                     }
                 }
             }
-            Message(r.message)
+            Message(r.messageFor(name))
         }
 
         when {

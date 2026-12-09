@@ -5,9 +5,6 @@
   multicast doesn't cross networks, and the phone may sit on a different
   one than the NAS. Servers that never answer SSDP (MiniDLNA across a
   router) are listed by URL in LIBRARIES_FILE (`mucstream-library add`).
-- Keeps mpd and librespot (Spotify) from fighting over the one sound card:
-  the Spotify event hook stops mpd when Spotify starts, and AudioArbiter
-  restarts librespot when mpd starts playing while librespot holds the card.
 """
 import glob
 import logging
@@ -288,51 +285,6 @@ def card_owner():
     return ""
 
 
-class AudioArbiter(threading.Thread):
-    """When mpd wants to play but librespot holds the card, restart librespot."""
-
-    def __init__(self):
-        super().__init__(daemon=True, name="audio-arbiter")
-
-    def run(self):
-        while True:
-            try:
-                self.watch()
-            except OSError as e:
-                log.info("mpd watch: %s", e)
-            time.sleep(5)
-
-    def watch(self):
-        s = socket.create_connection(("127.0.0.1", 6600), timeout=None)
-        with s:
-            f = s.makefile("rwb")
-            f.readline()
-            while True:
-                f.write(b"idle player\n")
-                f.flush()
-                while True:
-                    line = f.readline()
-                    if not line:
-                        raise OSError("mpd closed the connection")
-                    if line.startswith(b"OK") or line.startswith(b"ACK"):
-                        break
-                self.check()
-
-    @staticmethod
-    def check():
-        st = dict(l.split(": ", 1) for l in mpd_command("status").splitlines() if ": " in l)
-        wants = st.get("state") == "play" or "open" in st.get("error", "").lower()
-        if not wants or not card_owner().startswith("librespot"):
-            return
-        log.info("mpd wants the sound card; stopping Spotify")
-        subprocess.run(["systemctl", "restart", "raspotify"], timeout=30)
-        for _ in range(20):
-            if not card_owner().startswith("librespot"):
-                break
-            time.sleep(0.1)
-        mpd_command("clearerror", "play")
-
-
 def struct_ids(b64):
     """OpenHome IdArray (base64 of big-endian uint32s) -> list of ints. Used by tests."""
     import base64
@@ -464,7 +416,7 @@ def dac_levels(quiet=False):
 
 
 def write_service_configs(host=None, wait=True):
-    """MUCstreamer's own mpd, upmpdcli and raspotify files (mucstream_svcconf); restarts the
+    """MUCstreamer's own mpd and upmpdcli files (mucstream_svcconf); restarts the
     services whose file changed (wait=False: queue the restarts, as the control service does at boot,
     so it never waits on a unit that is still starting). Returns their names."""
     host = host or socket.gethostname()
@@ -532,7 +484,8 @@ def pin_qobuz_proxy(quiet=False):
         f.seek(0)
         f.write(new)
         f.truncate()
-    subprocess.run(["systemctl", "restart", "qobuz-proxy"])
+    # try-restart: only if Qobuz Connect is on (a start is a Qobuz sign-in; it is off after every boot)
+    subprocess.run(["systemctl", "try-restart", "qobuz-proxy"])
     say(f"qobuz-proxy: pinned to {av}")
 
 
@@ -544,7 +497,7 @@ UPMPD_CONF = svcconf.UPMPD_CONF   # MUCstreamer's own copy (the distribution's i
 QOBUZ_PLUGIN = "/usr/share/upmpdcli/cdplugins/qobuz"
 QOBUZ_DIR = "/var/cache/upmpdcli/qobuz"
 QOBUZ_TOKEN = QOBUZ_DIR + "/config"
-QOBUZ_APP_ID = ""   # play.qobuz.com's web app id, if scraping fails
+QOBUZ_UNAVAILABLE = "Qobuz sign-in unavailable"
 _qobuz_app = {"id": None, "at": 0.0}
 
 
@@ -563,30 +516,36 @@ def qobuz_signed_in():
 
 
 def qobuz_app_id():
-    """The web app id the plugin's sign-in uses; it scrapes play.qobuz.com, so cache it."""
-    if _qobuz_app["id"] and time.time() - _qobuz_app["at"] < 6 * 3600:
-        return _qobuz_app["id"]
+    """The app id the plugin's sign-in uses, which the plugin scrapes from play.qobuz.com; cached for
+    6 hours. MUCstreamer carries no built-in id: if the scrape fails this is "" (tried again in 5 minutes)
+    and sign-in is unavailable."""
+    if time.time() - _qobuz_app["at"] < (6 * 3600 if _qobuz_app["id"] else 300):
+        return _qobuz_app["id"] or ""
     code = ("import sys; sys.path[:0] = [%r, %r]; from api.bundle import Bundle; print(Bundle().get_app_id())"
             % (QOBUZ_PLUGIN, os.path.join(os.path.dirname(QOBUZ_PLUGIN), "pycommon")))
     try:
         out = subprocess.run(["python3", "-c", code], capture_output=True, text=True, timeout=30).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         out = ""
-    app = out.splitlines()[-1] if out and out.splitlines()[-1].isdigit() else QOBUZ_APP_ID
-    _qobuz_app.update(id=app, at=time.time())
+    app = out.splitlines()[-1] if out and out.splitlines()[-1].isdigit() else ""
+    _qobuz_app.update(id=app or None, at=time.time())
     return app
 
 
 def qobuz_status(address):
-    """{signedIn, link}: link is Qobuz's sign-in page, which sends the browser back to
-    upmpdcli on [address] (the Pi's address the phone used) with a one-time code."""
+    """{signedIn, link, unavailable}: link is Qobuz's sign-in page, which sends the browser back to
+    upmpdcli on [address] (the Pi's address the phone used) with a one-time code. Without an app id
+    from the plugin, link is "" and unavailable says why."""
     if not os.path.isdir(QOBUZ_PLUGIN):
-        return {"signedIn": False, "link": ""}
+        return {"signedIn": False, "link": "", "unavailable": ""}
+    signed_in = qobuz_signed_in()
+    app = qobuz_app_id()
+    if not app:
+        return {"signedIn": signed_in, "link": "", "unavailable": QOBUZ_UNAVAILABLE}
     port = conf_value(UPMPD_CONF, "plgmicrohttpport") or "49149"
     redirect = f"http://{address}:{port}/qobuz/oauth/"
-    link = ("https://www.qobuz.com/signin/oauth?ext_app_id=" + qobuz_app_id()
-            + "&redirect_url=" + redirect)
-    return {"signedIn": qobuz_signed_in(), "link": link}
+    link = "https://www.qobuz.com/signin/oauth?ext_app_id=" + app + "&redirect_url=" + redirect
+    return {"signedIn": signed_in, "link": link, "unavailable": ""}
 
 
 def qobuz_sign_out():
@@ -610,8 +569,9 @@ def conf_value(path, key):
 
 
 def configure_qobuz():
-    """Keeps the Qobuz token folder private (the plugin rewrites the token file world-readable).
-    The Qobuz media server's settings are in MUCstreamer's upmpdcli file (mucstream_svcconf)."""
+    """Keeps the Qobuz token private: folder 700, token file 600. The plugin writes the file with
+    upmpdcli's umask (0077 in MUCstreamer's drop-in; older installs left it 644), so fix any file
+    already there. The Qobuz media server's settings are in MUCstreamer's upmpdcli file (mucstream_svcconf)."""
     if not os.path.isdir(QOBUZ_PLUGIN):
         return
     import pwd
@@ -619,6 +579,10 @@ def configure_qobuz():
     os.makedirs(QOBUZ_DIR, exist_ok=True)
     os.chown(QOBUZ_DIR, u.pw_uid, u.pw_gid)
     os.chmod(QOBUZ_DIR, 0o700)
+    try:
+        os.chmod(QOBUZ_TOKEN, 0o600)
+    except FileNotFoundError:
+        pass
 
 
 def qobuz_main(args):
@@ -639,8 +603,12 @@ def qobuz_main(args):
         print("Signed in to Qobuz.")
         return 0
     addr = next(iter(sorted(a for a in local_addresses() if not a.startswith("127."))), "127.0.0.1")
+    status = qobuz_status(addr)
+    if not status["link"]:
+        print(status["unavailable"] or QOBUZ_UNAVAILABLE)
+        return 1
     print("Open this in a browser and sign in to Qobuz:")
-    print(qobuz_status(addr)["link"])
+    print(status["link"])
     return 0
 
 

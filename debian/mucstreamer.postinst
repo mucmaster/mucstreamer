@@ -42,15 +42,32 @@ fi
 iw dev wlan0 set power_save off 2>/dev/null || true
 
 systemctl daemon-reload
+# Qobuz Connect is on demand from 1.29.4 (qobuz-proxy's drop-in: never at boot). An older install
+# enabled qobuz-proxy to switch it on: disable it, and keep it running until the next reboot if it is
+# running now (the switch shows it on; stopping it would only mean another Qobuz sign-in later).
+if systemctl is-active --quiet qobuz-proxy.service 2>/dev/null; then
+  mkdir -p /run/mucstream && : > /run/mucstream/qobuz-connect
+fi
+if systemctl is-enabled --quiet qobuz-proxy.service 2>/dev/null; then
+  systemctl disable qobuz-proxy.service 2>/dev/null || true
+fi
 # Debian 13 installs mpd disabled; upmpdcli needs it.
 systemctl enable mpd.service mpd.socket 2>/dev/null || true
+# Spotify Connect (raspotify) is no longer part of MUCstreamer: it plays nothing (Spotify refuses
+# librespot's audio keys) and is unofficial. An installed raspotify would now run with its own stock
+# settings (volume normalisation, dither), so stop it; removing the package is left to the person.
+if systemctl cat raspotify.service >/dev/null 2>&1; then
+  systemctl disable --now raspotify.service 2>/dev/null || true
+  echo "mucstreamer: raspotify stopped and disabled (no longer used). Remove it with: sudo apt purge raspotify"
+fi
+rm -f /etc/mucstream/raspotify.env
 systemctl enable mucstream-provision.service mucstream-control.service \
   mucstream-wifiwatch.service mucstream-web.service mucstream-display.service
-# mpd, upmpdcli and raspotify read MUCstreamer's own files in /etc/mucstream (the package's drop-ins), so
+# mpd and upmpdcli read MUCstreamer's own files in /etc/mucstream (the package's drop-ins), so
 # they must exist before those services start again: a failure here fails the install. The distributions'
 # own files are never edited; settings.json is created once and never rewritten.
 python3 /usr/lib/mucstream/mucstream_control.py write-service-configs
-# Music: OpenHome renderer named after the host, Spotify and mpd sharing the card.
+# Music: OpenHome renderer named after the host, playing to the HiFiBerry.
 python3 /usr/lib/mucstream/mucstream_control.py configure-audio || \
   echo "mucstreamer: configure-audio failed; run it again with: sudo python3 /usr/lib/mucstream/mucstream_control.py configure-audio"
 systemctl restart mucstream-control.service mucstream-wifiwatch.service mucstream-web.service \

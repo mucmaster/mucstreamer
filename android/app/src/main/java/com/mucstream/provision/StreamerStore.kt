@@ -75,18 +75,26 @@ class StreamerStore(context: Context) {
 
     fun savePassword(ssid: String, password: String) = writeSecret("pw:$ssid", password.toByteArray())
 
-    // ------------------------------------------------------------- Spotify
+    // ------------------------------------------------------------- Spotify (removed)
 
-    /** The Spotify refresh token, encrypted like the Wi-Fi passwords; it never leaves the phone. */
-    fun spotifyRefresh(): String? = readSecret("sp-refresh")?.let { String(it) }
-    fun saveSpotifyRefresh(token: String?) {
-        if (token == null) prefs.edit().remove("sp-refresh").commit() else writeSecret("sp-refresh", token.toByteArray())
+    /** The app no longer signs in to Spotify: drop a sign-in an older version kept. */
+    fun forgetSpotify() {
+        if (prefs.contains("sp-refresh") || prefs.contains("sp-pending"))
+            prefs.edit().remove("sp-refresh").remove("sp-pending").commit()
     }
 
-    /** PKCE verifier and state while a sign-in is open in the browser. */
-    fun spotifyPending(): String? = readSecret("sp-pending")?.let { String(it) }
-    fun saveSpotifyPending(json: String?) {
-        if (json == null) prefs.edit().remove("sp-pending").commit() else writeSecret("sp-pending", json.toByteArray())
+    // ------------------------------------------------------------- Dropbox
+
+    /** The Dropbox refresh token, encrypted like the Wi-Fi passwords; it never leaves the phone. */
+    fun dropboxRefresh(): String? = readSecret("db-refresh")?.let { String(it) }
+    fun saveDropboxRefresh(token: String?) {
+        if (token == null) prefs.edit().remove("db-refresh").commit() else writeSecret("db-refresh", token.toByteArray())
+    }
+
+    /** PKCE verifier and state while a Dropbox sign-in is open in the browser. */
+    fun dropboxPending(): String? = readSecret("db-pending")?.let { String(it) }
+    fun saveDropboxPending(json: String?) {
+        if (json == null) prefs.edit().remove("db-pending").commit() else writeSecret("db-pending", json.toByteArray())
     }
 
     // ------------------------------------------- this phone's identity key

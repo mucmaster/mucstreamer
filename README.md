@@ -7,7 +7,7 @@ and its Android app.
   `mucstreamer` Debian package.
 - **`packaging/qobuz-proxy/`**: Debian packaging for [qobuz-proxy](https://github.com/leolobato/qobuz-proxy)
   (optional, for Qobuz Connect).
-- **`android/`**: a Kotlin + Jetpack Compose app for Android 16 and later.
+- **`android/`**: a Kotlin + Jetpack Compose app for Android 16 and later. How to use it: [`docs/user-guide.md`](docs/user-guide.md).
 
 How to build and install everything: [BUILDING.md](BUILDING.md).
 
@@ -54,13 +54,22 @@ sudo mucstream-qobuz          # prints the sign-in link (or says you're signed i
 sudo mucstream-qobuz --off    # signs out
 ```
 
+### Dropbox
+
+Play music from your own Dropbox, in an app built with your own Dropbox app key (`BUILDING.md`; without one there is no Dropbox entry). In the player, **Library › Dropbox › SIGN IN** opens Dropbox's own sign-in page; sign in and tap Allow, and the app comes back with your Dropbox's top folder. Each person signs in on their own phone and sees only their own Dropbox; nothing is set up on the streamer.
+
+- Folders first, then the files the streamer can play (FLAC, WAV, AIFF, M4A, MP3, Ogg, DSF/DFF); other files are hidden. Track names are the file names (Dropbox's listing has no tags), and a folder's `cover.jpg` or `folder.jpg` is its picture.
+- Tap a track to play it and the rest of its folder. A folder with tracks has PLAY, NEXT and QUEUE; long-press a folder to play everything under it, or a track for Play next and Add to queue. Search finds files by name anywhere in your Dropbox.
+- Long-press the Dropbox row to sign out. Dropbox › Settings › Connected apps also lists MUCstreamer, and removing it there signs out every phone of yours.
+
+The streamer never gets your Dropbox sign-in. For each track the phone asks Dropbox for a temporary link to that one file, which mpd plays straight from Dropbox, at the file's own format. A link lasts four hours, so while the player is open the app renews the queued ones every 10 minutes. With the phone away, the queue keeps playing until its links run out: a track that starts more than about four hours after it was queued or last renewed won't play. Seeking within a track works.
+
 The package also sets up the audio side:
 
 - A HiFiBerry as the only sound card: detected from its ID chip, or `dtoverlay=hifiberry-digi-pro` in config.txt, the Pi's own and HDMI audio off (reboot once after the first install), and mpd playing straight to `hw:CARD=sndrpihifiberry` with no mixer (stock outputs commented out).
 - upmpdcli: OpenHome on, named after the hostname (the plain UPnP AV device is `<hostname>-av`). qobuz-proxy is pointed at the AV device, since it only speaks AVTransport; the control service re-checks this every 10 minutes, because the device's address and UUID follow the network port in use.
 - Qobuz media server: `qobuzaudiodetails` off (with it on the plugin asks Qobuz once per listed track, and long favourite lists time out), so browse results don't carry the real sample rate; the app shows what the sound card is actually sent (`GET /output`).
-- raspotify: named after the hostname, signed-in state cached (so Spotify always lists it), 320 kb/s, fixed volume, no normalisation, straight to the HiFiBerry.
-- One sound card, two players: picking the streamer in Spotify stops mpd (librespot's event hook), and when mpd starts playing while Spotify holds the card the control service restarts librespot.
+- No Spotify: MUCstreamer no longer installs or configures raspotify (librespot). Spotify gives unofficial Connect clients no audio keys ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)), so it played nothing, and it isn't an authorised Spotify client. Upgrading stops and disables an installed raspotify (it would otherwise run with its own stock settings); remove it with `sudo apt purge raspotify` and delete its apt source.
 
 There is no volume control: the format is preserved, with no resampling or processing in the configuration, and the amplifier sets the level.
 
@@ -94,8 +103,7 @@ off and nothing is added to the audio path.
   up to 30 pixels each way, so nothing stays lit in one place. After 5 minutes it becomes a **screen saver**: black, with the
   MUC logo and the streamer's figures drifting slowly together.
 - **Where it gets the track:** mpd (position, length, format), upmpdcli (title and art of what it
-  plays: Qobuz, the NAS) and, for Spotify, librespot's event hook (`mucstream-spotify-event` sends
-  each event to the screen on 127.0.0.1:47121).
+  plays: Qobuz, the NAS).
 
 Settings, all optional: `/etc/mucstream/phrases` (one phrase per line, used one per track in turn;
 the defaults are in `/usr/share/mucstream/phrases`), and `/etc/mucstream/display.conf` with
@@ -107,18 +115,17 @@ work than the default, which draws sharp at the display's own resolution). Resta
 ## Install on the Pi
 
 Build the packages and install them as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
-upmpdcli, raspotify and the rest; updating works the same way. Settings in `/etc/mucstream` and pairings in
+upmpdcli and the rest; updating works the same way. Settings in `/etc/mucstream` and pairings in
 `/var/lib/mucstream` are kept across upgrades.
 
 ### A new Pi (Raspberry Pi OS 13 "trixie", 64-bit)
 
-upmpdcli and raspotify come from their own apt repositories. Add them once, before the first install
-(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check each key's fingerprint:
+upmpdcli comes from its own apt repository. Add it once, before the first install
+(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check the key's fingerprint:
 
 | Source | Key | Fingerprint | Where the publisher shows it |
 | --- | --- | --- | --- |
 | upmpdcli (lesbonscomptes) | Jean-Francois Dockes, rsa4096, 2016-02-21, expires 2028-11-02 | `F8E3 3472 5692 2A8A E767 605B 7808 CE96 D38B 9201` | [lesbonscomptes.com signatures page](https://www.lesbonscomptes.com/pages/signatures.html), and the same value on the author's second site, [recoll.org](http://www.recoll.org/pages/dockes-key.html) |
-| raspotify (dtcooper) | David Cooper, rsa4096, 2017-06-15 | `2CC9 B80F 5AE2 B7AC EFF2 BA32 0914 6F2F 7953 A455` | not printed by the publisher; the [key file](https://dtcooper.github.io/raspotify/key.asc) and the copy on [keyserver.ubuntu.com](https://keyserver.ubuntu.com/pks/lookup?op=index&search=0x2CC9B80F5AE2B7ACEFF2BA3209146F2F7953A455) have this fingerprint |
 
 Checked December 2026. To check a keyring on the Pi: `gpg --show-keys /usr/share/keyrings/<file>`.
 
@@ -129,12 +136,8 @@ and ships a 2-minute systemd watchdog for it (`/usr/lib/systemd/system/mpd.servi
 - **HiFiBerry DAC boards (DAC+, DAC+ Pro, DAC2 Pro):** the DAC chip has its own volume and filters. With no mixer in mpd, the control service sets them at every start: Digital and Analogue at 0 dB, no Analogue boost, de-emphasis off (stored with `alsactl store`). Set the volume on the amplifier.
 - **Pi 2 (no Wi-Fi or Bluetooth):** use Ethernet and the 32-bit Lite image. Bluetooth setup stops at boot when there is no Wi-Fi device; pair phones with `sudo mucstream-pair`.
 - **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound card's controls, the desktop catches the power button, and tty1 logs in automatically.
-- **Qobuz Connect** (optional) uses [qobuz-proxy](https://github.com/leolobato/qobuz-proxy), packaged from `packaging/qobuz-proxy/` and installed with mucstreamer (a Recommends). It runs as the system user `qobuz-proxy` and keeps its settings and sign-in in `/var/lib/qobuz-proxy/`. The package writes a default `config.yaml` there on its first install (one speaker named after the host, `backend: dlna`, `max_quality: 27`; owner `qobuz-proxy`, mode 600). Turn it on in the web settings (Qobuz Connect). The control service then points it at upmpdcli's AV renderer. Sign in at `http://<hostname>.local:8689`.
+- **Qobuz Connect** (optional; *Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.*) uses [qobuz-proxy](https://github.com/leolobato/qobuz-proxy), packaged from `packaging/qobuz-proxy/` and installed with mucstreamer (a Recommends). It runs as the system user `qobuz-proxy` and keeps its settings and sign-in in `/var/lib/qobuz-proxy/`. The package writes a default `config.yaml` there on its first install (one speaker named after the host, `backend: dlna`, `max_quality: 27`; owner `qobuz-proxy`, mode 600). It runs **on demand**: off after every reboot, on from the app's QOBUZ CONNECT row or the web settings (Qobuz Connect) until the next reboot or until it is switched off. Each start is a Qobuz sign-in, and Qobuz blocks an account after more than 3 sign-ins at once (about 2 hours); MUCstreamer's drop-in (`qobuz-proxy.service.d/mucstream.conf`) keeps it from starting at boot (`ConditionPathExists=/run/mucstream/qobuz-connect`) and from restarting endlessly. The unit stays disabled; the install disables one an older version enabled. The control service points it at upmpdcli's AV renderer. Sign in at `http://<hostname>.local:8689` while it is on.
 - **Logs across reboots:** Raspberry Pi OS keeps the journal in RAM only. To keep it, add `/etc/systemd/journald.conf.d/50-persistent.conf` with `[Journal]`, `Storage=persistent`, `SystemMaxUse=64M`.
-
-### Known issue: Spotify plays nothing
-
-Spotify stopped giving audio decryption keys to unofficial Connect clients such as librespot ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)). The streamer appears in Spotify and signs in, but every track fails with `error audio key 0 1` and is skipped. Restarting raspotify doesn't help on a new device, and there's no known fix. Use Qobuz instead.
 
 ### Setup PIN
 
@@ -214,12 +217,12 @@ signed by that streamer's CA.
 | `GET /qobuz`, `POST /qobuz` | Qobuz sign-in state and link; `{"signOut": true}` |
 | `GET /status` | name, network, addresses, uptime, temperature, undervoltage, disk, music services |
 | `POST /net/start`, `POST /net/stop` | start or stop network sampling for this phone; it also stops 15 s after the phone's last `GET /net`, so nothing runs unless the status page (or a plugged-in HDMI screen) is watching |
-| `GET /net?after=N` | 1-second samples up to 5 minutes while sampling: per interface (eth0, wlan0) bytes in/out, drops and errors, two unused slots (were the router ping; always null and 0), link up, Wi-Fi signal, link rate in Mb/s; `_mpd` is [playing, stream kbps, playback kept time]; `_music` is [bytes in per second, out-of-order packets] on the connection bringing the music in, while something plays; `audio` is mpd's format; `other` names a non-mpd player using the sound card (e.g. librespot) |
+| `GET /net?after=N` | 1-second samples up to 5 minutes while sampling: per interface (eth0, wlan0) bytes in/out, drops and errors, two unused slots (were the router ping; always null and 0), link up, Wi-Fi signal, link rate in Mb/s; `_mpd` is [playing, stream kbps, playback kept time]; `_music` is [bytes in per second, out-of-order packets] on the connection bringing the music in, while something plays; `audio` is mpd's format; `other` names a non-mpd player using the sound card |
 | `GET /phones`, `POST /phones/remove` | paired phones |
 | `POST /unpair` | remove the calling phone |
 | `POST /pair/code` | one-time code for adding another phone |
 | `GET /wifi`, `POST /wifi` | visible networks; switch network |
-| `POST /service/restart` | mpd, upmpdcli, raspotify or qobuz-proxy |
+| `POST /service/restart` | mpd, upmpdcli or qobuz-proxy |
 | `POST /shutdown`, `POST /reboot` | |
 
 ## Build the Android app
@@ -240,11 +243,11 @@ in the app and in the web settings shows the version under Software. Details: [B
 ## Licence
 
 MIT; see [LICENSE](LICENSE). The bundled fonts keep their own licence, the SIL Open Font License 1.1
-(`android/font-licenses/`). MUCstreamer runs mpd (GPL-2.0), upmpdcli (LGPL-2.1+), raspotify and librespot
-(MIT) and qobuz-proxy (MIT) as separate programs installed from their own packages; it contains none of
+(`android/font-licenses/`). MUCstreamer runs mpd (GPL-2.0), upmpdcli (LGPL-2.1+)
+and qobuz-proxy (MIT) as separate programs installed from their own packages; it contains none of
 their code, and their licences are unchanged.
 
 ## Trademarks
 
-Qobuz, Spotify, HiFiBerry and Raspberry Pi are trademarks of their owners. This project is not affiliated
-with, endorsed or sponsored by any of them.
+Raspberry Pi, HiFiBerry, Qobuz, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated
+with them.

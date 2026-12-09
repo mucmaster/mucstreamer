@@ -37,6 +37,8 @@ Endpoints (JSON):
     GET  /qobuz     -> {signedIn, link}: link is Qobuz's sign-in page, which hands upmpdcli a token
     POST /qobuz     {"signOut": true} -> forgets the token
                        and restarts upmpdcli
+    GET  /qobuzconnect -> {installed, on, signedIn}: Qobuz Connect (qobuz-proxy)
+    POST /qobuzconnect {"on": bool} -> starts or stops it, until the next reboot
     GET  /wifi      -> visible networks
     POST /wifi      {"ssid", "password"} -> switches network (202)
     POST /service/restart {"name"}
@@ -65,6 +67,7 @@ import mucstream_ca as ca
 import mucstream_mdnsname
 import mucstream_music
 import mucstream_netmon
+import mucstream_settings
 
 PORT = 47120
 PAIR_FILE = "/run/mucstream/pair-code"   # "<code> <expiry unix time>"
@@ -75,7 +78,7 @@ BOOT_START = 600    # ... and only if the service started within this long of po
 STARTED = time.monotonic()
 PAIR_CODE_SECONDS = 300
 MAX_BODY = 8192
-SERVICES = ["mpd", "upmpdcli", "raspotify", "qobuz-proxy"]
+SERVICES = ["mpd", "upmpdcli", "qobuz-proxy"]
 log = logging.getLogger("mucstream-control")
 
 
@@ -305,6 +308,21 @@ class Handler(BaseHTTPRequestHandler):
             log.info("Qobuz signed out by phone %s", me)
             mucstream_music.qobuz_sign_out()
             return self.reply(200, mucstream_music.qobuz_status(self.connection.getsockname()[0]))
+        if route == ("GET", "/qobuzconnect"):
+            return self.reply(200, mucstream_settings.qobuz_connect())
+        if route == ("POST", "/qobuzconnect"):
+            on = body.get("on")
+            if not isinstance(on, bool):
+                return self.reply(400)
+            if not mucstream_settings.qobuz_connect()["installed"]:
+                return self.reply(404)
+            log.info("Qobuz Connect %s by phone %s", "on" if on else "off", me)
+            try:
+                mucstream_settings.set_qobuz_connect(on)
+            except ValueError as e:
+                log.warning("Qobuz Connect: %s", e)
+                return self.reply(500)
+            return self.reply(200, mucstream_settings.qobuz_connect())
         if route == ("GET", "/search"):
             q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
             idx = mucstream_music.INDEXER.get(q.get("udn", ""))
@@ -549,14 +567,13 @@ def main():
     mucstream_mdnsname.start()   # puts avahi back on the real hostname after a false name conflict
     mucstream_music.dac_levels(quiet=True)   # DAC boards: 0 dB, no de-emphasis, every start
     # Every start, too: on a first install the HiFiBerry often appears only after the reboot (an overlay line
-    # configure-audio just added), so raspotify's 24-bit, no-dither, HiFiBerry settings arrive here; an
+    # configure-audio just added), so mpd's HiFiBerry output arrives here; an
     # upgraded distribution file becomes the new base. Restarts only the services whose file changed.
     try:
         for unit in mucstream_music.write_service_configs(wait=False):
             log.info("%s: its file in /etc/mucstream changed; restarting it", unit)
     except Exception as e:   # the services keep their last file; the control service still starts
         log.warning("service configs: %s", e)
-    mucstream_music.AudioArbiter().start()
     mucstream_music.INDEXER.start()
     server = make_server()
     log.info("version %s, listening on port %d (CA %s)", bundle_version() or "?", PORT, ca.ca_fingerprint()[:16])

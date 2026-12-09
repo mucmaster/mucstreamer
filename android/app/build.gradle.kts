@@ -35,14 +35,15 @@ tasks.register("printVersion") {
     doLast { println(v) }
 }
 
-// Spotify browsing needs a Spotify app's Client ID (developer.spotify.com, redirect URI
-// mucstream://spotify-callback). It is a public PKCE client: there is no client secret.
-// Give it as -PspotifyClientId=... or the SPOTIFY_CLIENT_ID environment variable; without it the
-// app builds and works, and its Spotify tab says Spotify isn't set up.
-val spotifyClientId = (providers.gradleProperty("spotifyClientId").orNull
-    ?: providers.environmentVariable("SPOTIFY_CLIENT_ID").orNull ?: "").trim()
-if (spotifyClientId.isNotEmpty() && !Regex("[0-9a-f]{32}").matches(spotifyClientId))
-    throw GradleException("spotifyClientId must be 32 hex digits")
+// Dropbox in the Library needs a Dropbox app's key (Dropbox App Console: scoped access,
+// files.metadata.read and files.content.read, redirect URI mucstream://dropbox-callback). It is a public
+// PKCE client: there is no app secret, and there must never be one. Give it as -PdropboxAppKey=... or the
+// DROPBOX_APP_KEY environment variable; without it the app builds and works, with no Dropbox entry.
+// Builders use their own Dropbox app: no key is kept in the source (BUILDING.md).
+val dropboxAppKey = (providers.gradleProperty("dropboxAppKey").orNull
+    ?: providers.environmentVariable("DROPBOX_APP_KEY").orNull ?: "").trim()
+if (dropboxAppKey.isNotEmpty() && !Regex("[a-z0-9]{10,32}").matches(dropboxAppKey))
+    throw GradleException("dropboxAppKey must be a Dropbox App key (lower-case letters and digits)")
 
 android {
     namespace = "com.mucstream.provision"
@@ -54,7 +55,7 @@ android {
         targetSdk = 36
         versionCode = appVersionCode   // from the release tag (top of this file)
         versionName = appVersionName
-        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
+        buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxAppKey\"")
     }
 
     // CI signs with the stable key from the repository's secrets, so every
@@ -95,7 +96,7 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.core:core-ktx:1.16.0")
-    implementation("androidx.browser:browser:1.8.0")     // Custom Tabs for Spotify sign-in
+    implementation("androidx.browser:browser:1.8.0")     // Custom Tabs for Dropbox sign-in
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")  // real org.json in place of the Android stub
 }

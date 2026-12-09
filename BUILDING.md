@@ -64,21 +64,15 @@ The packaging regenerates upstream's protocol buffer modules with Debian's `prot
 
 ## Apt repositories (on the Pi, once)
 
-upmpdcli (1.10 or newer, with its Qobuz plugin) and raspotify come from their authors' apt repositories:
+upmpdcli (1.10 or newer, with its Qobuz plugin) comes from its author's apt repository:
 
 ```sh
 # upmpdcli, from lesbonscomptes (arm64 and armhf)
 sudo curl -fsSL https://www.lesbonscomptes.com/pages/lesbonscomptes.gpg -o /usr/share/keyrings/lesbonscomptes.gpg
 sudo curl -fsSL https://www.lesbonscomptes.com/upmpdcli/pages/upmpdcli-rtrixie.sources -o /etc/apt/sources.list.d/upmpdcli-rtrixie.sources
 
-# raspotify
-sudo curl -fsSL https://dtcooper.github.io/raspotify/key.asc -o /usr/share/keyrings/raspotify_key.asc
-echo "deb [signed-by=/usr/share/keyrings/raspotify_key.asc] https://dtcooper.github.io/raspotify raspotify main" \
-  | sudo tee /etc/apt/sources.list.d/raspotify.list
-
 sudo apt-get update
-gpg --show-keys /usr/share/keyrings/lesbonscomptes.gpg   # compare with the fingerprints in README.md
-gpg --show-keys /usr/share/keyrings/raspotify_key.asc
+gpg --show-keys /usr/share/keyrings/lesbonscomptes.gpg   # compare with the fingerprint in README.md
 ```
 
 ## Install on the Pi
@@ -92,7 +86,10 @@ sudo reboot                                                           # once, af
 
 Upgrading is the same `apt install` with newer files. `sudo apt remove mucstreamer` removes it; settings in
 `/etc/mucstream` and pairings in `/var/lib/mucstream` are kept. README.md, "A new Pi", covers
-HiFiBerry boards, Qobuz and Spotify sign-in, and pairing the app.
+HiFiBerry boards, Qobuz sign-in, and pairing the app.
+
+Upgrading from a version with Spotify: the install stops and disables raspotify (no longer used). Remove it
+and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d/raspotify.list`.
 
 ### What the package does on install
 
@@ -109,20 +106,19 @@ HiFiBerry boards, Qobuz and Spotify sign-in, and pairing the app.
   | --- | --- | --- |
   | mpd | `/etc/mucstream/mpd.conf` | `/etc/mpd.conf` without its outputs, mixer, ReplayGain, normalisation or resampler; then one ALSA output to the HiFiBerry with `mixer_type "none"` |
   | upmpdcli | `/etc/mucstream/upmpdcli.conf` | `/etc/upmpdcli.conf-dist`, your keys, then OpenHome, the names and the Qobuz media server |
-  | raspotify | `/etc/mucstream/raspotify.env` | `/etc/raspotify/conf`, your variables, then the name, 320 kb/s, `S24`, no dither, fixed volume, no normalisation |
 
   Your choices live in `/etc/mucstream/settings.json`, created on the first install and never rewritten by
-  the package. Every install, rename and control-service start regenerates the three files.
+  the package. Every install, rename and control-service start regenerates the two files.
 
 ## Layout
 
 | Folder | Installed to |
 | --- | --- |
-| `src/mucstream/` | `/usr/lib/mucstream/` (modules, `mucstream-spotify-event`) |
+| `src/mucstream/` | `/usr/lib/mucstream/` (modules) |
 | `bin/` | `/usr/bin/` (`mucstream-pair`, `-reset`, `-library`, `-qobuz`) |
 | `www/` | `/usr/share/mucstream/www/` (web settings; the HDMI screen's fonts and logo) |
 | `data/phrases` | `/usr/share/mucstream/phrases` (what the HDMI screen's bits spell; `/etc/mucstream/phrases` overrides it) |
-| `systemd/` | `/usr/lib/systemd/system/` (5 units, drop-ins for mpd, upmpdcli and raspotify), sysusers.d, tmpfiles.d |
+| `systemd/` | `/usr/lib/systemd/system/` (5 units, drop-ins for mpd, upmpdcli and qobuz-proxy), sysusers.d, tmpfiles.d |
 | `conf/` | `/etc/avahi/services/mucstream.service`, `/usr/lib/NetworkManager/conf.d/` |
 | `scripts/` | not installed: `version.py` (the version), `build-deb.sh` |
 | `packaging/qobuz-proxy/` | not installed: packaging for qobuz-proxy |
@@ -144,11 +140,22 @@ Build settings, all optional, as environment variables:
 | Variable | Meaning |
 | --- | --- |
 | `SIGNING_KEYSTORE`, `SIGNING_PASSWORD`, `SIGNING_ALIAS` | your release keystore (alias defaults to `mucstream`). Without them the APK is signed with the debug key, which won't install over an APK signed with another key. |
-| `SPOTIFY_CLIENT_ID` (or `-PspotifyClientId=`) | the Client ID of your own Spotify app, for Spotify browsing in the app. Without it everything else works and the Spotify tab says it isn't set up. |
+| `DROPBOX_APP_KEY` (or `-PdropboxAppKey=`) | the App key of your own Dropbox app, for Dropbox in the Library. Without it everything else works and the Library has no Dropbox entry. |
 
-**Spotify app.** Create one at [developer.spotify.com](https://developer.spotify.com/dashboard) with the
-redirect URI `mucstream://spotify-callback`. The app signs in with PKCE, so there is no client secret. A
-Spotify app in development mode only works for the Spotify accounts you add to it in the dashboard.
+**Dropbox app.** Create one in the [Dropbox App Console](https://www.dropbox.com/developers/apps): Scoped
+access, Full Dropbox, permissions `files.metadata.read` and `files.content.read` only, and the redirect URI
+`mucstream://dropbox-callback`. The app signs in with PKCE, so there is no app secret: never put one in a
+build. No key is kept in this repository, and the APKs published here carry none. A build you give to
+others links their Dropbox to your Dropbox app (a Dropbox app in development status allows 500 users, and
+needs Dropbox's production approval once 50 have linked).
+
+**Privacy policy.** The app links MUC's policy ([mucbits.ca/privacy.html](https://mucbits.ca/privacy.html),
+`PRIVACY_POLICY` in `DropboxUi.kt`) next to Dropbox's SIGN IN. Anyone who distributes their own build with
+their own Dropbox key (or any other service's key) is that service's developer and needs their own privacy
+policy: publish one and point `PRIVACY_POLICY` at it.
+
+The app no longer has a Spotify tab: the streamer's Spotify Connect player (raspotify) was removed, since
+Spotify gives unofficial Connect clients no audio.
 
 ### CI
 
@@ -162,6 +169,6 @@ never publishes a Release.
 | --- | --- | --- |
 | `SIGNING_KEYSTORE_B64` | secret | the release keystore, base64 |
 | `SIGNING_PASSWORD` | secret | its password (store and key) |
-| `SPOTIFY_CLIENT_ID` | variable | optional, as above |
 
 Pull requests are built with a throwaway debug key and never see the secrets.
+CI passes no Dropbox key, so the published APKs have no Dropbox entry; build your own with your key for it.

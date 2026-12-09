@@ -42,7 +42,7 @@ class Music(private val remote: Remote, val streamer: String) {
     val queue = mutableStateListOf<QueueEntry>()
     /** (rate, bits) the sound card is being sent now, from the streamer; null if idle or unknown. */
     var output by mutableStateOf<Pair<Int, Int>?>(null); private set
-    /** The program holding the sound card ("mpd", "librespot" …), "" when idle or unknown. */
+    /** The program holding the sound card ("mpd" …), "" when idle or unknown. */
     var cardOwner by mutableStateOf(""); private set
     private var outputCheck = 0
     private var outputFor = -1L
@@ -145,29 +145,47 @@ class Music(private val remote: Remote, val streamer: String) {
     /** Replaces the queue with [tracks] and plays from [start]. Starts playing first,
      *  then fills in the rest: each insert is a round trip, and a long list took
      *  long enough that taps seemed to do nothing. */
-    fun playNow(tracks: List<Entry>, start: Int = 0) = act { oh ->
+    fun playNow(tracks: List<Entry>, start: Int = 0, prepare: (Entry) -> Entry = { it }) = act { oh ->
         val list = tracks.filter { it.isAudio }.take(MAX_INSERT)
         if (list.isEmpty()) return@act
         val first = start.coerceIn(0, list.size - 1)
         oh.deleteAll()
-        val startId = oh.insert(0L, list[first])
+        val startId = oh.insert(0L, prepare(list[first]))
         oh.seekId(startId)
         var after = startId
-        for (e in list.subList(first + 1, list.size)) after = oh.insert(after, e)
+        for (e in list.subList(first + 1, list.size)) after = oh.insert(after, prepare(e))
         after = 0L
-        for (e in list.subList(0, first)) after = oh.insert(after, e)
+        for (e in list.subList(0, first)) after = oh.insert(after, prepare(e))
     }
 
-    /** Inserts after the current track. */
-    fun playNext(tracks: List<Entry>) = act { oh ->
+    /** Inserts after the current track. [prepare] gives a track its link (Dropbox) just before it goes in. */
+    fun playNext(tracks: List<Entry>, prepare: (Entry) -> Entry = { it }) = act { oh ->
         var after = oh.currentId()
-        tracks.filter { it.isAudio }.take(MAX_INSERT).forEach { after = oh.insert(after, it) }
+        tracks.filter { it.isAudio }.take(MAX_INSERT).forEach { after = oh.insert(after, prepare(it)) }
     }
 
     /** Appends to the end of the queue. */
-    fun addToQueue(tracks: List<Entry>) = act { oh ->
+    fun addToQueue(tracks: List<Entry>, prepare: (Entry) -> Entry = { it }) = act { oh ->
         var after = oh.idArray().second.lastOrNull() ?: 0L
-        tracks.filter { it.isAudio }.take(MAX_INSERT).forEach { after = oh.insert(after, it) }
+        tracks.filter { it.isAudio }.take(MAX_INSERT).forEach { after = oh.insert(after, prepare(it)) }
+    }
+
+    /**
+     * Swaps queued tracks whose link is getting old (Dropbox's last four hours) for the same track with a
+     * fresh link, in the same place. The playing track is left alone: mpd already has it open.
+     */
+    fun renewLinks(stale: (Entry, String) -> Boolean, prepare: (Entry) -> Entry) = act { oh ->
+        val ids = oh.idArray().second.toMutableList()
+        val playing = oh.currentId()
+        val old = ids.filter { it != playing }.chunked(40).flatMap { oh.readList(it) }
+            .filter { q -> q.entry?.let { stale(it, q.uri) } == true }.associateBy { it.id }
+        for (i in ids.indices) {
+            val q = old[ids[i]] ?: continue
+            val fresh = runCatching { prepare(q.entry!!) }.getOrNull() ?: continue
+            val newId = oh.insert(if (i == 0) 0L else ids[i - 1], fresh)
+            oh.deleteId(q.id)
+            ids[i] = newId
+        }
     }
 
     class Found(val albums: List<Entry>, val artists: List<Entry>, val tracks: List<Entry>)

@@ -77,7 +77,10 @@ h2[id]:target, h3[id]:target, dt:target { background: color-mix(in srgb, var(--g
   :target, dl.terms dt { scroll-margin-top: 7rem; }   /* the header wraps onto two lines */
 }
 @media print {
-  header, nav, .pn { display: none; }
+  header, nav, .pn, .legal { display: none; }
   .layout { display: block; }
 }
 .tag.ok { background: #2e7d32; }
+
+.legal { margin-top: 1.5rem; font-size: .75rem; color: var(--muted); opacity: .8; }
+.legal a { color: var(--muted); }
