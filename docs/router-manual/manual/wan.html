@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WAN · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html" aria-current="page">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Status › WAN</p>
+<h1 id="top">WAN</h1>
+<p>The connection to the internet provider, live. Its settings are on
+<a href="system.html#wan">System → Internet (WAN)</a>.</p>
+<ul>
+  <li><strong>IPv4</strong>: the public address the provider gave the router, its gateway, and the lease.</li>
+  <li><strong>IPv6</strong>: the router's own IPv6 addresses on the internet side.</li>
+  <li id="prefixes"><strong>Delegated prefixes</strong>: the block of IPv6 addresses the provider lends the router
+    (a <a href="glossary.html#g-prefix">prefix</a>, e.g. a /56), where it came from and when it expires (renewed
+    automatically).</li>
+  <li><strong>LAN /64s</strong>: the slice of that prefix each of your networks uses, chosen by its
+    <a href="addressing.html#lans">IPv6 subnet id</a>.</li>
+</ul>
+<p>If the provider changes the prefix, every device's IPv6 addresses change with it, and
+<a href="firewall.html#pinholes">pinholes</a> need updating. "Keep the IPv6 prefix when the router restarts" on
+<a href="system.html#wan">System</a> makes that rare.</p>
+<p>When the internet is down, start here: no IPv4 address means the provider's box isn't answering. See
+<a href="troubleshooting.html#no-internet">Troubleshooting</a>.</p>
+<footer class="pn"><a href="interfaces.html">← Interfaces</a><a href="usage.html">Usage →</a></footer>
+</main>
+</div>
+</body>
+</html>

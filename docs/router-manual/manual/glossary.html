@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html" aria-current="page">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Help › Glossary</p>
+<h1 id="top">Glossary</h1>
+<dl class="terms">
+  <dt id="g-alias">Alias</dt>
+  <dd>Another name for the router that keeps working, e.g. its old name after a rename. See
+    <a href="system.html#aliases">aliases</a>.</dd>
+
+  <dt id="g-bootguard">Bootguard</dt>
+  <dd>A service that, during a boot, undoes an applied change that was never confirmed. See
+    <a href="changes.html#bootguard">If the router restarts in the middle</a>.</dd>
+
+  <dt id="g-candidate">Candidate</dt>
+  <dd>The working copy of the configuration that your edits go to. It changes nothing on the router until it is
+    <a href="changes.html#apply">applied</a>. See <a href="changes.html#candidate">Making changes safely</a>.</dd>
+
+  <dt id="g-ca">Certificate authority (CA), root certificate</dt>
+  <dd>What makes the admin pages' certificate trusted. Devices import the root certificate <em>MUC Root CA</em> once;
+    the router's own authority then issues and renews certificates. See
+    <a href="system.html#certificate">HTTPS certificate</a>.</dd>
+
+  <dt id="g-dfs">DFS (radar detection)</dt>
+  <dd>5 GHz channels 52–144 are shared with weather radar. An access point there must listen for radar before it may
+    send, which takes too long for a safe apply, so these channels aren't offered. See <a href="wifi.html#radios">Radios</a>.</dd>
+
+  <dt id="g-dhcp">DHCP, lease</dt>
+  <dd>How devices get an address automatically. The router lends an address for a time (the lease) and renews it
+    while the device is on. A <a href="addressing.html#reservations">reservation</a> always gives a device the same
+    address.</dd>
+
+  <dt id="g-dns">DNS, resolver</dt>
+  <dd>The service that turns names into addresses. The router runs two resolvers, regular and strict. See
+    <a href="dns.html">DNS</a>.</dd>
+
+  <dt id="g-firewall">Firewall</dt>
+  <dd>The rules that decide which traffic may pass between networks, reach the router, or come in from the internet.
+    See <a href="firewall.html">Firewall</a>.</dd>
+
+  <dt id="g-hagezi">HaGeZi lists</dt>
+  <dd>Community-maintained DNS blocklists (ads, trackers, malware, scams), updated daily. See
+    <a href="dns.html#lists">Blocklists</a>.</dd>
+
+  <dt id="g-hostgroup">Host group</dt>
+  <dd>A set of devices (by MAC) with their own firewall and DNS rules, regardless of their network's. See
+    <a href="firewall.html#groups">Host groups</a>.</dd>
+
+  <dt id="g-ipv6">IPv6</dt>
+  <dd>The newer internet addressing. Every device gets a public IPv6 address from the provider's
+    <a href="#g-prefix">prefix</a>; the firewall still blocks connections from the internet unless a
+    <a href="firewall.html#pinholes">pinhole</a> allows one.</dd>
+
+  <dt id="g-lan">LAN, interface</dt>
+  <dd>A local network the router serves, on a port, radio or VLAN. See <a href="addressing.html">Addressing</a> and
+    <a href="interfaces.html">Interfaces</a>.</dd>
+
+  <dt id="g-lockout">Lock-out protection</dt>
+  <dd>Check apply's refusal to apply a change that would cut off the connection you're managing the router from. See
+    <a href="changes.html#lockout">lock-out protection</a>.</dd>
+
+  <dt id="g-mac">MAC address</dt>
+  <dd>A device's hardware address, e.g. <code>02:12:34:56:78:9a</code>. Used to recognise devices and adapters.
+    Phones often use a random one per network.</dd>
+
+  <dt id="g-mdns">mDNS</dt>
+  <dd>"Multicast DNS": how printers, AirPlay and casting devices announce themselves on a network, with names ending
+    in <code>.local</code>. See <a href="discovery.html#mdns">Discovery</a>.</dd>
+
+  <dt id="g-prefix">Prefix (IPv6)</dt>
+  <dd>The block of IPv6 addresses the provider lends the router, e.g. a /56, split into one /64 per network. See
+    <a href="wan.html#prefixes">WAN</a>.</dd>
+
+  <dt id="g-reauth">Re-authentication</dt>
+  <dd>Entering the password again for a sensitive action (restoring a snapshot, a new certificate authority,
+    exporting passphrases, rebooting). Valid for 5 minutes. See <a href="start.html#login">Logging in</a>.</dd>
+
+  <dt id="g-rollback">Rollback</dt>
+  <dd>Undoing an applied change by putting back the exact files from before it. See
+    <a href="changes.html#rollback">Rollback</a>.</dd>
+
+  <dt id="g-running">Running config</dt>
+  <dd>The configuration the router is using now: the last one confirmed. See <a href="config.html#candidate">Config</a>.</dd>
+
+  <dt id="g-snapshot">Snapshot</dt>
+  <dd>A saved confirmed configuration with its exact files, for going back later. See
+    <a href="config.html#snapshots">Snapshots</a>.</dd>
+
+  <dt id="g-ssdp">SSDP</dt>
+  <dd>The discovery protocol of UPnP and DLNA media devices such as the NAS. See <a href="discovery.html#ssdp">Discovery</a>.</dd>
+
+  <dt id="g-trunk">Trunk</dt>
+  <dd>A cable (or adapter) that carries several VLANs to a switch. See <a href="addressing.html#adapters">VLANs only</a>.</dd>
+
+  <dt id="g-vlan">VLAN</dt>
+  <dd>A separate network that shares a cable with others, kept apart by a number (tag) in each packet. See
+    <a href="addressing.html#vlans">VLANs</a>.</dd>
+
+  <dt id="g-vpn">VPN</dt>
+  <dd>Virtual private network: an encrypted tunnel to a server elsewhere, so that the internet sees that server's
+    address instead of yours. The router can send chosen devices through one; see <a href="vpn.html">VPN</a>.</dd>
+
+  <dt id="g-wan">WAN</dt>
+  <dd>The router's connection to the internet provider. See <a href="wan.html">WAN</a> and
+    <a href="system.html#wan">its settings</a>.</dd>
+
+  <dt id="g-wireguard">WireGuard</dt>
+  <dd>The tunnel protocol the router's VPN uses: small, fast, and built into Linux. A VPN provider gives a WireGuard
+    configuration file with a key pair, the server's address and the tunnel's addresses.</dd>
+
+  <dt id="g-zone">Zone (trusted, iot)</dt>
+  <dd>The kind of network: <strong>trusted</strong> for your own devices (may manage the router, reach every
+    network), <strong>iot</strong> for gadgets (internet only, strict DNS, no access to your devices). See
+    <a href="firewall.html#matrix">Who may talk to whom</a>.</dd>
+</dl>
+<footer class="pn"><a href="integrity.html">← Integrity check</a><span></span></footer>
+</main>
+</div>
+</body>
+</html>

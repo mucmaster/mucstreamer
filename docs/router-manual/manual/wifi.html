@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WiFi · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html" aria-current="page">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › WiFi</p>
+<h1 id="top">WiFi</h1>
+<p>The router's own Wi-Fi: what each radio is doing now (top of the page) and its settings (<a href="#settings">Settings</a>
+below). A separate mesh Wi-Fi system, if you have one, has its own app; this page covers the radios in in the router itself.</p>
+
+<h2 id="status">Status cards</h2>
+<p>One card per wireless interface:</p>
+<ul>
+  <li><strong>State</strong>: <em>ENABLED</em> (green) means it is broadcasting. A red badge means hostapd, the
+    program that runs the access point, isn't answering.</li>
+  <li><strong>Channel</strong>, frequency, width; <strong>Tx power</strong>.</li>
+  <li><strong>Stations</strong>: connected devices (they are listed on <a href="clients.html">Clients</a>). An access
+    point with no devices for 3 days is flagged.</li>
+  <li><strong>Channel use</strong>: how busy the channel is, and the <strong>noise floor</strong>, where the driver
+    reports them.</li>
+  <li><strong>Adapter</strong>: driver, USB device and speed (a USB 3 adapter running at USB 2 speed is flagged),
+    error counters.</li>
+</ul>
+
+<h2 id="settings">Settings</h2>
+<p>Edits go to the <a href="changes.html#candidate">candidate</a>. A change to a radio <strong>restarts</strong> it:
+every network it carries is off the air for a few seconds. On an example router the 5 GHz radio carries both mynet-5g and
+the 5 GHz half of mynet-iot.</p>
+<aside class="warn"><span class="label">Your own connection</span> Changing the radio you're connected through is
+allowed with a warning (you reconnect after a few seconds); switching it <em>off</em> is refused by
+<a href="changes.html#lockout">Check apply</a>. Use another network or the cable for such changes.</aside>
+
+<h3 id="radios">Radios</h3>
+<p>Each card is named after the networks the radio carries, e.g. "mynet-5g + mynet-iot (5 GHz)", with the
+adapter's name underneath. Radios that are off come last, greyed out.</p>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td id="on-off">Radio on</td><td>Off stops the radio broadcasting; its settings are kept. The adapter stays
+    powered (see the note on <a href="#builtin">the built-in radio</a>).</td></tr>
+  <tr><td>Channel</td><td>2.4 GHz: 1–11. 5 GHz: 36–48 and 149–165. Channels 52–144 need
+    <a href="glossary.html#g-dfs">radar detection (DFS)</a> and aren't offered.</td></tr>
+  <tr><td>Width</td><td>2.4 GHz: 20 or 40 MHz. 5 GHz: 20, 40 or 80 MHz. Wider is faster but meets more
+    interference. The page sets the matching channel-bonding flag (HT40+ or HT40−) for you.</td></tr>
+  <tr><td>Country</td><td>Two letters (CA). It decides which channels and power levels are legal.</td></tr>
+</table>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Checked before it goes live</span>
+Impossible combinations are refused (a channel that has no 80 MHz block, a bonding flag that doesn't match), and
+<a href="changes.html#check">Check apply</a> confirms a radio being switched on is actually plugged in. If the radio
+then doesn't come up, the apply rolls back by itself.</div></aside>
+
+<h3 id="builtin">The built-in radio</h3>
+<p>The Pi's own Wi-Fi chip is weak, so it is switched off completely at boot (a <code>dtoverlay=disable-wifi</code>
+line in the Pi's boot configuration), which saves power. Its card shows <em>radio off</em>. Turning it on here works
+only after that line is removed and the Pi rebooted; Check apply says so if you try earlier.</p>
+
+<h3 id="networks">Networks</h3>
+<table>
+  <tr><th>Field</th><th>Meaning</th></tr>
+  <tr><td>SSID</td><td>The network name devices see. Renaming it means every device has to join the new name.</td></tr>
+  <tr><td>New passphrase</td><td>Type a new one to change it; leave empty to keep the current one. The current
+    passphrase is never shown; the card only says whether one is set. Every device has to be given the new one.</td></tr>
+  <tr><td>Client isolation</td><td>On: devices on this network can't reach each other, only the router and what the
+    <a href="firewall.html#matrix">firewall</a> allows.</td></tr>
+  <tr><td>Security</td><td>How devices join: <em>WPA2 only</em>, <em>WPA2/WPA3 mixed</em> or <em>WPA3 only</em>.
+    See <a href="#security">Security: WPA2 and WPA3</a>.</td></tr>
+</table>
+<p>Each card also shows which radios carry the network and its current security.</p>
+
+<h3 id="security">Security: WPA2 and WPA3</h3>
+<p>WPA3 is the newer Wi-Fi security. The passphrase stays the same; what changes is how a device proves it knows
+it. With WPA2, someone who records a device joining can try guesses at the passphrase later, on their own computer,
+as fast as they like. WPA3 doesn't allow that, and it also protects the messages that disconnect devices, so
+nobody nearby can knock a device off the network.</p>
+<table>
+  <tr><th>Choice</th><th>What happens</th></tr>
+  <tr><td>WPA2 only</td><td>Every device uses WPA2. Works with everything.</td></tr>
+  <tr><td>WPA2/WPA3 mixed</td><td>Devices that can do WPA3 use it; older ones keep using WPA2 with the same
+    passphrase. Nobody has to do anything. A few very old devices get confused by the mixed setting and can't
+    join: if one drops off after the change, don't confirm the apply (it rolls back), or go back to WPA2 only.</td></tr>
+  <tr><td>WPA3 only</td><td>Only devices that can do WPA3 can join. Check apply warns about this.</td></tr>
+</table>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Finding out which devices can do WPA3</span>
+Switch a network to <em>WPA2/WPA3 mixed</em> and apply. Devices reconnect within a minute or so; the
+<a href="clients.html">Clients</a> page's <em>Wi-Fi security</em> column then says <em>WPA3</em> or <em>WPA2</em> for
+each one. When every device on a network says WPA3, that network can be switched to <em>WPA3 only</em>.</div></aside>
+<p>The mixed setting doesn't stop guessing against the devices that still use WPA2, so a long passphrase still
+matters until a network is WPA3 only. A separate mesh Wi-Fi system's networks are not the router's; their security is set in that system's
+app.</p>
+<p>Related: <a href="addressing.html">Addressing</a> (the address range of each wireless network),
+<a href="clients.html">Clients</a> (who is connected, signal and speed), <a href="usage.html">Usage</a>.</p>
+<footer class="pn"><a href="addressing.html">← Addressing</a><a href="dns.html">DNS →</a></footer>
+</main>
+</div>
+</body>
+</html>

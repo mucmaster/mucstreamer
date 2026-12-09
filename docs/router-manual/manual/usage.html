@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html" aria-current="page">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Status › Usage</p>
+<h1 id="top">Usage</h1>
+<p>Traffic over time: per network, per device on the internet, and between networks. Choose the range at the top:
+<span class="ui">Live (15 min)</span>, <span class="ui">24 h</span> or <span class="ui">30 days</span>.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Kept in memory</span>
+The history lives in the router's memory, so recording it never wears out the SD card. The line at the top says
+since when it has been collected; it starts again after a reboot.</div></aside>
+
+<h2 id="interfaces">Interfaces: receive and transmit</h2>
+<p>One chart per network port or radio with traffic, the internet connection first: download (receive) and upload
+(transmit) rates over the chosen range, with the totals underneath.</p>
+
+<h2 id="clients">Top clients by WAN traffic</h2>
+<p>Which devices used the internet connection most: name, MAC and address, network, download, upload, their share of
+the total, and when they were last active. The line above the table gives the total. Click a device for its own
+chart.</p>
+<p>"unmapped address" is traffic from an address the router couldn't tie to a device (for example a device that
+left before it was identified).</p>
+
+<h2 id="matrix">Between interfaces</h2>
+<p>Traffic that crossed the router from one network to another (for example from <code>lan10</code> to the NAS on
+<code>laniot</code>), in bytes and packets. Traffic within one network doesn't pass through the router and isn't
+counted.</p>
+<p>Related: <a href="interfaces.html">Interfaces</a> (traffic right now), <a href="clients.html">Clients</a>,
+<a href="drops.html">Drops</a> (traffic the firewall refused).</p>
+<footer class="pn"><a href="wan.html">← WAN</a><a href="drops.html">Drops →</a></footer>
+</main>
+</div>
+</body>
+</html>

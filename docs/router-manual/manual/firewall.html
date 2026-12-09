@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Firewall · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html" aria-current="page">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › Firewall</p>
+<h1 id="top">Firewall</h1>
+<p>The <a href="glossary.html#g-firewall">firewall</a> decides which network may open connections to which other
+network, what the router itself answers, and what the internet may reach. Edits go to the
+<a href="changes.html#candidate">candidate</a>. A mistake here is the easiest way to cut yourself off, which is why
+<a href="changes.html#lockout">Check apply</a> refuses changes that would, and an apply you don't confirm is
+<a href="changes.html#rollback">rolled back</a>.</p>
+
+<h2 id="matrix">Who may talk to whom</h2>
+<p>One row per <a href="glossary.html#g-zone">zone</a> (trusted, iot), then one per <a href="#groups">host group</a>.
+A tick means "devices in this row may <strong>open</strong> connections to that column". Replies always come back,
+so a tick in one direction is enough for a conversation.</p>
+<table>
+  <tr><th>Columns</th><th>Meaning</th></tr>
+  <tr><td>→ internet, → trusted, → iot</td><td>Where the row's devices may connect.</td></tr>
+  <tr><td>router: ssh, https</td><td>May manage the router (the command line and these pages). At least one network
+    must keep them, or you lock yourself out; the router refuses to apply that.</td></tr>
+  <tr><td>router: dns, dhcp</td><td>May use the router's DNS and get addresses from it. A network without them stops
+    working; you get a warning.</td></tr>
+  <tr><td>router: all ICMP</td><td>Every kind of ICMP, without a limit. Without it, devices may still
+    <strong>ping</strong> the router up to the <a href="#ping">ping limit</a>.</td></tr>
+</table>
+<p>On On this router: trusted may go everywhere and manage the router; iot may reach only the internet, plus DNS and DHCP.
+Allowing iot → trusted gets a warning: it would let IoT devices open connections to your computers.</p>
+<p><span class="ui">Save to candidate</span> saves the whole table.</p>
+
+<h2 id="groups">Host groups</h2>
+<p>A host group is a set of devices, by <a href="glossary.html#g-mac">MAC address</a>, on one network, that get their
+own row in the table instead of their network's. Example: <code>restricted</code> holds a media player on the trusted
+network that may only reach the internet and IoT, and uses the strict DNS resolver.</p>
+<ul>
+  <li>Each group card lists its devices by name (from <a href="addressing.html#reservations">reservations</a> and
+    <a href="clients.html">Clients</a>). Add one from the list of devices on that network, or by typing its MAC;
+    <span class="ui">Remove</span> takes it out.</li>
+  <li><span class="ui">Add host group…</span>: a name (lowercase), the network, and devices (one MAC per line). New
+    groups may reach the internet only and use the router's DNS and DHCP; change that in the table.</li>
+  <li>A device can be in one group only. Which DNS resolver a group uses is set on <a href="dns.html#who">DNS</a>.</li>
+  <li>A device on the <a href="vpn.html">VPN</a> reaches the internet through the tunnel even if its group has no
+    internet access; its access to your own networks still follows the group.</li>
+</ul>
+
+<h2 id="forwards">Port forwards (IPv4)</h2>
+<p>Lets the internet reach a device at home: connections to the router's public address on a <strong>public
+port</strong> are passed to a device's address and port. Give protocol, public port, the device's address, its
+port (empty: the same), and a description.</p>
+<ul>
+  <li>Give the device a <a href="addressing.html#reservations">reservation</a> first, so its address doesn't change.</li>
+  <li>A forward to a device on a <strong>trusted</strong> network gets a warning: the internet then reaches your
+    trusted network directly. An IoT device is the safer place for anything exposed.</li>
+</ul>
+
+<h2 id="pinholes">IPv6 pinholes</h2>
+<p>With <a href="glossary.html#g-ipv6">IPv6</a> every device has a public address, but the firewall blocks connections
+from the internet. A pinhole lets them in to one port of one address. The address includes the
+<a href="glossary.html#g-prefix">prefix</a> from the internet provider, so a pinhole stops working if the provider
+changes it (see <a href="wan.html">WAN</a>).</p>
+
+<h2 id="ping">Ping and drop logging</h2>
+<ul>
+  <li><strong>Pings answered at most</strong> N per second (or minute, hour): every network may ping the router up to
+    this rate, at its own addresses on that network, IPv4 and IPv6 (from the internet only the router's internet
+    addresses answer). Networks with <em>all ICMP</em> may ping every address of the router. The rest of ICMPv6
+    that IPv6 needs (neighbour discovery, router adverts, error messages) is always allowed. The limit counts every
+    ping to the router, from all networks together (one count for IPv4, one for IPv6), including a single
+    long-running ping and networks with <em>all ICMP</em>; pings over it are dropped. So a flood of pings from the
+    internet can make the router's own pings from your LAN go unanswered for as long as it lasts.</li>
+  <li><strong>Let the internet ping devices over IPv6</strong>: with IPv6 every device has a public address. On
+    (the default, as RFC 4890 recommends), pings from the internet reach your devices, and each device decides whether
+    to answer. Off, they are dropped at the router. Nothing else changes: your devices can still ping out, and error
+    messages that IPv6 needs (such as Packet Too Big) still get through.</li>
+  <li><strong>Log dropped packets</strong>: what the firewall turns away is recorded for the
+    <a href="drops.html">Drops</a> page, at most the given rate (with a burst). Invalid packets have their own limit.
+    The NFLOG group is a technical setting; leave it.</li>
+</ul>
+
+<h2 id="raw">Unmanaged rules</h2>
+<p>Hand-written firewall rules that are added as they are. They are shown in red, can't be edited here, and are
+normally empty.</p>
+<p>Related: <a href="drops.html">Drops</a> (what was blocked), <a href="discovery.html">Discovery</a> (the narrow
+exceptions for device discovery), <a href="dns.html#resolvers">DNS</a> (the strict resolver's redirect).</p>
+<footer class="pn"><a href="dns.html">← DNS</a><a href="discovery.html">Discovery →</a></footer>
+</main>
+</div>
+</body>
+</html>

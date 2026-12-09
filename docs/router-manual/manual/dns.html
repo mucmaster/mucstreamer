@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html" aria-current="page">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › DNS</p>
+<h1 id="top">DNS</h1>
+<p><a href="glossary.html#g-dns">DNS</a> turns names like <code>example.com</code> into addresses. The router answers
+every device's DNS questions itself, which is also how it blocks ads, trackers and malware: a name on a
+<a href="#lists">blocklist</a> simply gets the answer "no such name". Edits go to the
+<a href="changes.html#candidate">candidate</a>.</p>
+
+<h2 id="resolvers">The two resolvers</h2>
+<p>The router runs two DNS resolvers side by side:</p>
+<table>
+  <tr><th></th><th>Regular resolver</th><th>Strict resolver</th></tr>
+  <tr><td>Used by</td><td>the trusted networks</td><td>the IoT networks, and host groups set to strict</td></tr>
+  <tr><td>Does</td><td>DNS, DHCP and IPv6 router adverts for every network</td><td>DNS only</td></tr>
+  <tr><td>Blocklist</td><td>HaGeZi Pro</td><td>HaGeZi Pro++ and the DoH-server list</td></tr>
+  <tr><td>Local names (e.g. <code>nas.home.arpa</code>)</td><td>answered</td><td>not answered: IoT devices
+    can't look up your devices</td></tr>
+</table>
+<p>Devices always ask the normal DNS port; the <a href="firewall.html">firewall</a> quietly sends strict clients'
+questions to the strict resolver, and blocks encrypted DNS (DNS-over-TLS, port 853) for them, so they can't get
+around the blocklist. Devices on the <a href="vpn.html">VPN</a> use a third resolver of their own, which asks
+the VPN provider's DNS server through the tunnel with the regular blocklist (<a href="vpn.html#dns">VPN → DNS</a>);
+that wins over a host group's strict setting. Each card shows the resolver's live state (<em>active</em> in green), what it does, who uses it,
+its lists and its allow list.</p>
+
+<h2 id="shared">Shared by both resolvers</h2>
+<ul>
+  <li><strong>Upstream servers</strong>: where the router forwards questions it can't answer itself, one per line,
+    as an IP address with an optional <code>#port</code>. Quad9 (<code>9.9.9.9</code>, <code>149.112.112.112</code>
+    and their IPv6 addresses) also blocks known malware.</li>
+  <li><strong>Encrypt lookups to the upstream servers</strong>: see <a href="#encrypted">Encrypted DNS</a> below.</li>
+  <li><strong>Name on the servers' certificate</strong>: the name the upstream servers prove they own when
+    encrypted DNS is on, e.g. <code>dns.quad9.net</code> for Quad9. Filled in for Quad9, Cloudflare and Google.</li>
+  <li><strong>Cache size</strong>: how many answers each resolver remembers (0–100000).</li>
+  <li><strong>Local domain</strong>: shown here, changed on <a href="system.html#name">System → Router name</a>.</li>
+</ul>
+
+<h3 id="encrypted">Encrypted DNS</h3>
+<p>Normally the router asks the upstream servers in plain text, so your internet provider can see every name your
+devices look up, and could change the answers. With <span class="ui">Encrypt lookups to the upstream servers</span>
+on, the router asks them over an encrypted connection (DNS over TLS) and checks the servers' certificate, so nobody
+in between can read or change the questions or the answers.</p>
+<ul>
+  <li><strong>Everything else stays as it is</strong>: blocklists and ad blocking, the router's local names, rebinding
+    protection and the cache all happen on the router, before a question goes out.</li>
+  <li><strong>If the encrypted connection fails, lookups fail</strong>: nothing falls back to plain DNS. Names the
+    router knows (local ones, recent answers) still work. The DNS page shows <em>stubby active</em> next to the
+    checkbox when all is well; the <a href="system.html">System</a> page lists stubby with the other services.</li>
+  <li><strong>Turning it on</strong>: the router needs the <code>stubby</code> program (<code>sudo apt install
+    stubby</code>); <a href="changes.html#check">Check apply</a> says so if it is missing. Apply then tests a real
+    lookup through the encrypted connection before the resolvers use it, and rolls back if that fails.</li>
+  <li><strong>What it doesn't hide</strong>: your provider still sees which servers the router talks to, and the
+    addresses (and usually the names) of the sites your devices then connect to.</li>
+</ul>
+
+<h2 id="rebind">Rebinding protection</h2>
+<p><strong>DNS rebinding</strong> is a trick a web page can play: it uses a public name it controls
+(<code>evil.example</code>) and, after the page has loaded, makes that name point at an address inside your network,
+such as your NAS or a printer. The browser still thinks it is talking to <code>evil.example</code>, so the page can
+reach devices that were never meant to be reachable from the internet. Rebinding protection stops this at the
+router: an answer from the <a href="#shared">upstream servers</a> that points into a private network is dropped, and
+the device gets an empty answer instead. It applies to both resolvers and is off until you turn it on.</p>
+<ul>
+  <li><strong>Block public names that point into the local network</strong>: on, answers that point at private
+    IPv4 addresses (<code>10.x</code>, <code>172.16–31.x</code>, <code>192.168.x</code>), the device itself
+    (<code>127.x</code>), link-local addresses (<code>169.254.x</code>, <code>fe80::</code>) and IPv6
+    unique-local addresses (<code>fd00::</code>) are dropped.</li>
+  <li><strong>Allow names that point at the device itself</strong>: lets through answers of <code>127.0.0.1</code>
+    and <code>::1</code>. A few blocklist services answer that way; leave it off unless something needs it.</li>
+  <li><strong>Exceptions</strong>: domains whose public names are <em>meant</em> to point into your network, one per
+    line, in lowercase. A domain covers its subdomains. Examples: <code>plex.direct</code> (Plex's secure local
+    connections), <code>direct.quickconnect.to</code> (Synology QuickConnect). Your own names
+    (<code>*.home.arpa</code>) never need an exception: the router answers them itself.</li>
+</ul>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">What it does not cover</span>
+Your devices' public IPv6 addresses are not private addresses, so a name pointing at one is not blocked. The
+firewall still keeps the internet out; and the router's own pages use HTTPS, which refuses a page that arrives under
+someone else's name.</div></aside>
+<p>If an app on your network stops finding a local device after you turn this on, look on the
+<a href="diagnostics.html#dig">Diagnostics</a> page: <span class="ui">dig</span> for the name returns no address. Add
+its domain to the exceptions.</p>
+
+<h2 id="lists">Blocklists</h2>
+<p>Each resolver card has checkboxes for the <a href="glossary.html#g-hagezi">HaGeZi</a> lists. Light, Normal, Pro,
+Pro++ and Ultimate are <strong>tiers</strong> that build on each other: pick one. The others (threat intelligence,
+DoH servers, fake shops, pop-up ads, gambling…) are extras. An extra that a chosen tier already contains is greyed
+out and labelled "already in …". Each resolver needs at least one list.</p>
+<h3 id="allow">Allow lists</h3>
+<p>Domains that are never blocked, one per line, in lowercase. A domain also unblocks its subdomains. The regular
+resolver's allow list applies to everyone; the strict resolver's list is <em>in addition</em> to it. Use them when a
+blocklist breaks a site or app you need.</p>
+<p>A change to the lists or allow lists rebuilds the lists in the background (about a minute); DNS keeps working
+meanwhile.</p>
+
+<h2 id="updates">Blocklist updates</h2>
+<p>The lists change daily, so the router downloads them again every night between 04:15 and 04:35, and 15 minutes
+after a boot.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Updated safely</span>
+Each download is checked (every line must be a valid entry, there must be at least 50,000 names, and not less than
+half of the list in use), swapped in, and tested: a listed name must be blocked and <code>example.com</code> must
+still work. If a new list fails, the previous one goes back. The lists live in memory; a copy on the SD card is
+refreshed weekly and restored at boot.</div></aside>
+<p>The table shows, per resolver, the number of entries, when the list was built, and a live test
+(<em>blocking</em> and <em>resolving</em> in green). Below it: the last update and its result, the next one, and the
+state of the SD-card copy. <span class="ui">Update lists now</span> starts an update straight away; the page follows
+it and says "updated" or "finished with errors". A red line under the table explains any error.</p>
+<p>If the last update failed, or none has worked for 3 days, a <a href="start.html#banners">banner</a> says so on
+every page. Usually the download site was unreachable for a night; the lists in use keep working.</p>
+
+<h2 id="who">Who uses which</h2>
+<p>For each <a href="glossary.html#g-zone">zone</a> and each <a href="firewall.html#groups">host group</a>: regular or
+strict. A host group's devices use the group's setting, wherever they connect.</p>
+<p>Related: <a href="firewall.html">Firewall</a> (zones and host groups), <a href="addressing.html#reservations">DHCP
+reservations</a> (names for your devices), <a href="diagnostics.html#dig">Diagnostics → dig</a> (ask either
+resolver a question and see the answer).</p>
+<footer class="pn"><a href="wifi.html">← WiFi</a><a href="firewall.html">Firewall →</a></footer>
+</main>
+</div>
+</body>
+</html>

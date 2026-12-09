@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Making changes safely · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html" aria-current="page">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Start here › Making changes safely</p>
+<h1 id="top">Making changes safely</h1>
+<p>The router is the household's only way onto the internet, so every change goes through the same safe path.
+You can't break the router by editing a page: only <a href="#apply">Apply</a> changes anything, and an applied
+change is undone by itself unless you <a href="#confirm">confirm</a> it.</p>
+
+<div class="flow"><span>Edit a page</span><b>→</b><span>Candidate</span><b>→</b><span>Check apply</span><b>→</b><span>Apply</span><b>→</b><span>Confirm</span></div>
+
+<h2 id="candidate">1. Edits go to the candidate</h2>
+<p>Every settings page (<a href="addressing.html">Addressing</a>, <a href="wifi.html">WiFi</a>, <a href="dns.html">DNS</a>,
+<a href="firewall.html">Firewall</a>, <a href="discovery.html">Discovery</a>, <a href="system.html">System</a>) saves
+with <span class="ui">Save to candidate</span> or <span class="ui">Add to candidate</span>. That writes your edit into
+the <a href="glossary.html#g-candidate">candidate</a>: a working copy of the configuration. The
+<a href="glossary.html#g-running">running config</a>, the one the router is actually using, doesn't change.</p>
+<ul>
+  <li>You can make several edits on different pages, then apply them together.</li>
+  <li>The <span class="tag">changes</span> tag next to <span class="ui">Config</span> in the menu shows that the
+    candidate differs from what is running.</li>
+  <li>To throw all unapplied edits away: <span class="ui">Config → Discard candidate</span>.</li>
+  <li>If someone else changed the candidate while you were editing (another browser tab, or the command line), your
+    save is refused and the page reloads the candidate; redo your edit. This stops two edits from overwriting each
+    other.</li>
+</ul>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Checked as you save</span>
+Every save is checked. Values that could never work (an address outside every network, a name with forbidden
+characters, a channel that needs radar detection) are refused straight away. Problems that only matter when
+applying are listed as <strong>errors</strong> (they block applying) or <strong>warnings</strong> (worth reading,
+but allowed).</div></aside>
+
+<h2 id="check">2. Check apply: see what would happen</h2>
+<p>On <a href="config.html#check">Config</a>, <span class="ui">Check apply</span> works out everything applying
+would do, without doing it:</p>
+<ul>
+  <li><strong>The changes</strong> in the configuration, and in which files on the router.</li>
+  <li><strong>Impact</strong>: the services that would restart or reload, in order, and what users notice (for
+    example "DNS stops for about a second" or "Wi-Fi on wl5g drops for about 5 seconds").</li>
+  <li><strong>Checks</strong>: the new firewall, DNS and Wi-Fi files are tested; the
+    <a href="system.html#certificate">certificate</a> can cover the router's names; a radio being switched on is
+    actually plugged in.</li>
+  <li><strong>Lock-out risk</strong> for your own connection: see <a href="#lockout">below</a>.</li>
+</ul>
+<p>The result is either "apply would be allowed", with an <span class="ui">Apply</span> button, or "apply would be
+refused", with the reasons.</p>
+
+<h3 id="lockout">Protection against locking yourself out</h3>
+<p>The router works out which network and device your browser is connecting from, and refuses an apply that would
+cut you off: for example removing <code>https</code> from your network, switching off the radio you're connected
+through, or moving your address out of your network. Changes that only make you reconnect (a new Wi-Fi passphrase,
+a restart of your radio, a new name for the router) are allowed with a <strong>warning</strong>.</p>
+<aside class="warn"><span class="label">Tip</span> When you change the network or radio you're connected through,
+manage the router from another network or the cable while you do it.</aside>
+
+<h2 id="apply">3. Apply</h2>
+<p>Choose how long you want to confirm within (2, 5, 10 or 30 minutes; 5 is the default), optionally type a comment
+(it is kept with the <a href="config.html#snapshots">snapshot</a>), and press <span class="ui">Apply</span>.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">What the router does</span>
+It first saves an exact copy of every file it is about to replace. Then it installs only the files your change
+touches and restarts the affected services one at a time, checking after each that it works (an address came back,
+the firewall loaded, DNS answers, the Wi-Fi is broadcasting, the internet connection got its address). If any check
+fails, it undoes everything straight away.</div></aside>
+<p>While it works, the <a href="start.html#banners">banner</a> shows each step. Then it switches to a countdown.</p>
+
+<h2 id="confirm">4. Confirm, or let it roll back</h2>
+<p>Now try what you changed: open a page, ping a device, reconnect to the Wi-Fi. If everything works, press
+<span class="ui">Confirm</span> in the banner, on any page. The change is kept, and a
+<a href="config.html#snapshots">snapshot</a> of it is taken. The banner then stays up as a reminder: if you use the
+<a href="integrity.html">integrity check</a>, approve the new state on your desktop (<code>mucrouter-approve</code>, or
+<code>mucrouter-integrity approve</code>). Close the banner with <span class="ui">Dismiss</span>.</p>
+
+<h3 id="rollback">Rollback: when a change is undone</h3>
+<p>The router puts back the files it saved, exactly as they were, and restarts the same services again, when:</p>
+<ul>
+  <li>you press <span class="ui">Roll back now</span>;</li>
+  <li>the countdown runs out without a confirmation (for example because the change cut you off and you couldn't
+    reach the Confirm button);</li>
+  <li>a check failed during the apply;</li>
+  <li>the router restarted before you confirmed (see <a href="#bootguard">below</a>).</li>
+</ul>
+<p>The banner then says "The apply was rolled back" and why. Your edits stay in the candidate, so you can fix them
+and try again, or <a href="config.html#discard">discard</a> them.</p>
+
+<h3 id="bootguard">If the router restarts in the middle</h3>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Bootguard</span>
+If the router loses power or restarts while a change waits for confirmation, a small service called
+<strong>bootguard</strong> puts the previous files back early in the next boot, before the network starts. So
+pulling the power plug is always a way back to the last confirmed config.</div></aside>
+
+<h2 id="undo-later">Undoing a change you already confirmed</h2>
+<p>Every confirmed apply is kept as a <a href="config.html#snapshots">snapshot</a>. Restore an earlier one into the
+candidate, then check and apply it like any other change.</p>
+<footer class="pn"><a href="start.html">← Getting started</a><a href="dashboard.html">Dashboard →</a></footer>
+</main>
+</div>
+</body>
+</html>

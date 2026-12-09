@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VPN · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html" aria-current="page">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › VPN</p>
+<h1 id="top">VPN</h1>
+<p>Send chosen devices to the internet through a <a href="glossary.html#g-vpn">VPN</a> provider (for example Proton
+VPN) while every other device goes out directly. The router keeps the tunnel to the provider, so the devices need no
+VPN app. Edits go to the <a href="changes.html#candidate">candidate</a>; the tunnel starts, stops or changes when you
+apply.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">What the devices on the VPN get</span>
+<ul>
+  <li>Websites and services see the VPN server's address, not your home's.</li>
+  <li>If the tunnel stops working, they have <strong>no internet</strong> until it works again. Their traffic is
+    never sent around the tunnel.</li>
+  <li>Their DNS questions go through the tunnel to the provider's DNS server, after the router's
+    <a href="dns.html#lists">blocklists</a>. Names on your own network (<code>nas.home.arpa</code>) still work.</li>
+  <li>They still reach the other devices at home (the NAS, the printer, casting) exactly as before.</li>
+  <li>Nothing from the internet can reach them through the VPN: a <a href="firewall.html#forwards">port forward</a>
+    to a device on the VPN is refused.</li>
+</ul></div></aside>
+
+<h2 id="status">Status</h2>
+<p>Whether the VPN is on in the running config (with the server and the number of devices), and the tunnel
+itself: <em>working</em> when the VPN server answered (a <em>handshake</em>) in the last 5 minutes, otherwise
+<em>not working</em>, and then the devices on the VPN have no internet. Below that: the last handshake (renewed about
+every two minutes while the tunnel works), the server's address, and the data received and sent. A note says when
+the candidate's VPN settings differ from the running ones; <span class="ui">Reload</span> reads everything again.</p>
+
+<h2 id="servers">Servers</h2>
+<p>A server is one WireGuard configuration file from your VPN provider. Add one or more and choose which one is in
+use; switching is a change in the candidate, then Apply.</p>
+<h3 id="proton">Getting a configuration from Proton VPN</h3>
+<ol>
+  <li>Sign in at <code>account.protonvpn.com</code> and open <strong>Downloads</strong>, then <strong>WireGuard
+    configuration</strong>.</li>
+  <li>Give it a name (e.g. "MUCrouter"), choose platform <strong>Router</strong>, and pick a server (the free plan
+    offers a few countries; Proton picks the server).</li>
+  <li>Download the <code>.conf</code> file, open it in a text editor, and copy all of it.</li>
+</ol>
+<p>On the VPN page, paste it into <span class="ui">WireGuard configuration</span> and press
+<span class="ui">Add to candidate</span>. The name is taken from the file's comment (e.g. <code>US-FREE#80</code>)
+unless you type one. The text box is emptied.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">The private key</span>
+The file holds a private key: whoever has it can use your VPN account. The router stores it like the Wi-Fi
+passphrases: never shown on any page, in a diff or in a log, and only in an
+<a href="system.html#export">export with passphrases</a>. Delete the downloaded file once it is added. To revoke the
+key, delete the configuration on Proton's Downloads page; then the tunnel stops working (and the
+<a href="alerts.html">alert</a> says so).</div></aside>
+<p>Another provider works the same way, as long as it gives a WireGuard configuration with an <em>address</em> as
+the endpoint (not a host name: the tunnel must start without DNS). The router checks the file and warns about
+anything it can't use: no IPv6 address (the devices on the VPN then get no IPv6 internet), no
+<code>PersistentKeepalive</code> (an idle tunnel then looks down), an endpoint that isn't a public address.</p>
+<p>Proton's free plan allows <strong>one connection at a time</strong>. The router's tunnel is that one connection,
+whatever number of devices use it; a Proton app on a phone at the same time may push the router off.</p>
+<p><span class="ui">Remove</span> deletes a server from the list, with its key. The server in use can't be
+removed: choose another one first.</p>
+
+<h2 id="settings">Settings</h2>
+<table>
+  <tr><th>Field</th><th>What it does</th></tr>
+  <tr><td>Send the devices below through the VPN</td><td>On: the tunnel runs and the listed devices use it. Off:
+    the tunnel is stopped and the listed devices go out directly (the list is kept).</td></tr>
+  <tr><td>Server</td><td>The server in use. Changing it restarts the tunnel when you apply: the devices on the VPN
+    lose the internet for a few seconds.</td></tr>
+</table>
+
+<h2 id="devices">Devices on the VPN</h2>
+<p>Pick a device (one with a <a href="addressing.html#reservations">reservation</a>, or one connected now) or type a
+<a href="glossary.html#g-mac">MAC</a>, give it a name, and press <span class="ui">Add to candidate</span>.
+<span class="ui">Remove</span> takes it off the list: after Apply it goes out directly again. Adding and removing
+devices doesn't restart the tunnel; devices already on the VPN keep their connections.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Recognised by MAC</span>
+The router recognises a device by the MAC it uses on your network. Phones and laptops use a private (random) MAC
+per network; it stays the same for that network unless the phone is set to rotate it. If a device on the list starts
+going out directly, look on the <a href="clients.html">Clients</a> page: a new MAC means it has to be added again.
+A device behind a mesh Wi-Fi system should show its own MAC on the Clients page; if it shows the mesh unit's instead, the VPN
+can't pick it out.</div></aside>
+<p>A device that is also in a <a href="firewall.html#groups">host group</a> without internet access gets internet
+through the VPN anyway; Check apply warns about it.</p>
+
+<h2 id="alerts">Alerts when the tunnel stops</h2>
+<p>On the <a href="alerts.html">Alerts</a> page, tick <span class="ui">The VPN tunnel stops working, or works
+again</span>. The router then e-mails when the VPN server hasn't answered for 5 minutes, and again when it answers
+again. Nothing is sent while the VPN is off.</p>
+
+<h2 id="dns">DNS</h2>
+<p>The devices on the VPN use a third resolver on the router, just for them: it asks the provider's DNS server
+through the tunnel, so your internet provider doesn't see their questions. It uses the standard blocklist (the one
+your trusted networks use). A device that tries to use another DNS server (port 53) is answered by this resolver
+anyway; encrypted DNS over TLS (port 853) is refused, so the device falls back to normal DNS. Encrypted DNS over HTTPS
+(port 443) can't be told apart from web traffic: it still goes through the tunnel, to whatever server the device
+chose.</p>
+
+<h2 id="check">Checking that it works</h2>
+<ol>
+  <li>On a device on the VPN, open a "what is my IP" page: it should show the VPN server's address and country.</li>
+  <li>Turn on the VPN alert, then remove the server's configuration on the provider's page or unplug the internet:
+    the device should lose the internet, and an e-mail should arrive after about 5 minutes.</li>
+  <li>Packets from devices on the VPN that tried to go around the tunnel are stopped and counted (not logged):
+    <code>sudo nft list table inet mucrouter_vpn</code> on the router shows the <code>vpn-leak</code> counter.</li>
+</ol>
+<p>Related: <a href="alerts.html">Alerts</a>, <a href="firewall.html">Firewall</a>, <a href="dns.html">DNS</a>,
+<a href="troubleshooting.html#vpn">Troubleshooting</a>.</p>
+<footer class="pn"><a href="discovery.html">← Discovery</a><a href="system.html">System →</a></footer>
+</main>
+</div>
+</body>
+</html>

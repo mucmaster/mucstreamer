@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Config · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html" aria-current="page">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Pages › Config</p>
+<h1 id="top">Config</h1>
+<p>Where every change is reviewed, applied and confirmed, and where earlier configurations are kept. Read
+<a href="changes.html">Making changes safely</a> first; this page explains the screen itself.</p>
+
+<h2 id="status">Status at the top</h2>
+<p>A summary of the router's configuration compared with its live files:</p>
+<ul>
+  <li><strong>Validation</strong>: errors and warnings in the running config, with where they are.</li>
+  <li><strong>Differences from the live files</strong>: should be none. A difference means a file on the router
+    no longer says what the configuration says.</li>
+  <li><strong>Hand edits (drift)</strong>: files someone edited by hand after the last apply. An apply refuses to
+    overwrite them (it would silently undo that edit); see <a href="troubleshooting.html#drift">Troubleshooting</a>.</li>
+  <li><strong>Generated files</strong>, <strong>Not generated</strong> and <strong>Units</strong>: which files and
+    services the configuration produces, for the curious.</li>
+</ul>
+<p>This summary is cached for a minute; <span class="ui">Check again</span> runs it now.</p>
+
+<h2 id="candidate">Running config and candidate</h2>
+<p>Shows the <a href="glossary.html#g-running">running config</a>'s revision and whether the
+<a href="glossary.html#g-candidate">candidate</a> differs from it ("candidate equals running", or "candidate … has
+changes"). If it says "based on an older running config", someone applied something else since you started editing:
+check the changes carefully, or discard and start again.</p>
+<ul>
+  <li id="show"><span class="ui">Show changes</span>: each changed setting (path, from, to), the
+    <strong>Impact</strong> table (service, action, what users notice), the lock-out line for your connection, and a
+    line-by-line diff of every file that would change.</li>
+  <li id="check"><span class="ui">Check apply</span>: the full dry run; see
+    <a href="changes.html#check">Check apply</a>. Its table lists each check and its result.</li>
+  <li id="discard"><span class="ui">Discard candidate</span>: throws away all unapplied edits. The router isn't
+    touched.</li>
+  <li><span class="ui">Import a config file…</span>: see <a href="#import">Importing a configuration</a>.</li>
+</ul>
+
+<h2 id="import">Importing a configuration</h2>
+<p><span class="ui">Import a config file…</span> takes a file made by <a href="system.html#export">Export config</a>
+(on this router or another one) and makes it the <a href="glossary.html#g-candidate">candidate</a>. Nothing on the
+router changes until you check and apply it, with the usual confirm and automatic rollback.</p>
+<ul>
+  <li>It asks for your password first: once applied, the file replaces the whole configuration.</li>
+  <li>A file exported <strong>without</strong> passphrases keeps the passphrases of the Wi-Fi networks this router
+    already has, matched by network name. A network this router doesn't have needs a file exported with
+    passphrases.</li>
+  <li>If the candidate has edits you haven't applied, it asks before discarding them.</li>
+  <li>Problems in the file (validation errors) are listed under the button; fix them on the settings pages before
+    applying.</li>
+</ul>
+<p>Then use <span class="ui">Show changes</span> and <span class="ui">Check apply</span> as for any edit.</p>
+
+<h3 id="leaving-setup">Leaving the setup configuration</h3>
+<p>On a router in its <a href="system.html#setup">setup configuration</a>, the first apply usually changes the very
+connection you are using: the WAN stops answering, or the setup port becomes another network. Check apply then shows a
+<strong>warning</strong> instead of refusing. After Apply, connect where the new configuration lets you manage the router
+(for an imported config from this router: a trusted LAN or Wi-Fi), log in, and <strong>Confirm</strong> in time. If you don't,
+the router rolls back to the setup configuration and you can try again. If you configured the router by hand,
+Check apply warns while <a href="system.html#wan-admin">Manage the router from the WAN</a> is still on: switch it off
+on the System page unless you need it.</p>
+
+<h2 id="apply">Apply</h2>
+<p>After a successful Check apply, the <span class="ui">Apply</span> form appears: <strong>Confirm within</strong>
+(2, 5, 10 or 30 minutes) and an optional <strong>Comment</strong>.</p>
+<p id="overwrite">If Check apply says <strong>live files</strong> failed, some router files were edited by hand (or,
+on a freshly installed router, were never written by MUCrouter). Tick <span class="ui">Replace live files</span>:
+Check apply runs again and lists the files that would be replaced, and Apply then asks for your password. Those files
+are backed up first and come back if you don't confirm, like everything else an apply changes.</p>
+<p>What happens next is described in
+<a href="changes.html#apply">Apply</a> and <a href="changes.html#confirm">Confirm</a>; you follow it in the banner at
+the top of every page.</p>
+
+<h2 id="snapshots">Snapshots</h2>
+<p>Every confirmed apply is saved as a numbered snapshot: the configuration and the exact files it put on the
+router. The newest 20 are kept. Before the very first apply, the configuration that was there before is saved too,
+so even that one can be undone.</p>
+<table>
+  <tr><th>Column</th><th>Meaning</th></tr>
+  <tr><td>#</td><td>The snapshot number.</td></tr>
+  <tr><td>Time</td><td>When it was taken, in your browser's time zone (hover for the exact UTC time).</td></tr>
+  <tr><td>Source</td><td><em>apply</em> (a confirmed apply), <em>by hand</em> (<span class="ui">Snapshot the running
+    config now</span>), or <em>before first apply</em>.</td></tr>
+  <tr><td>Comment</td><td>The comment you gave when applying.</td></tr>
+  <tr><td></td><td><span class="tag ok">running</span> marks the snapshot that holds the
+    configuration running now. An older snapshot with exactly the same configuration (for example after a change
+    and its undo) says <strong>same as #N</strong>.</td></tr>
+</table>
+<p><span class="ui">Show</span> opens a snapshot: when and how it was made, and what restoring it would change
+compared with now.</p>
+<h3 id="restore">Restoring a snapshot</h3>
+<p><span class="ui">Restore into the candidate</span> makes the snapshot's configuration the
+<a href="glossary.html#g-candidate">candidate</a>. Nothing changes on the router yet: you then
+<a href="changes.html#check">check</a> and <a href="changes.html#apply">apply</a> it as usual, with confirm and
+rollback. It asks for your password again (<a href="glossary.html#g-reauth">re-authentication</a>). If the candidate
+has unapplied edits, it asks whether to discard them first.</p>
+<p>A snapshot holding the configuration that is running already can't be restored (there is nothing to change), so
+it has no Restore button.</p>
+<footer class="pn"><a href="dashboard.html">← Dashboard</a><a href="addressing.html">Addressing →</a></footer>
+</main>
+</div>
+</body>
+</html>
