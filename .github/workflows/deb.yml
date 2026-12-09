@@ -1,0 +1,68 @@
+name: Build Pi package (.deb)
+
+# Every push and pull request builds the mucstreamer .deb (Architecture: all) on Debian 13 "trixie",
+# the streamer's OS, and keeps it as a run artifact.
+# A push of a release tag vX.Y.Z also attaches mucstreamer_X.Y.Z_all.deb and its .sha256 to the
+# GitHub Release, next to the Android APK (the release is created here or by the Android workflow,
+# whichever finishes first).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only used by the publish job, on tag pushes
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update -q
+          apt-get install -y -q --no-install-recommends git ca-certificates build-essential dpkg-dev \
+            debhelper meson python3 python3-cryptography python3-dbus-next
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # the version comes from git describe on the release tags
+      - name: Fetch annotated tags
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --force --tags origin
+      - name: Build
+        run: scripts/build-deb.sh
+      - name: Collect the package
+        id: deb
+        run: |
+          deb=$(cd .. && ls mucstreamer_*_all.deb)
+          version=${deb#mucstreamer_}; version=${version%_all.deb}
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "../$deb" "$RUNNER_TEMP/out/"
+          (cd "$RUNNER_TEMP/out" && sha256sum "$deb" > "$deb.sha256")
+          echo "deb=$deb" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Built $deb"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: mucstreamer-deb-${{ steps.deb.outputs.version }}
+          path: ${{ runner.temp }}/out/*
+      - name: Attach the .deb to the release
+        if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.deb.outputs.version }}
+          DEB: ${{ steps.deb.outputs.deb }}
+        run: |
+          # Only a build exactly on an annotated tag is published (no +gitN suffix).
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::$TAG built as $VERSION: not an annotated vX.Y.Z tag on this commit; not published"
+            exit 1
+          fi
+          apt-get install -y -q --no-install-recommends gh
+          cd "$RUNNER_TEMP/out"
+          gh release create "$TAG" "$DEB" "$DEB.sha256" --repo "$GITHUB_REPOSITORY" \
+            --title "MUCstreamer $VERSION" --notes "Release $VERSION, built by CI from $TAG ($GITHUB_SHA)." \
+            || gh release upload "$TAG" "$DEB" "$DEB.sha256" --repo "$GITHUB_REPOSITORY" --clobber
