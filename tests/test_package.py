@@ -162,6 +162,33 @@ class PackageFiles(unittest.TestCase):
                     self.assertIn(f"unitdir / '{d}'", meson)
         self.assertGreaterEqual(found, 3)
 
+    def test_upmpdcli_umask_private(self):
+        """upmpdcli's Qobuz plugin writes the sign-in token with the process umask and no chmod:
+        the drop-in keeps it owner-only, and configure_qobuz fixes a file an older install left 644."""
+        with open(os.path.join(SRC, "systemd", "upmpdcli.service.d", "mucstream.conf"), encoding="utf-8") as f:
+            self.assertIn("\nUMask=0077\n", f.read())
+        with open(os.path.join(MODS, "mucstream_music.py"), encoding="utf-8") as f:
+            self.assertIn("os.chmod(QOBUZ_TOKEN, 0o600)", f.read())
+
+    def test_qobuz_connect_on_demand(self):
+        """qobuz-proxy never starts at boot (each start is a Qobuz sign-in) and doesn't restart forever;
+        nothing in MUCstreamer starts it except the switch, and an older install's enabled unit is disabled."""
+        with open(os.path.join(SRC, "systemd", "qobuz-proxy.service.d", "mucstream.conf"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("\nConditionPathExists=/run/mucstream/qobuz-connect\n", text)
+        self.assertIn("\nRestart=on-failure\n", text)
+        self.assertIn("\nStartLimitBurst=3\n", text)
+        for name in ("mucstream_music.py", "mucstream_settings.py"):
+            with open(os.path.join(MODS, name), encoding="utf-8") as f:
+                code = f.read()
+            self.assertNotRegex(code, r'"(restart|enable)",\s*"(--now",\s*)?qobuz-proxy"', name)
+        with open(os.path.join(MODS, "mucstream_settings.py"), encoding="utf-8") as f:
+            self.assertIn('QOBUZ_CONNECT_FLAG = "/run/mucstream/qobuz-connect"', f.read())
+        with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
+            post = f.read()
+        self.assertIn("systemctl disable qobuz-proxy.service", post)
+        self.assertLess(post.index("systemctl daemon-reload"), post.index("systemctl disable qobuz-proxy.service"))
+
     def test_postinst_writes_configs_before_restarts(self):
         """The drop-ins point at /etc/mucstream: the files must be written after daemon-reload and before
         configure-audio and the restarts, without '|| true' (a failure fails the install)."""
@@ -179,6 +206,58 @@ class PackageFiles(unittest.TestCase):
         every start, without waiting on the restarts (it starts at boot alongside mpd)."""
         with open(os.path.join(MODS, "mucstream_control.py"), encoding="utf-8") as f:
             self.assertIn("write_service_configs(wait=False)", f.read())
+
+    def test_no_spotify(self):
+        """Spotify Connect (raspotify, librespot) is gone: not a dependency, no drop-in or hook installed,
+        and an upgrade stops and disables a raspotify an older version set up."""
+        with open(os.path.join(SRC, "debian", "control"), encoding="utf-8") as f:
+            self.assertNotRegex(f.read(), r"(?m)^ raspotify")
+        with open(os.path.join(SRC, "meson.build"), encoding="utf-8") as f:
+            meson = f.read()
+        self.assertNotIn("raspotify", meson)
+        self.assertNotIn("spotify-event", meson)
+        self.assertFalse(os.path.exists(os.path.join(SRC, "systemd", "raspotify.service.d")))
+        with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
+            post = f.read()
+        self.assertIn("systemctl disable --now raspotify.service", post)
+        self.assertIn("rm -f /etc/mucstream/raspotify.env", post)
+
+    def test_licence_is_mit(self):
+        """One licence everywhere: MIT in LICENSE and meson.build, Expat in debian/copyright, and each bundled
+        font under OFL-1.1 with its licence file."""
+        with open(os.path.join(SRC, "LICENSE"), encoding="utf-8") as f:
+            self.assertTrue(f.read().startswith("MIT License"))
+        with open(os.path.join(SRC, "meson.build"), encoding="utf-8") as f:
+            self.assertIn("license : 'MIT'", f.read())
+        with open(os.path.join(SRC, "debian", "copyright"), encoding="utf-8") as f:
+            cr = f.read()
+        self.assertNotIn("proprietary", cr.lower())
+        self.assertIn("Files: *\nCopyright: 2026 the MUCstreamer authors\nLicense: Expat\n", cr)
+        fonts = os.path.join(SRC, "android", "app", "src", "main", "res", "font")
+        for ttf in os.listdir(fonts):
+            self.assertIn(ttf.split("_")[0], cr, ttf)
+        for name in ("ArchivoBlack", "Inter", "JetBrainsMono"):
+            self.assertIn(f"android/font-licenses/{name}-OFL.txt", cr)
+            self.assertTrue(os.path.exists(os.path.join(SRC, "android", "font-licenses", f"{name}-OFL.txt")))
+
+    def test_no_dropbox_key_in_source(self):
+        """The Dropbox app key is a build setting (BUILDING.md), never a literal in the app's source."""
+        src = os.path.join(SRC, "android", "app", "src")
+        for root, _, files in os.walk(src):
+            for f in files:
+                if f.endswith(".kt"):
+                    with open(os.path.join(root, f), encoding="utf-8") as fh:
+                        code = fh.read()
+                    self.assertNotRegex(code, r'APP_KEY\s*(?::\s*String\s*)?=\s*"', f)
+                    self.assertNotRegex(code, r'client_id=[a-z0-9]{10,}', f)
+        with open(os.path.join(SRC, "android", "app", "build.gradle.kts"), encoding="utf-8") as f:
+            gradle = f.read()
+        self.assertIn('environmentVariable("DROPBOX_APP_KEY")', gradle)
+        self.assertIn('buildConfigField("String", "DROPBOX_APP_KEY"', gradle)
+        with open(os.path.join(SRC, ".github", "workflows", "android.yml"), encoding="utf-8") as f:
+            ci = f.read()
+        self.assertNotIn("DROPBOX_APP_KEY:", ci)   # published APKs carry no Dropbox key
+
 
 
 if __name__ == "__main__":

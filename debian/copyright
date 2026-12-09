@@ -5,10 +5,20 @@ Files: *
 Copyright: 2026 the MUCstreamer authors
 License: Expat
 
-Files: www/fonts/* android/app/src/main/res/font/*
-Copyright: see android/font-licenses/
+Files: www/fonts/inter_* android/app/src/main/res/font/inter_*
+Copyright: 2016 The Inter Project Authors (https://github.com/rsms/inter)
 License: OFL-1.1
- Inter and JetBrains Mono are under the SIL Open Font License 1.1.
+ Full text: android/font-licenses/Inter-OFL.txt
+
+Files: www/fonts/jetbrains_mono_* android/app/src/main/res/font/jetbrains_mono_*
+Copyright: 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+License: OFL-1.1
+ Full text: android/font-licenses/JetBrainsMono-OFL.txt
+
+Files: android/app/src/main/res/font/archivo_black.ttf
+Copyright: 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
+License: OFL-1.1
+ Full text: android/font-licenses/ArchivoBlack-OFL.txt
 
 License: Expat
  Permission is hereby granted, free of charge, to any person obtaining a copy

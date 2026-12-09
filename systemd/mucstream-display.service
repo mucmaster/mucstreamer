@@ -14,7 +14,7 @@ CacheDirectory=mucstream-display
 ExecStart=/usr/bin/python3 /usr/lib/mucstream/mucstream_display.py
 Restart=on-failure
 RestartSec=10
-# Below the music: mpd, upmpdcli and librespot always win the CPU.
+# Below the music: mpd and upmpdcli always win the CPU.
 Nice=10
 CPUSchedulingPolicy=idle
 IOSchedulingClass=idle

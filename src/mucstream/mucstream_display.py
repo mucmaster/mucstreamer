@@ -32,9 +32,6 @@ Where the track comes from:
 - mpd (`status`, `currentsong`): state, elapsed, duration, format. Art and titles for what upmpdcli
   plays (Qobuz, the NAS) come from upmpdcli's own metadata (AVTransport GetPositionInfo, OpenHome
   Info Track: upnp:albumArtURI), found by SSDP on this streamer's addresses.
-- Spotify: librespot's event hook (mucstream-spotify-event) sends each event as a JSON datagram to
-  127.0.0.1:SPOTIFY_PORT (track_changed: name, artists, cover URLs, duration; playing, paused,
-  seeked: position).
 
 Settings, all optional:
 - /etc/mucstream/display.conf, `key = value` lines: title = on (an Artist · Title line under the
@@ -71,8 +68,6 @@ LOGO = os.path.join(SHARE, "www", "logo-mark.svg")   # the red MUC alone
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
-SPOTIFY_PORT = 47121           # localhost only; the Spotify event hook sends here
-SPOTIFY_COVERS = ("https://i.scdn.co/",)
 SAVER_MINUTES = 5
 CHECK_SCREEN = 5               # seconds between looks for a screen
 # Burn-in: the art drifts to the right and wraps round: when it is half off the right edge it starts
@@ -319,23 +314,6 @@ def classify(samples):
     return "good"
 
 
-def spotify_event(env):
-    """The hook's datagram (from librespot's environment) -> a dict, or None if it carries nothing."""
-    ev = env.get("PLAYER_EVENT", "")
-    if not ev:
-        return None
-    out = {"event": ev, "track": env.get("TRACK_ID", "")}
-    if ev == "track_changed":
-        covers = [c for c in env.get("COVERS", "").split("\n") if c.strip()]
-        out.update(name=env.get("NAME", ""), artist=env.get("ARTISTS", "").replace("\n", ", "),
-                   album=env.get("ALBUM", ""), cover=covers[0].strip() if covers else "")
-        if env.get("DURATION_MS", "").isdigit():
-            out["duration"] = int(env["DURATION_MS"]) / 1000
-    if env.get("POSITION_MS", "").isdigit():
-        out["position"] = int(env["POSITION_MS"]) / 1000
-    return out
-
-
 # ------------------------------------------------------------------ system info (as mucstream_control)
 
 def run(*args, timeout=5):
@@ -385,7 +363,7 @@ def system_stats():
     st["disk"] = f"{v.f_bavail * v.f_frsize / 2**30:.1f} GB"
     st["software"] = mucstream_buildinfo.read()["version"] or "unknown"
     services = {}
-    for name in ("mpd", "upmpdcli", "qobuz-proxy", "raspotify"):
+    for name in ("mpd", "upmpdcli", "qobuz-proxy"):
         if run("systemctl", "cat", name):   # installed
             services[name] = run("systemctl", "is-active", name).strip() == "active"
     st["services"] = services
@@ -479,62 +457,12 @@ class Upnp:
         return {}
 
 
-class Spotify(threading.Thread):
-    """Listens for the Spotify event hook's datagrams on 127.0.0.1:SPOTIFY_PORT."""
-
-    def __init__(self):
-        super().__init__(daemon=True, name="spotify")
-        self.lock = threading.Lock()
-        self.now = {}
-
-    def run(self):
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            s.bind(("127.0.0.1", SPOTIFY_PORT))
-        except OSError as e:
-            log.warning("Spotify events: can't listen on %s: %s", SPOTIFY_PORT, e)
-            return
-        while True:
-            try:
-                data, _ = s.recvfrom(16384)
-                ev = spotify_event(json.loads(data))
-            except (OSError, ValueError, AttributeError):
-                continue
-            if ev:
-                self.apply(ev, time.monotonic())
-
-    def apply(self, ev, at):
-        with self.lock:
-            n = self.now
-            if ev["event"] == "track_changed":
-                n.clear()
-                n.update({k: v for k, v in ev.items() if k != "event"})
-                n.setdefault("state", "play")
-            if ev["event"] in ("playing", "started"):
-                n["state"] = "play"
-            elif ev["event"] == "paused":
-                n["state"] = "pause"
-            elif ev["event"] in ("stopped", "session_disconnected", "unavailable"):
-                n["state"] = "stop"
-            if "position" in ev:
-                n["position"], n["at"] = ev["position"], at
-
-    def snapshot(self):
-        with self.lock:
-            n = dict(self.now)
-        if n.get("state") == "play" and "at" in n:
-            n["position"] = n["position"] + time.monotonic() - n["at"]
-        return n
-
-
 class Player:
-    """The current track, from mpd/upmpdcli or Spotify: {state, key, title, artist, art, elapsed,
+    """The current track, from mpd/upmpdcli: {state, key, title, artist, art, elapsed,
     duration, format, source}. state is play, pause or stop."""
 
     def __init__(self):
         self.upnp = Upnp()
-        self.spotify = Spotify()
-        self.spotify.start()
         self.meta_for = None
         self.meta = {}
 
@@ -559,13 +487,6 @@ class Player:
                     "title": self.meta.get("title") or song.get("Title", ""),
                     "artist": self.meta.get("artist") or song.get("Artist", ""),
                     "art": self.meta.get("art", ""), "kbps": int(st.get("bitrate", "0") or 0)}
-        sp = self.spotify.snapshot()
-        if sp.get("state") in ("play", "pause"):
-            cover = sp.get("cover", "")
-            return {"source": "spotify", "state": sp["state"], "key": "spotify:" + sp.get("track", ""),
-                    "elapsed": sp.get("position", 0.0), "duration": sp.get("duration"), "format": "",
-                    "title": sp.get("name", ""), "artist": sp.get("artist", ""),
-                    "art": cover if cover.startswith(SPOTIFY_COVERS) else "", "kbps": 0}
         return {"source": "", "state": "stop", "key": "", "elapsed": 0.0, "duration": None, "format": "",
                 "title": "", "artist": "", "art": "", "kbps": 0}
 

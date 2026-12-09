@@ -1,5 +1,5 @@
 #!/bin/sh
-# On removal only: stop MUCstreamer's own services. mpd, upmpdcli and raspotify keep their settings.
+# On removal only: stop MUCstreamer's own services. mpd and upmpdcli keep their settings.
 set -e
 if [ "$1" = remove ]; then
   systemctl disable --now mucstream-provision.service mucstream-control.service \

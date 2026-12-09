@@ -61,11 +61,11 @@ class Provisioner(context: Context) {
     val pins = mutableStateMapOf<String, String>()
 
     /** Streamers set up from this phone, their networks and saved passwords. */
-    val store = StreamerStore(appContext)
+    val store = StreamerStore(appContext).also { it.forgetSpotify() }
     /** Streamers on the local network, and Wi-Fi commands to them. */
     val remote = Remote(appContext, store)
-    /** The phone's Spotify account (browsing and playing on a streamer's Spotify Connect). */
-    val spotify = Spotify(appContext, store)
+    /** The phone's Dropbox account (browsing; the streamer gets a temporary link per track). */
+    val dropbox = Dropbox(appContext, store)
     private val wifi = appContext.getSystemService(WifiManager::class.java)
 
     // The Bluetooth name a phone sees is the adapter alias, which can differ

@@ -142,10 +142,12 @@ pages.qobuz = async () => {
       el("span", {class: "v"}, q.signedIn ? "Signed in" : "Signed out"),
       el("span", {class: "end"},
         q.link ? el("a", {class: "btn" + (q.signedIn ? "" : " primary"), href: q.link, target: "_blank", rel: "noopener"},
-          q.signedIn ? "Sign in again" : "Sign in") : null,
+          q.signedIn ? "Sign in again" : "Sign in") : q.unavailable ? el("span", {class: "muted"}, q.unavailable) : null,
         q.signedIn ? out : null))), e);
   return 8000;
 };
+
+const QOBUZ_UNOFFICIAL = "Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.";
 
 pages["qobuz-connect"] = async () => {
   const {settings: s} = await api("/api/settings");
@@ -155,31 +157,16 @@ pages["qobuz-connect"] = async () => {
     ? el("a", {class: "btn", href: `http://${location.hostname}:${s.qobuzConnectPort}/`, target: "_blank", rel: "noopener"},
       s.qobuzConnectSignedIn ? "Account" : "Sign in") : null;
   page("Qobuz Connect", card(
-    el("div", {class: "row"}, el("span", {class: "v"}, "Qobuz Connect"),
+    el("div", {class: "row"}, el("span", {class: "v"}, "Qobuz Connect", el("span", {class: "muted"}, "  until reboot")),
       el("span", {class: "end"}, toggle(s.qobuzConnect, async (on, input) => {
         input.disabled = true;
         try { await setSetting({qobuzConnect: on}, e); } catch { input.checked = !on; }
         render();
       }))),
     row("Shown as", s.name),
+    el("div", {class: "row"}, el("span", {class: "muted"}, QOBUZ_UNOFFICIAL)),
     s.qobuzConnect ? el("div", {class: "row"}, el("span", {class: "dot" + (s.qobuzConnectSignedIn ? " up" : "")}),
       el("span", {class: "v"}, s.qobuzConnectSignedIn ? "Signed in" : "Signed out"), el("span", {class: "end"}, login)) : null,
-  ), e);
-};
-
-pages.spotify = async () => {
-  const {settings: s} = await api("/api/settings");
-  const e = err();
-  if (s.spotify === null) return page("Spotify", card(row("raspotify", "Not installed")));
-  page("Spotify", card(
-    el("div", {class: "row"}, el("span", {class: "v"}, "Spotify Connect"),
-      el("span", {class: "end"}, toggle(s.spotify, async (on, input) => {
-        input.disabled = true;
-        try { await setSetting({spotify: on}, e); } catch { input.checked = !on; }
-        render();
-      }))),
-    row("Shown as", s.name),
-    row("Quality", el("span", {class: "mono"}, "320 kb/s · 24 bit · no normalisation · fixed volume")),
   ), e);
 };
 

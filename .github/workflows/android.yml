@@ -53,7 +53,7 @@ jobs:
       - run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
         env:
           SIGNING_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.SIGNING_PASSWORD || '' }}
-          SPOTIFY_CLIENT_ID: ${{ vars.SPOTIFY_CLIENT_ID }}   # a repository variable (public, not a secret); optional
+          # No DROPBOX_APP_KEY here on purpose: published APKs carry no Dropbox key (BUILDING.md).
       - name: Name the APK after its version
         id: apk
         run: |

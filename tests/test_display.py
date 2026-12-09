@@ -212,19 +212,6 @@ class Helpers(unittest.TestCase):
         self.assertTrue(netmon.is_loopback(conns[1]["peer"]))
         self.assertFalse(netmon.is_loopback("[2606:4700::1]:443"))
 
-    def test_spotify_event(self):
-        ev = d.spotify_event({"PLAYER_EVENT": "track_changed", "TRACK_ID": "abc", "NAME": "Song",
-                              "ARTISTS": "A\nB", "COVERS": "https://i.scdn.co/image/big\nhttps://i.scdn.co/small",
-                              "DURATION_MS": "200000"})
-        self.assertEqual((ev["name"], ev["artist"], ev["cover"], ev["duration"]),
-                         ("Song", "A, B", "https://i.scdn.co/image/big", 200))
-        self.assertIsNone(d.spotify_event({}))
-        sp = d.Spotify()
-        sp.apply(ev, 100.0)
-        sp.apply(d.spotify_event({"PLAYER_EVENT": "paused", "TRACK_ID": "abc", "POSITION_MS": "5000"}), 101.0)
-        now = sp.snapshot()
-        self.assertEqual((now["state"], now["position"], now["name"]), ("pause", 5.0, "Song"))
-
 
 class StreamHealthColour(unittest.TestCase):
     good = {"playing": True, "smooth": True, "link_up": True, "signal": -50, "iface": "wlan0",
@@ -274,7 +261,7 @@ class SharedSampler(unittest.TestCase):
         h.feed({"sample": {"wlan0": [0, 0, 0, None, 0, 0, None, None], "_mpd": [1, 1411, 1]}}, iface="wlan0")
         self.assertEqual(h.figures["disconnects"], 1)
 
-    def test_spotify_rate_from_the_music_connection(self):
+    def test_other_player_rate_from_the_music_connection(self):
         h = d.StreamHealth("/nonexistent")
         h.running.set()
         h.feed({"sample": {"eth0": [0, 0, 0, 1.0, 0, 1, None, 100], "_mpd": [0, 0, 1], "_music": [40000, 5]}},
@@ -358,8 +345,6 @@ class Packaging(unittest.TestCase):
         for pkg in ("python3-pygame", "libegl1", "libgles2", "libgl1-mesa-dri", "iproute2"):
             self.assertRegex(control, rf"(?m)^ {re.escape(pkg)},$")
 
-    def test_spotify_hook_port(self):
-        self.assertIn(f'("127.0.0.1", {d.SPOTIFY_PORT})', read("src", "mucstream", "mucstream-spotify-event"))
 
 
 try:
@@ -463,7 +448,7 @@ class Render(unittest.TestCase):
         sc.win.blit(bg, (0, 0))
         self.save("nothing-playing")
         sc.saver({"name": "kitchen", "address": "192.0.2.70", "software": "1.29.0",
-                  "services": {"mpd": True, "raspotify": False}}, 700, "")
+                  "services": {"mpd": True, "qobuz-proxy": False}}, 700, "")
         self.save("screen-saver")
         px = pygame.PixelArray(sc.win)   # the logo's red is on the saver
         w, h = sc.win.get_size()

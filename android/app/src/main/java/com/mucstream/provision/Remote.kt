@@ -74,8 +74,14 @@ class Remote(context: Context, private val store: StreamerStore) {
     val phones = mutableStateListOf<Phone>()
     /** Networks the selected streamer can see. */
     val networks = mutableStateListOf<String>()
-    /** Short status line for the control screen ("" when nothing to say). */
-    var message by mutableStateOf(""); private set
+    /** Short status line for the control screen ("" when nothing to say), and the streamer it is about. */
+    private var message by mutableStateOf("")
+    private var messageName by mutableStateOf<String?>(null)
+
+    /** The status line for [name]'s control screen: a message about another streamer isn't shown there. */
+    fun messageFor(name: String) = if (messageName == name) message else ""
+
+    private fun say(name: String, text: String) { messageName = name; message = text }
     var busy by mutableStateOf(false); private set
     /** Last 5 minutes of 1 s network samples for the open streamer, by interface (plus [MPD]). */
     val net = mutableStateMapOf<String, List<NetPoint>>()
@@ -235,7 +241,7 @@ class Remote(context: Context, private val store: StreamerStore) {
     /** mpd's format while playing, e.g. "44100:16:2"; "" otherwise. */
     var audio by mutableStateOf(""); private set
 
-    /** What is playing when it isn't mpd (e.g. "librespot"), or "". */
+    /** What is playing when it isn't mpd (its process name), or "". */
     var other by mutableStateOf(""); private set
 
     fun resetNet() { net.clear(); netSeq = 0; netName = null; audio = ""; other = "" }
@@ -289,7 +295,7 @@ class Remote(context: Context, private val store: StreamerStore) {
     /** Asks the streamer to certify this phone. [code] may be empty. */
     fun pair(name: String, code: String) {
         val o = online[name] ?: return
-        message = ""; busy = true
+        say(name, ""); busy = true
         io.execute {
             val payload = JSONObject()
                 .put("pubkey", store.phonePublicKey())
@@ -311,14 +317,14 @@ class Remote(context: Context, private val store: StreamerStore) {
             }
             main.post {
                 busy = false
-                message = when {
+                say(name, when {
                     ok -> ""
                     rc == 403 && code.isNotBlank() -> "Wrong or expired code"
                     rc == 403 && hasPhone -> "$name is paired with another phone. On it, tap ADD under PHONES, then enter the code here"
                     rc == 403 -> "Unplug $name, plug it back in, then tap Pair within 3 minutes"
                     rc == 200 -> "This isn't the streamer you set up"
                     else -> "Couldn't reach $name"
-                }
+                })
                 if (ok) refresh(name)
             }
         }
@@ -358,7 +364,7 @@ class Remote(context: Context, private val store: StreamerStore) {
     /** Asks the streamer for a one-time code another phone can pair with (valid 5 minutes). */
     fun makePairCode(name: String) {
         val o = online[name] ?: return
-        message = ""; busy = true
+        say(name, ""); busy = true
         io.execute {
             val (rc, body) = call(o, "POST", "/pair/code", "{}")
             val c = if (rc == 200) runCatching { JSONObject(body).getString("code") }.getOrNull() else null
@@ -378,12 +384,12 @@ class Remote(context: Context, private val store: StreamerStore) {
     fun setWifi(name: String, ssid: String, password: String) =
         post(name, "/wifi", JSONObject().put("ssid", ssid).put("password", password)) {
             store.savePassword(ssid, password)
-            message = "Switching to $ssid"
+            say(name, "Switching to $ssid")
         }
 
     fun restartService(name: String, service: String) =
         post(name, "/service/restart", JSONObject().put("name", service)) {
-            message = "Restarted $service"; refresh(name)
+            say(name, "Restarted $service"); refresh(name)
         }
 
     /**
@@ -398,12 +404,37 @@ class Remote(context: Context, private val store: StreamerStore) {
     var qobuzSignedIn by mutableStateOf<Boolean?>(null); private set
     /** Qobuz's sign-in page; it hands the login straight to the streamer. */
     var qobuzLink by mutableStateOf(""); private set
+    /** Why there is no sign-in link ("Qobuz sign-in unavailable"), or "". */
+    var qobuzUnavailable by mutableStateOf(""); private set
 
     fun loadQobuz(name: String) = get(name, "/qobuz") { body ->
         val j = JSONObject(body)
         qobuzSignedIn = j.optBoolean("signedIn")
         qobuzLink = j.optString("link")
+        qobuzUnavailable = j.optString("unavailable")
     }
+
+    /**
+     * Qobuz Connect (qobuz-proxy) on the selected streamer: on, off, or null when it
+     * isn't installed or the streamer predates the switch (no row then). It is on
+     * demand: off after every reboot, since each start is a Qobuz sign-in.
+     */
+    var qobuzConnect by mutableStateOf<Boolean?>(null); private set
+
+    /** Silent: an older streamer answers 404 and simply gets no row. */
+    fun loadQobuzConnect(name: String) {
+        qobuzConnect = null
+        val o = online[name] ?: return
+        io.execute {
+            val (rc, body) = call(o, "GET", "/qobuzconnect")
+            val on = if (rc == 200) runCatching { JSONObject(body) }.getOrNull()
+                ?.takeIf { it.optBoolean("installed") }?.optBoolean("on") else null
+            main.post { qobuzConnect = on }
+        }
+    }
+
+    fun setQobuzConnect(name: String, on: Boolean) =
+        post(name, "/qobuzconnect", JSONObject().put("on", on)) { loadQobuzConnect(name) }
 
     /** Forgets the streamer's Qobuz login; it restarts upmpdcli. */
     fun signOutQobuz(name: String) = post(name, "/qobuz", JSONObject().put("signOut", true)) {
@@ -413,7 +444,7 @@ class Remote(context: Context, private val store: StreamerStore) {
 
     /** "shutdown" or "reboot". */
     fun command(name: String, action: String) = post(name, "/$action", JSONObject()) {
-        message = ""
+        say(name, "")
         powerAction[name] = action
         sawDown.remove(name)
         main.postDelayed({ if (powerAction[name] == action) { powerAction.remove(name); sawDown.remove(name) } }, 180_000)
@@ -484,7 +515,7 @@ class Remote(context: Context, private val store: StreamerStore) {
 
     private fun post(name: String, path: String, json: JSONObject, onOk: () -> Unit) {
         val o = online[name] ?: return
-        message = ""; busy = true
+        say(name, ""); busy = true
         io.execute {
             val (rc, _) = call(o, "POST", path, json.toString())
             main.post {
@@ -495,11 +526,11 @@ class Remote(context: Context, private val store: StreamerStore) {
     }
 
     private fun failed(name: String, rc: Int) {
-        message = when (rc) {
+        say(name, when (rc) {
             401 -> "Not paired"
             -2 -> "This isn't the streamer you paired with"
             else -> "Couldn't reach $name"
-        }
+        })
         if (rc == 401) online[name]?.let { online[name] = it.copy(paired = false) }
     }
 

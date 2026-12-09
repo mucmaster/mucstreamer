@@ -26,7 +26,7 @@ fs = import('fs')
 if fs.exists('BUILD-INFO')
   install_data('BUILD-INFO', install_dir : libdir)
 endif
-install_data('src/mucstream/mucstream_provision.py', 'src/mucstream/mucstream-spotify-event',
+install_data('src/mucstream/mucstream_provision.py',
   install_dir : libdir, install_mode : 'rwxr-xr-x')
 install_data('bin/mucstream-pair', 'bin/mucstream-reset', 'bin/mucstream-library', 'bin/mucstream-qobuz',
   install_dir : get_option('bindir'), install_mode : 'rwxr-xr-x')
@@ -40,9 +40,9 @@ install_data(
    'systemd/mucstream-display.service'],
   install_dir : unitdir)
 install_data('systemd/mpd.service.d/mucstream.conf', install_dir : unitdir / 'mpd.service.d')
-# upmpdcli and raspotify read MUCstreamer's own files in /etc/mucstream (mucstream_svcconf.py).
+# upmpdcli reads MUCstreamer's own file in /etc/mucstream (mucstream_svcconf.py).
 install_data('systemd/upmpdcli.service.d/mucstream.conf', install_dir : unitdir / 'upmpdcli.service.d')
-install_data('systemd/raspotify.service.d/mucstream.conf', install_dir : unitdir / 'raspotify.service.d')
+install_data('systemd/qobuz-proxy.service.d/mucstream.conf', install_dir : unitdir / 'qobuz-proxy.service.d')
 install_data('systemd/mucstream.sysusers', rename : 'mucstream.conf',
   install_dir : get_option('prefix') / 'lib/sysusers.d')
 install_data('systemd/mucstream.tmpfiles', rename : 'mucstream.conf',

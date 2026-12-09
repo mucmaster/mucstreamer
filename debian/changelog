@@ -1,3 +1,58 @@
+mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
+
+  * App: PRIVACY POLICY link (mucbits.ca/privacy.html) under Dropbox's
+    SIGN IN. BUILDING.md: whoever distributes a build with their own
+    Dropbox key needs their own privacy policy.
+  * User guide: installing the APK; from 2027 Android may need the
+    "advanced flow" or adb for apps from unverified developers.
+  * App: the Dropbox app key is a build setting (-PdropboxAppKey or
+    DROPBOX_APP_KEY), not in the source; published APKs carry none.
+    Without it the Library has no Dropbox entry. BUILDING.md says how to
+    make your own Dropbox app.
+  * Licence: MIT (LICENSE, meson.build; Expat in debian/copyright).
+    debian/copyright now lists each bundled font
+    under OFL-1.1, Archivo Black included.
+  * Spotify removed. raspotify (librespot, an unofficial Spotify Connect
+    client that Spotify no longer gives audio) is no longer a dependency;
+    its drop-in, generated raspotify.env, event hook, web settings page,
+    HDMI screen hook and sound-card hand-over are gone. Upgrading stops
+    and disables an installed raspotify; remove it with
+    "sudo apt purge raspotify" and delete its apt source.
+  * App: no Spotify tab or sign-in (it only sent music to the streamer's
+    Spotify Connect). A Spotify sign-in kept by an older version is
+    deleted from the phone.
+  * Qobuz Connect is labelled unofficial in the app (under QOBUZ CONNECT
+    while it is off), the web settings, README and user guide: "Unofficial:
+    uses open-source upmpdcli and qobuz-proxy. Not certified by or
+    affiliated with Qobuz."
+  * Qobuz sign-in: no built-in Qobuz app id. The id comes only from the
+    upmpdcli plugin's scrape of play.qobuz.com; if that fails, the app,
+    web settings and mucstream-qobuz say "Qobuz sign-in unavailable"
+    (tried again after 5 minutes).
+  * App: Dropbox in the Library. Each person signs in to their own
+    Dropbox on their own phone (PKCE; the refresh token stays on the
+    phone, encrypted). Browse folders and search; the streamer is given a
+    temporary link per track, which mpd plays straight from Dropbox, and
+    the app renews queued links before their four hours run out. Nothing
+    changes on the streamer. Offered once the app is built with a Dropbox
+    app key.
+  * The Qobuz sign-in token (/var/cache/upmpdcli/qobuz/config) is now
+    owner-only: upmpdcli runs with UMask=0077 and the install chmods an
+    existing token to 600. The plugin wrote it 644 (its folder was
+    already 700).
+  * Qobuz Connect is on demand: off after every reboot, switched on (until
+    the next reboot) from a new QOBUZ CONNECT row on the app's streamer
+    page or the web settings. Every start of qobuz-proxy is a Qobuz
+    sign-in, and Qobuz blocks an account for about 2 hours after more than
+    3 at once. A qobuz-proxy drop-in keeps it from starting at boot
+    (ConditionPathExists=/run/mucstream/qobuz-connect) and replaces
+    Restart=always with Restart=on-failure, at most 3 starts an hour. The
+    switch no longer enables the unit; the install disables one an older
+    version enabled (a running one keeps running until reboot). New phone
+    call: GET/POST /qobuzconnect.
+
+ -- MUCstreamer <faqenright@gmail.com>  Wed, 09 Dec 2026 12:00:00 +0000
+
 mucstreamer (1.29.4-1) trixie; urgency=medium
 
   * First public release.

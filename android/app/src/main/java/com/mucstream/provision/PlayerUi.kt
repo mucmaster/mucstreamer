@@ -75,8 +75,6 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
     val r = p.remote
     val music = remember(name) { Music(r, name) }
     DisposableEffect(music) { onDispose { music.close() } }
-    val spot = remember(name) { SpotifySession(p.spotify, name) }
-    DisposableEffect(spot) { onDispose { spot.close() } }
     var tab by rememberSaveable { mutableStateOf(Tab.Now) }
 
     // (Re)load once the streamer is reachable: after a restore it isn't found yet.
@@ -99,17 +97,14 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
         }
     }
 
-    // Spotify: every few seconds while it plays here (or just after a tap), else now and then.
-    val spotifyOn = r.foreground && p.spotify.signedIn
-    LaunchedEffect(spot, spotifyOn) {
-        while (spotifyOn) {
-            spot.poll()
-            val fast = spot.playing || spot.busy() || music.cardOwner.startsWith("librespot")
-            repeat(if (fast) 3 else 15) { delay(1_000); spot.tick() }
+    // Dropbox links last four hours: while the player is open, renew queued ones before they run out.
+    val dropboxOn = r.foreground && p.dropbox.signedIn && music.renderer != null
+    LaunchedEffect(music, dropboxOn) {
+        while (dropboxOn) {
+            if (music.queue.any { DbParse.pathOf(it.entry) != null }) music.renewLinks(p.dropbox::stale, p.dropbox::prepare)
+            delay(10 * 60_000L)
         }
     }
-    // Spotify takes Now playing and Queue while it plays here, or while it's paused here and nothing else plays.
-    val spotifyNow = spot.here && spot.now?.item != null && (spot.playing || !music.playing)
 
     // Library navigation lives here so switching tabs keeps your place.
     val nav = remember(name) { LibraryNav() }
@@ -132,13 +127,13 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
                 }
             }
             Box(Modifier.size(40.dp).clickable(onClick = onStatus).semantics { contentDescription = "Streamer" },
-                contentAlignment = Alignment.Center) { StreamerMark(music.playing || spot.playing) }
+                contentAlignment = Alignment.Center) { StreamerMark(music.playing) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                Tab.Now -> NowPlaying(if (spotifyNow) spotifyView(spot, music) else musicView(music), name)
-                Tab.Library -> Library(music, spot, nav)
-                Tab.Queue -> if (spotifyNow) SpotifyQueue(spot) else Queue(music)
+                Tab.Now -> NowPlaying(musicView(music), name)
+                Tab.Library -> Library(music, p.dropbox, nav)
+                Tab.Queue -> Queue(music)
             }
         }
     }
@@ -260,9 +255,9 @@ internal fun khz(rate: Int): String {
 /** Where the library tab is: which server, which containers, what search. */
 private class LibraryNav {
     var library by mutableStateOf<LibraryRef?>(null)
-    /** Spotify is open instead of a library. */
-    var spotify by mutableStateOf(false)
-    val sp = SpotifyNav()
+    /** Dropbox is open instead of a library. */
+    var dropbox by mutableStateOf(false)
+    val db = DropboxNav()
     var server by mutableStateOf<MediaServer?>(null)
     val stack = mutableStateListOf<Entry>()
     var query by mutableStateOf("")
@@ -272,7 +267,7 @@ private class LibraryNav {
 
     /** Steps back; false when there's nothing left to go back from. */
     fun back(): Boolean = when {
-        spotify -> { if (!sp.back()) spotify = false; true }
+        dropbox -> { if (!db.back()) dropbox = false; true }
         searched.isNotEmpty() -> { searched = ""; query = ""; true }
         stack.isNotEmpty() -> { stack.removeAt(stack.size - 1); true }
         library != null && !picked -> { library = null; server = null; true }
@@ -281,7 +276,7 @@ private class LibraryNav {
 }
 
 @Composable
-private fun Library(m: Music, spot: SpotifySession, nav: LibraryNav) {
+private fun Library(m: Music, db: Dropbox, nav: LibraryNav) {
     val lib = nav.library
     LaunchedEffect(lib) {
         nav.server = null
@@ -289,14 +284,14 @@ private fun Library(m: Music, spot: SpotifySession, nav: LibraryNav) {
         if (lib != null) nav.server = runCatching { m.server(lib) }.getOrNull().also { nav.unreachable = it == null }
     }
     when {
-        nav.spotify -> SpotifyLibrary(spot, nav.sp)
-        lib == null -> Libraries(m, nav)
+        nav.dropbox -> DropboxLibrary(m, db, nav.db)
+        lib == null -> Libraries(m, db, nav)
         else -> Browser(m, nav)
     }
 }
 
 @Composable
-private fun Libraries(m: Music, nav: LibraryNav) {
+private fun Libraries(m: Music, db: Dropbox, nav: LibraryNav) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
         itemsIndexed(m.libraries) { i, lib ->
             if (i > 0) Divider()
@@ -308,15 +303,9 @@ private fun Libraries(m: Music, nav: LibraryNav) {
                 Chevron()
             }
         }
-        item {
+        if (Dropbox.configured) item {
             if (m.libraries.isNotEmpty()) Divider()
-            Row(
-                Modifier.fillMaxWidth().clickable { nav.spotify = true }.padding(vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Spotify", style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
-                Chevron()
-            }
+            DropboxRow(db) { nav.dropbox = true }
         }
         if (m.loaded && m.libraries.isEmpty() && m.problem.isNotEmpty()) item { Box(Modifier.padding(vertical = 24.dp)) { Message(m.problem) } }
     }
@@ -519,7 +508,7 @@ private fun TrackRow(m: Music, e: Entry, numbered: Boolean, onPlay: () -> Unit) 
 }
 
 @Composable
-private fun Actions(open: Boolean, dismiss: () -> Unit, play: () -> Unit, next: () -> Unit, queue: () -> Unit) {
+internal fun Actions(open: Boolean, dismiss: () -> Unit, play: () -> Unit, next: () -> Unit, queue: () -> Unit) {
     DropdownMenu(expanded = open, onDismissRequest = dismiss, containerColor = MenuGround, shape = Shape,
         border = androidx.compose.foundation.BorderStroke(1.dp, Brass), shadowElevation = 12.dp) {
         listOf("Play" to play, "Play next" to next, "Add to queue" to queue).forEach { (label, action) ->

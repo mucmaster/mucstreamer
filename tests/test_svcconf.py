@@ -1,4 +1,4 @@
-"""MUCstreamer's own mpd, upmpdcli and raspotify files (mucstream_svcconf): format preserved, no processing,
+"""MUCstreamer's own mpd and upmpdcli files (mucstream_svcconf): format preserved, no processing,
 the person's settings kept, the distributions' files only read."""
 import os
 import sys
@@ -55,17 +55,6 @@ UPMPD_EDITED = UPMPD_DIST + ("friendlyname = kitchen\navfriendlyname = kitchen-a
                              "msfriendlyname = Qobuz\nmsrootalias = 0$qobuz$\nqobuzuser = oauth\n"
                              "qobuzformatid = 27\nqobuzaudiodetails = 0\nqobuzpass = secret\n"
                              "checkcontentformat = 0\n")
-# raspotify's conf as configure-audio left it, plus things that must not survive.
-SPOTIFY_EDITED = '''LIBRESPOT_QUIET=
-LIBRESPOT_DISABLE_AUDIO_CACHE=
-LIBRESPOT_DISABLE_CREDENTIAL_CACHE=
-LIBRESPOT_ENABLE_VOLUME_NORMALISATION=
-LIBRESPOT_NAME="old-name"
-LIBRESPOT_BITRATE="160"
-LIBRESPOT_DITHER="tpdf"
-TMPDIR=/tmp
-'''
-
 
 def blocks(text, word):
     return sum(1 for l in text.splitlines() if l.strip().startswith(word) and not l.strip().startswith("#"))
@@ -123,36 +112,15 @@ class Upmpdcli(unittest.TestCase):
         self.assertNotIn("qobuzformatid", kv)
 
 
-class Raspotify(unittest.TestCase):
-    def test_no_processing(self):
-        s = dict(sc.DEFAULTS, raspotify={"LIBRESPOT_ENABLE_VOLUME_NORMALISATION": ""})
-        kv = sc.parse_kv(sc.render_raspotify(SPOTIFY_EDITED, "kitchen", s, has_card=True))
-        self.assertNotIn("LIBRESPOT_ENABLE_VOLUME_NORMALISATION", kv)   # even if asked for in settings
-        self.assertNotIn("LIBRESPOT_DISABLE_CREDENTIAL_CACHE", kv)
-        self.assertEqual(kv["LIBRESPOT_DITHER"], '"none"')
-        self.assertEqual(kv["LIBRESPOT_FORMAT"], '"S24"')
-        self.assertEqual(kv["LIBRESPOT_VOLUME_CTRL"], '"fixed"')
-        self.assertEqual(kv["LIBRESPOT_INITIAL_VOLUME"], '"100"')
-        self.assertEqual(kv["LIBRESPOT_BITRATE"], '"320"')
-        self.assertEqual(kv["LIBRESPOT_NAME"], '"kitchen"')
-        self.assertEqual(kv["LIBRESPOT_DEVICE"], '"hw:CARD=sndrpihifiberry,DEV=0"')
-        self.assertEqual(kv["TMPDIR"], "/tmp")                   # the distribution's own
-
-    def test_no_card(self):
-        kv = sc.parse_kv(sc.render_raspotify(SPOTIFY_EDITED, "q", dict(sc.DEFAULTS), has_card=False))
-        self.assertNotIn("LIBRESPOT_DEVICE", kv)
-        self.assertNotIn("LIBRESPOT_DITHER", kv)
-
-
 class Migration(unittest.TestCase):
     def test_old_edits_become_settings(self):
-        upmpd, spotify = sc.migrate_extras(UPMPD_EDITED, UPMPD_DIST, SPOTIFY_EDITED, "kitchen", True, True)
+        upmpd = sc.migrate_extras(UPMPD_EDITED, UPMPD_DIST, "kitchen", True)
         self.assertEqual(upmpd, {"checkcontentformat": "0"})     # only the person's own key
-        self.assertNotIn("LIBRESPOT_NAME", spotify)
-        self.assertNotIn("LIBRESPOT_DITHER", spotify)
-        self.assertNotIn("LIBRESPOT_ENABLE_VOLUME_NORMALISATION", spotify)
-        self.assertEqual(spotify["TMPDIR"], "/tmp")
 
+    def test_old_spotify_settings_ignored(self):
+        """settings.json from a version with Spotify keeps its keys; nothing is written for them."""
+        self.assertNotIn("raspotify", sc.DEFAULTS)
+        self.assertFalse(hasattr(sc, "SPOTIFY_ENV"))
 
 if __name__ == "__main__":
     unittest.main()

@@ -29,14 +29,13 @@ Depends: ${misc:Depends},
  alsa-utils,
  mpd,
  upmpdcli,
- upmpdcli-qobuz,
- raspotify
+ upmpdcli-qobuz
 Recommends: qobuz-proxy
 Description: Raspberry Pi music streamer (MUCstreamer)
  Wi-Fi setup over Bluetooth LE, the control service the Android app talks to,
  the HTTPS settings page, the Wi-Fi watchdog, the HDMI now-playing screen, and
- the configuration that makes mpd, upmpdcli and raspotify share one HiFiBerry
- sound card.
+ the configuration that plays mpd and upmpdcli on a HiFiBerry sound card with
+ the format preserved.
  .
- upmpdcli and raspotify come from their own apt repositories, which must be
- added before installing (see BUILDING.md, "Apt repositories").
+ upmpdcli comes from its own apt repository, which must be added before
+ installing (see BUILDING.md, "Apt repositories").
