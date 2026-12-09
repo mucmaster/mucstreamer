@@ -4,63 +4,68 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MUC</title>
-<meta name="description" content="MUC makes the MUCstreamer and the MUCrouter: for people who want everything as good as it can be, from the sound to the bits.">
+<meta name="description" content="MUC makes the MUCstreamer and the MUCrouter, for people who want everything as good as it can be, from the sound to the bits.">
 <meta name="theme-color" content="#0E0E0F">
-<link rel="icon" href="assets/muc-logo-main-plain-c.svg" type="image/svg+xml">
+<link rel="icon" href="assets/muc-logo-company.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
+<nav class="top">
+  <a class="brand" href="./"><img src="assets/muc-lettering.svg" alt="MUC home"></a>
+  <div class="links"><a href="./#products">Products</a><a href="./#us">Us</a><a href="./#contact">Contact</a></div>
+</nav>
+
 <header class="hero">
-  <img class="hero-logo" src="assets/muc-logo-main-plain-c.svg" alt="MUC">
-  <p class="lede">As good as it can be.<br>From the sound to the bits.</p>
-  <a class="cta" href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">Join the MUC group</a>
+  <img class="hero-logo" src="assets/muc-logo-company.svg" alt="MUC">
+  <p class="lede">Out of the void, a signal.</p>
 </header>
 
 <main>
 
-<section class="product" id="streamer">
-  <p class="eyebrow">MUCstreamer</p>
-  <h2>Open your ears to the wonder of the universe.</h2>
-  <img class="hero-shot" src="assets/main.webp" alt="MUCstreamer in its black steel case" loading="lazy">
-  <div class="variants">
-    <article>
-      <img class="mark" src="assets/muc-logo-coax-c-sharp.svg" alt="MUC C-sharp logo">
-      <h3>C&#9839; &middot; Coax</h3>
-      <p>Digital out over coaxial S/PDIF, for the DAC you already love.</p>
-    </article>
-    <article>
-      <img class="mark" src="assets/muc-logo-rca-c-flat.svg" alt="MUC C-flat logo">
-      <h3>C&#9837; &middot; RCA</h3>
-      <p>Analog out on a pair of RCA jacks, straight to your amplifier.</p>
-    </article>
+<section class="us" id="us">
+  <p class="eyebrow">Us</p>
+  <h2>Hello. We're MUC.</h2>
+  <div class="prose">
+    <p>At McMaster University, a roommate heard that Mark was from North Bay and named him Muc Muc.</p>
+    <p>By second year it was just Muc.<br>Then, for a long time, nobody called him that at all.</p>
+    <p>Muc came back when Mark started building a music streamer with Claude, an AI. They were almost finished and he went to show his wife the project, codename Muc. When he told her its name, she said: <em>Mark und Claude</em>.</p>
+    <p>Mark brings over twenty years of programming and the vision. Claude brings the patience for every last detail. Together we want to show what a human and an AI can build as a team: things that are as good as they can be, from the sound to the bits. We make a few boxes at a time, and we take every one of them personally.</p>
   </div>
-  <ul class="specs">
-    <li>Raspberry Pi 4 in a HiFiBerry steel case</li>
-    <li>Qobuz Connect, hi-res where your plan allows</li>
-    <li>Your NAS library over UPnP / OpenHome</li>
-    <li>No software mixer: the music goes straight to the output</li>
-    <li>Android app, Wi-Fi setup over Bluetooth with a one-time PIN</li>
-  </ul>
 </section>
 
-<section class="product" id="router">
-  <p class="eyebrow">MUCrouter</p>
-  <h2>Shut the gates on the earthly invaders.</h2>
-  <p class="placeholder">[Router details and logo coming]</p>
+<section class="products" id="products">
+  <p class="eyebrow">Products</p>
+  <h2>Two boxes. One obsession.</h2>
+  <div class="tiles">
+    <a class="tile" href="streamer.html">
+      <img src="assets/coax.webp" alt="MUCstreamer" loading="lazy">
+      <h3>MUCstreamer</h3>
+      <p>Open your ears to the wonder of the universe.</p>
+      <span class="more">C&#9839; Coax &middot; C&#9837; RCA</span>
+    </a>
+    <a class="tile" href="router.html">
+      <img src="assets/router.webp" alt="MUCrouter" loading="lazy">
+      <h3>MUCrouter</h3>
+      <p>Shut the gates on the earthly invaders.</p>
+      <span class="more">Crusader</span>
+    </a>
+  </div>
 </section>
 
-<section class="join" id="join">
-  <h2>Very limited production.</h2>
-  <p>Join the group to hear first.</p>
-  <a class="cta" href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">Join on WhatsApp</a>
+<section class="join" id="contact">
+  <h2>Say hello.</h2>
+  <p>We make a few at a time. Tell us what you listen to, and what you guard.</p>
+  <div class="ctas">
+    <a class="cta" href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">Join the WhatsApp group</a>
+  </div>
 </section>
 
 </main>
 
 <footer>
   <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a></p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
 </footer>
-
 </body>
 </html>
