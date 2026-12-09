@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy &middot; MUC</title>
+<meta name="description" content="MUC privacy policy: MUC runs no servers and collects nothing about you.">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="assets/muc-logo-company.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="index.html"><img src="assets/muc-lettering.svg" alt="MUC home"></a>
+  <div class="links"><a href="index.html">Home</a><a href="us.html">Us</a><a href="streamer.html">MUCstreamer</a><a href="router.html">MUCrouter</a><a href="download.html">Download</a><a href="join.html">Join</a></div>
+</nav>
+
+<main>
+
+<section class="us first">
+  <p class="eyebrow">Privacy</p>
+  <h2>MUC privacy policy</h2>
+  <div class="prose policy">
+    <p>Effective 9 December 2026. MUC is a one-person, non-commercial project based in Sechelt, British Columbia, Canada. This policy covers the mucbits.ca website and the MUCstreamer app and streamer software.</p>
+    <p><strong>The short version.</strong> MUC runs no servers and collects nothing about you. The app keeps your sign-ins on your phone. It talks only to your own streamer and to the music services you choose to sign in to.</p>
+
+    <h3>The website</h3>
+    <ul>
+      <li>mucbits.ca uses no cookies, analytics, ads or trackers.</li>
+      <li>It is hosted on GitHub Pages. GitHub logs visitors' IP addresses for security, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub's privacy statement</a>. MUC does not see those logs.</li>
+      <li>The Join page links to a WhatsApp group. If you join, other members and WhatsApp can see your phone number and messages, under WhatsApp's own privacy policy.</li>
+    </ul>
+
+    <h3>The MUCstreamer app</h3>
+    <p>The app sends nothing to MUC. It keeps these on your phone only, excluded from Android backups and device transfers:</p>
+    <ul>
+      <li>the Wi-Fi passwords you send to a streamer, so you can reuse them, and your Dropbox sign-in if you use it, both encrypted with a key kept in Android's keystore;</li>
+      <li>a private key that identifies your phone to the streamers it is paired with, held inside Android's keystore itself.</li>
+    </ul>
+    <p>Uninstalling the app deletes all of this.</p>
+    <p>The app sends data to:</p>
+    <ul>
+      <li><strong>Your streamer</strong>, on your own network or over Bluetooth during setup: the Wi-Fi network name and password you choose, your phone's model name (to label it in the paired-phones list), and your playback commands.</li>
+      <li><strong>Dropbox</strong>, if your build includes a Dropbox app key (each builder registers their own with Dropbox; MUC ships none) and you sign in: the app lists and searches your files and asks Dropbox for temporary links to the tracks you play. It passes those links, not your sign-in, to your streamer. Dropbox's privacy policy applies. Removing MUCstreamer under Dropbox › Settings › Connected apps signs it out.</li>
+      <li><strong>Qobuz</strong>, if you sign in: you sign in on Qobuz's own page, and Qobuz gives the streamer a sign-in token. Qobuz's privacy policy applies.</li>
+    </ul>
+    <p>The app asks for Android's Nearby devices permission to find streamers over Bluetooth. It does not use your location.</p>
+
+    <h3>The streamer</h3>
+    <p>The streamer is a device you build and own. It keeps:</p>
+    <ul>
+      <li>the Wi-Fi networks it joins;</li>
+      <li>a list of paired phones (their model names and certificates). A phone unused for 60 days is removed;</li>
+      <li>your Qobuz sign-in, readable only by the music service on the streamer;</li>
+      <li>system logs, which stay on the streamer and are cleared at reboot unless you turn on persistent logs.</li>
+    </ul>
+    <p>It measures network quality only while the app's Music quality panel or an HDMI screen is showing it, and keeps those figures in memory, not on disk. It sends nothing to MUC.</p>
+
+    <h3>Your choices</h3>
+    <p>You can sign out of Dropbox or Qobuz in the app at any time, unpair a phone, or reset the streamer with <code>sudo mucstream-reset</code>. Because MUC holds no data about you, there is nothing for MUC to access, correct or delete. Requests about data held by Dropbox, Qobuz, GitHub or WhatsApp go to them.</p>
+
+    <h3>Children</h3>
+    <p>MUC's site and software are not aimed at children, and MUC knowingly collects nothing from anyone.</p>
+
+    <h3>Changes and contact</h3>
+    <p>If this policy changes, the new version will be posted here with a new effective date. Questions: <a href="mailto:faqenright@gmail.com">faqenright@gmail.com</a>.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="privacy.html" aria-current="page">Privacy</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Qobuz, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+</body>
+</html>
