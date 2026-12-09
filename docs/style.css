@@ -31,7 +31,7 @@ a { color: var(--brass); }
 main { max-width: 1080px; margin: 0 auto; padding: 0 6vw; }
 .product, .join { padding: 11vh 0; border-top: 1px solid var(--line); text-align: center; }
 .eyebrow { color: var(--red); font-weight: 600; letter-spacing: .25em; text-transform: uppercase; font-size: .85rem; margin: 0 0 1rem; }
-h2 { font-weight: 600; font-size: clamp(1.6rem, 4vw, 2.6rem); line-height: 1.2; margin: 0 auto 3rem; max-width: 20ch; }
+h2 { font-weight: 600; font-size: clamp(1.3rem, 2.6vw, 1.8rem); line-height: 1.2; margin: 0 auto 3rem; max-width: 20ch; }
 h3 { font-weight: 600; font-size: 1.15rem; margin: 1rem 0 .4rem; letter-spacing: .04em; }
 
 .hero-shot {
@@ -47,8 +47,35 @@ h3 { font-weight: 600; font-size: 1.15rem; margin: 1rem 0 .4rem; letter-spacing:
 .specs li { padding: .7rem 0 .7rem 1.6rem; border-bottom: 1px solid var(--line); position: relative; color: var(--muted); }
 .specs li::before { content: ""; position: absolute; left: 0; top: 1.35rem; width: .7rem; height: 1px; background: var(--brass); }
 
-.placeholder { color: var(--muted); font-style: italic; }
 .join p { color: var(--muted); margin: -1.5rem 0 2.5rem; }
 
 footer { text-align: center; padding: 4rem 6vw 3rem; color: var(--muted); font-size: .85rem; }
 footer a { color: var(--muted); }
+.variants.single { grid-template-columns: minmax(260px, 420px); justify-content: center; margin-bottom: 0; }
+.cross { height: 1em; width: auto; vertical-align: -0.12em; margin-right: .3rem; }
+.router-mark { width: 120px; }
+
+/* v2: company-first layout */
+nav.top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+  padding: .9rem 6vw; background: rgba(14,14,15,.85); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+nav.top .brand img { height: 22px; width: auto; display: block; }
+nav.top .links { display: flex; gap: 1.8rem; }
+nav.top .links a { color: var(--muted); text-decoration: none; font-size: .95rem; letter-spacing: .04em; }
+nav.top .links a:hover { color: var(--ink); }
+.hero { min-height: calc(100svh - 64px); }
+.us, .products { padding: 11vh 0; border-top: 1px solid var(--line); text-align: center; }
+.prose { max-width: 34rem; margin: 0 auto; text-align: left; color: var(--muted); font-size: 16px; line-height: 1.75; }
+.prose p { margin: 0 0 1.4rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; }
+.tile { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 2rem 1.5rem 2.2rem;
+  color: var(--ink); text-decoration: none; transition: border-color .2s, transform .2s; }
+.tile:hover { border-color: var(--brass); transform: translateY(-2px); }
+.tile img { width: 100%; height: 240px; object-fit: contain; }
+.tile p { color: var(--muted); margin: 0 0 1rem; }
+.tile .more { color: var(--brass); font-size: .9rem; letter-spacing: .06em; }
+.ctas { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.cta.ghost { border-color: var(--line-strong, #3A3A3F); color: var(--muted); }
+.cta.ghost:hover { background: transparent; color: var(--ink); border-color: var(--ink); }
+.product.first { border-top: 0; }
+@media (max-width: 520px) { nav.top .links { gap: 1rem; } nav.top .brand img { height: 18px; } }
+footer .fine { font-size: .75rem; opacity: .7; margin-top: .4rem; }
