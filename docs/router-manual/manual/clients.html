@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clients · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html" aria-current="page">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Status › Clients</p>
+<h1 id="top">Clients</h1>
+<p>Every device the router knows: from its address leases (<a href="glossary.html#g-dhcp">DHCP</a>), from the devices it
+has heard from recently, and from its own Wi-Fi access points. Devices on a separate mesh Wi-Fi system appear too, but without Wi-Fi
+details (the mesh system handles their Wi-Fi). The page refreshes every 5 seconds.</p>
+<p>At the top: how many devices are active, per <a href="glossary.html#g-zone">zone</a>. The filter box searches
+names, MACs, addresses, makers, networks and SSIDs; <strong>active only</strong> hides devices not heard from in the
+last 5 minutes; <strong>unknown only</strong> shows the devices that would be reported by
+<a href="alerts.html">alerts</a>.</p>
+<table>
+  <tr><th>Column</th><th>Meaning</th></tr>
+  <tr><td>Name</td><td>From its <a href="addressing.html#reservations">reservation</a>, or the name the device gave
+    itself; else its maker. Hover for the maker.</td></tr>
+  <tr><td>MAC</td><td>Its <a href="glossary.html#g-mac">hardware address</a>. <em>random</em> marks a privacy address
+    (phones change it per network).</td></tr>
+  <tr><td>IPv4</td><td>Its address <em>on the network it is shown on</em>.</td></tr>
+  <tr><td>IPv6</td><td>How many IPv6 addresses it uses (hover for the list).</td></tr>
+  <tr><td>Where</td><td>Its network and zone; for the router's own Wi-Fi also the SSID, band and channel.</td></tr>
+  <tr><td>Wi-Fi security</td><td>For the router's own Wi-Fi: whether the device joined with <em>WPA3</em> or
+    <em>WPA2</em> (hover for details, including whether management frames are protected). See
+    <a href="wifi.html#security">Security: WPA2 and WPA3</a>.</td></tr>
+  <tr><td>Signal, Tx / Rx, Connected</td><td>For the router's own Wi-Fi: signal strength, link speeds, time
+    connected.</td></tr>
+  <tr><td>Idle</td><td>Time since the router last heard from it.</td></tr>
+  <tr><td>Lease expires</td><td>When its address lease runs out (renewed automatically while it is on).</td></tr>
+  <tr><td>Alerts</td><td>The name it is known by, or <em>unknown</em> with a <span class="ui">Mark as known</span>
+    button (see below).</td></tr>
+</table>
+<h2 id="alerts">Marking devices as known</h2>
+<p><a href="alerts.html">Alerts</a> report every device the router doesn't know. An unknown device has an
+<em>unknown</em> badge, a name box and a <span class="ui">Mark as known</span> button in the Alerts column. Type a
+name (empty: the device's own name, shown greyed in the box) and click the button or press Enter: the device goes on
+the known list, with no alert for it from then on, also if it hasn't been reported yet. The page doesn't refresh
+the rows while you type. <span class="ui">Mark all … unknown shown as known</span> does that for every unknown
+device the table shows (narrow it with the filter, or tick <strong>unknown only</strong>), each with the name typed
+next to it, else its own. Rename or remove a known device on the <a href="alerts.html#known">Alerts</a> page.
+Devices with a reservation or in a host group are known already. A link in an alert e-mail opens this page filtered
+to that device; it only shows it. A device stays unknown until you mark it: nothing marks devices by itself.</p>
+<h2 id="also-on">"also on …" under a device</h2>
+<p>A device seen on a second network at the same time gets a note under its network:</p>
+<ul>
+  <li>A grey note, e.g. "also on laniot (iot): lease 172.16.30.169": it holds an address lease there. Often left
+    over from a move between networks; it disappears when the lease expires.</li>
+  <li>An orange badge: the router heard from it on a trusted <em>and</em> an IoT network recently. Normally something
+    is linking the two networks; for a managed switch's own admin page this is expected.</li>
+</ul>
+<h2 id="aps">Access points</h2>
+<p>the router's own Wi-Fi access points: interface, SSID, band, channel and number of connected devices. Details on
+<a href="wifi.html">WiFi</a>.</p>
+<p>Related: <a href="usage.html">Usage</a> (traffic per device), <a href="addressing.html#reservations">reservations</a>,
+<a href="firewall.html#groups">host groups</a>.</p>
+<footer class="pn"><a href="alerts.html">← Alerts</a><a href="interfaces.html">Interfaces →</a></footer>
+</main>
+</div>
+</body>
+</html>

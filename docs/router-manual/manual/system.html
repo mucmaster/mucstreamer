@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html" aria-current="page">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › System</p>
+<h1 id="top">System</h1>
+<p>The router's own settings and housekeeping: its HTTPS certificate, the internet connection's settings, its name,
+exporting the configuration, rebooting, and the background services and log.</p>
+
+<h2 id="certificate">HTTPS certificate</h2>
+<p>The admin pages are encrypted with a certificate the router issues itself, for its names (its name and the address
+of each network that may manage it). Devices trust it because they trust the root certificate, <strong>MUC Root
+CA</strong>, which you import once on each device (<a href="start.html#certificate">how</a>).</p>
+<p>The section shows the certificate's names and expiry, the names the configuration wants, any that aren't covered
+or are no longer needed, the certificate authority, and the root certificate's SHA-256 fingerprint (to compare when
+you import it).</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Renewed by itself</span>
+The certificate lasts about 13 months. A daily check renews it 30 days before it expires, and as soon as the
+configuration has a name it doesn't cover. Nothing has to be imported again: the root stays the same.</div></aside>
+<ul>
+  <li><span class="ui">Renew certificate now</span>: a new certificate right away, from the same authority. Your
+    session stays logged in.</li>
+  <li id="new-ca"><span class="ui">Create new certificate authority…</span> (or <em>Replace…</em>): makes a new root
+    certificate and a new intermediate authority, and destroys the root's private key straight away, so nothing can
+    ever use it to fake a certificate. The intermediate authority may only certify local names (<code>home.arpa</code>
+    and the like) and private addresses. Needs your password again. Afterwards <strong>every device</strong> must
+    import the new <code>MUC-Root-CA.crt</code> (the page downloads it for you) and remove the old one; until then
+    browsers warn. You'd do this only every 10 years (a banner reminds you 90 days before), or after a security
+    problem.</li>
+  <li><span class="ui">Download the root certificate (ca.crt)</span>: for importing on a new device.</li>
+</ul>
+
+<h2 id="wan">Internet (WAN)</h2>
+<p>Settings for the connection to the internet provider (its live state is on the <a href="wan.html">WAN</a> page).
+Edits go to the <a href="changes.html#candidate">candidate</a>; applying renews the connection, so the internet pauses
+for a few seconds.</p>
+<ul>
+  <li><strong>IPv6 prefix to ask the ISP for</strong>: /48, /56 (256 networks), /60 (16) or /64 (one). Each
+    <a href="addressing.html#lans">network's IPv6 subnet id</a> must fit. A different size may give every device new
+    IPv6 addresses, which also breaks <a href="firewall.html#pinholes">pinholes</a>.</li>
+  <li><strong>Keep the IPv6 prefix when the router restarts</strong>: on, so addresses stay the same across reboots.</li>
+  <li><strong>Use the time server the ISP announces</strong>: harmless either way. (If it announces none, the
+    router uses the Debian time servers.)</li>
+  <li id="wan-admin"><strong>Manage the router from the WAN while its address there is a private one</strong>: the admin
+    pages and SSH also answer on the WAN port, but only while the router got a private address there (it is plugged
+    into another router, for example a new router being tried out behind your main router), and only to devices with private
+    addresses. With an address from the internet provider the WAN stays closed. Off normally; on in the
+    <a href="#setup">setup configuration</a>. Outside the setup configuration it shows as a warning (Check apply, and
+    Validation on the Config page) as long as it is on, as a reminder to switch it off. Switching it off while you are
+    connected through the WAN is refused (<a href="changes.html#check">lock-out check</a>).</li>
+</ul>
+
+<h2 id="name">Router name</h2>
+<p>The name devices use for the router (<code>mucrouter.home.arpa</code>): the <strong>name</strong> and the local
+<strong>domain</strong> every device's name ends in. The domain must be a private-use one (<code>home.arpa</code>,
+<code>internal</code>, <code>lan</code>, <code>home</code> or <code>localdomain</code>); <code>.local</code> belongs to
+<a href="glossary.html#g-mdns">mDNS</a> and is refused.</p>
+<ul>
+  <li><strong>Keep the old name working</strong> (recommended): the old name becomes an <a href="#aliases">alias</a>,
+    so bookmarks, SSH and the page you're on keep working.</li>
+  <li>Applying gives the router a new HTTPS certificate for the new names (nothing to import), and
+    <a href="changes.html#check">Check apply</a> refuses names the certificate authority may not certify.</li>
+  <li>Devices learn a new domain when their address lease renews (up to 12 hours).</li>
+  <li>The Pi's own Linux hostname (shell prompt, log) isn't changed.</li>
+</ul>
+<h3 id="aliases">Other names for the router (aliases)</h3>
+<p>Extra names that keep working and are included in the certificate. <span class="ui">Remove</span> one once nothing
+uses it any more; after applying, log in again at the router's name (a login belongs to a name).</p>
+
+<h2 id="export">Export and reboot</h2>
+<ul>
+  <li><span class="ui">Export config</span>: downloads the running configuration as JSON, for a backup or to move to
+    new hardware. Wi-Fi passphrases are left out. To load a file again, use
+    <a href="config.html#import">Import a config file…</a> on the Config page.</li>
+  <li><span class="ui">Export with Wi-Fi passphrases…</span>: the same with the passphrases (and the
+    <a href="alerts.html#email">alert e-mail password</a>), after your password again. Keep that file somewhere safe. Each such export is written to the audit log.</li>
+  <li id="reboot"><span class="ui">Reboot the router…</span>: after your password again, the router restarts in 3
+    seconds; the network is down for about 30 seconds and the page reconnects by itself. If an apply is waiting for
+    confirmation, rebooting <strong>rolls it back</strong> (<a href="changes.html#bootguard">bootguard</a>): confirm it
+    first if you want to keep it.</li>
+</ul>
+
+<h2 id="factory-reset">Factory reset</h2>
+<p><span class="ui">Factory reset…</span> takes MUCrouter back to how it is when freshly installed: the
+<a href="#setup">setup configuration</a>, no admin password. The household's network is down until you set the router up
+again, so <a href="#export">export the config</a> first if you may want it back.</p>
+<ul>
+  <li><strong>Wiped</strong>: the configuration, unapplied edits, all <a href="config.html#snapshots">snapshots</a>,
+    the admin password, the alert settings and the list of known devices, and the certificate authority (unless you
+    tick <strong>Keep the certificate authority</strong>; then devices that trust it now keep trusting it).</li>
+  <li><strong>Kept</strong>: the audit log (the reset is written to it), the DNS blocklists, and the Pi's operating
+    system itself (its users, SSH keys and Linux hostname).</li>
+  <li>To start it, type <code>factory reset</code> in the box, then your password again. It is refused while an apply
+    is waiting for confirmation.</li>
+  <li>The table above the button lists the <strong>setup ports</strong> the router will have, with their addresses.</li>
+  <li>If the power goes off during the reset, it finishes by itself at the next start.</li>
+</ul>
+<p>From the command line on the router: <code>mucrouterctl factory-reset --preview</code> shows the setup ports;
+<code>sudo mucrouterctl factory-reset --yes</code> (add <code>--keep-ca</code> to keep the certificate authority) resets.</p>
+
+<h3 id="setup">The setup configuration</h3>
+<p>A small configuration that only lets you reach the router and set it up:</p>
+<ul>
+  <li><strong>The WAN port</strong> asks for an address as usual. If it gets a <em>private</em> address (it is plugged
+    into another router, such as your main router), the setup page answers there: find the router's address in that router's
+    DHCP leases (on a MUCrouter: the <a href="clients.html">Clients</a> page), or try its name, for example
+    <code>https://mucrouter.home.arpa/</code>. If it gets an address from the internet provider, the WAN stays closed.</li>
+  <li><strong>Every other wired port</strong> is a setup port: <code>lan1</code> at <code>https://192.168.99.1/</code>,
+    <code>lan2</code> at <code>https://192.168.98.1/</code>, and so on. A laptop on a cable gets an address
+    automatically.</li>
+  <li>No Wi-Fi, no IoT network, no alerts.</li>
+</ul>
+<p>The first visit asks you to <a href="start.html#first-password">choose the admin password</a>. Expect a certificate
+warning: the router has a new certificate authority (unless you kept it). Then either
+<a href="config.html#import">import a config file</a> or configure the router on the settings pages, and
+<a href="config.html#leaving-setup">apply</a>. A banner at the top of every page says when the router runs the setup
+configuration.</p>
+<p>Not yet possible: a laptop cabled straight to the WAN port with no other router (nothing hands out an address
+there). Use a setup port, or a keyboard and screen on the Pi.</p>
+
+<h2 id="services">Services</h2>
+<p>The router's background services: state (<em>active</em> in green), since when, process, restarts, memory, CPU,
+and whether they start at boot. Some have a <span class="ui">Restart</span> button (the resolvers, the access
+points, discovery, the collector). Services that would cut off this page (the web server itself, the helper,
+networking, the firewall) can't be restarted from here: those change only through
+<a href="changes.html">apply</a>.</p>
+
+<h2 id="journal">Journal</h2>
+<p>The router's log. Choose a service (or all, or the kernel), a minimum priority, text the message must contain,
+a time range and how many lines, then <span class="ui">Query</span>. <strong>follow</strong> keeps adding new lines;
+<span class="ui">Older entries</span> loads earlier ones. The log is where the details of an
+<a href="changes.html#rollback">apply or rollback</a>, a <a href="dns.html#updates">blocklist update</a> or a
+<a href="#certificate">certificate renewal</a> end up.</p>
+<footer class="pn"><a href="vpn.html">← VPN</a><a href="alerts.html">Alerts →</a></footer>
+</main>
+</div>
+</body>
+</html>

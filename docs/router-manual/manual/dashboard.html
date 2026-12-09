@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html" aria-current="page">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Pages › Dashboard</p>
+<h1 id="top">Dashboard</h1>
+<p>The first page after logging in: the router's own health at a glance. It refreshes every 5 seconds.</p>
+<table>
+  <tr><th>Row</th><th>What it tells you</th></tr>
+  <tr><td id="version">MUCrouter version</td><td>Which MUCrouter code the router runs: the version (from the
+    release tag, for example <code>0.2.0</code>, or <code>0.2.0+git3.gabc1234</code> for a build 3 commits after
+    that release), the commit it was built from (the first 7 characters; hover for all of it), the branch, and
+    when the package was built, or, for a copy made without a package, when that commit was made and when the code
+    was copied to the router. "with uncommitted changes" means it was built from a working tree with edits that
+    were not committed yet, so the commit alone doesn't describe it exactly. "unknown commit" means it was built
+    without version information (copied without <code>mucrouter-sync</code>). The header shows the short form on
+    every page, for example <code>MUCrouter 357b0cd</code>, or <code>357b0cd+changes</code>. Installing an update
+    restarts the web service, which logs you out; the new version shows once you log in again.</td></tr>
+  <tr><td>Hostname, Model</td><td>The Pi's Linux hostname and its hardware model. (The name devices use for the router
+    is set on <a href="system.html#name">System</a>; the Linux hostname is separate.)</td></tr>
+  <tr><td>Kernel</td><td>The Linux kernel version.</td></tr>
+  <tr><td id="uptime">Uptime</td><td>Time since the last boot. A short uptime you didn't expect means the router
+    restarted: see <a href="troubleshooting.html#restarted">Troubleshooting</a>.</td></tr>
+  <tr><td>Load (1/5/15 min)</td><td>How busy the processor is, averaged over 1, 5 and 15 minutes. On this 4-core Pi,
+    values below 4 mean it keeps up.</td></tr>
+  <tr><td>Memory available</td><td>Memory free for use. The <a href="dns.html#updates">blocklists</a> and the
+    <a href="usage.html">usage history</a> live in memory, so some is always in use.</td></tr>
+  <tr><td>SoC temperature</td><td>The chip's temperature. Above about 80 °C the Pi slows itself down.</td></tr>
+  <tr><td>Throttled flags</td><td>The Pi's own report of under-voltage or overheating, now or since boot.
+    <code>0x0</code> means none. Anything else points to the power supply or cooling.</td></tr>
+  <tr><td>Root filesystem</td><td>Space used on the boot disk.</td></tr>
+</table>
+<p>For the details behind these numbers: <a href="interfaces.html">Interfaces</a> (each port and radio),
+<a href="system.html#services">System → Services</a> (each background service) and
+<a href="system.html#journal">System → Journal</a> (the log).</p>
+<footer class="pn"><a href="changes.html">← Making changes safely</a><a href="config.html">Config →</a></footer>
+</main>
+</div>
+</body>
+</html>

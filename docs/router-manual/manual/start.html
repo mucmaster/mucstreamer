@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting started · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html" aria-current="page">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Start here › Getting started</p>
+<h1 id="top">Getting started</h1>
+
+<h2 id="open">Opening the admin pages</h2>
+<p>Open <code>https://mucrouter.home.arpa/</code> in a browser on a device connected to a
+<a href="glossary.html#g-zone">trusted network</a> (the main Wi-Fi, a mesh Wi-Fi system, or the cable). Devices on the IoT
+network can't reach the admin pages at all: the <a href="firewall.html#matrix">firewall</a> only lets trusted networks
+use the router's <code>https</code> and <code>ssh</code> services.</p>
+<p>The router may also answer at its addresses (for example <code>https://172.16.10.1/</code>) and at any
+<a href="system.html#aliases">other names</a> you gave it.</p>
+
+<h2 id="certificate">The certificate warning (once per device)</h2>
+<p>The admin pages are encrypted with a certificate the router issues itself. A browser only trusts it once the
+router's root certificate, <strong>MUC Root CA</strong>, is imported on that device. Until then it shows a security
+warning.</p>
+<ol>
+  <li>Accept the warning once (in Firefox: <span class="ui">Advanced → Accept the Risk and Continue</span>), then get
+    the file: <span class="ui">System → HTTPS certificate → Download the root certificate (ca.crt)</span>, or
+    open <code>https://mucrouter.home.arpa/ca.crt</code>.</li>
+  <li>Compare its SHA-256 fingerprint with the one shown on the <a href="system.html#certificate">System page</a>.
+    That page came over the connection you just accepted, so for a stronger check compare with what the router
+    prints over SSH: <code>certtool -i --infile /etc/mucrouter/pki/ca.crt | grep -A1 sha256</code>.</li>
+  <li>Import it as a trusted authority. In Firefox: <span class="ui">Settings → Privacy &amp; Security →
+    Certificates → View Certificates → Authorities → Import</span>, ticking "Trust this CA to identify websites".</li>
+</ol>
+<p>If Firefox offers no <span class="ui">Accept the Risk and Continue</span>, it still remembers a setting older
+versions of the router sent (HSTS). Use the router's address instead, for example
+<code>https://172.16.10.1/</code>, where browsers never apply that setting; or in Firefox open
+<span class="ui">History</span>, right-click a <code>mucrouter.home.arpa</code> entry and choose
+<span class="ui">Forget About This Site</span> (this also clears its history and cookies). Once the root certificate is
+imported, the browser forgets the setting on its own.</p>
+<p>You do this once per device. Renewals and <a href="system.html#name">renaming the router</a> don't need it again;
+only <a href="system.html#new-ca">creating a new certificate authority</a> does.</p>
+
+<h2 id="login">Logging in</h2>
+<p>Log in as <strong>admin</strong> with the admin password. Too many wrong passwords in a row and the router asks
+you to wait a little before trying again.</p>
+<ul>
+  <li>A login ends after <strong>15 minutes</strong> without activity, and after <strong>8 hours</strong> in any case.</li>
+  <li>A login belongs to a name: logged in at <code>mucrouter.home.arpa</code> is not logged in at
+    <code>172.16.10.1</code>.</li>
+  <li>Some actions ask for your password <strong>again</strong> (<a href="glossary.html#g-reauth">re-authentication</a>):
+    restoring a snapshot, creating a certificate authority, exporting Wi-Fi passphrases, rebooting, a factory reset. One confirmation
+    is valid for 5 minutes.</li>
+</ul>
+
+<h2 id="menu">The menu</h2>
+<p>The menu on the left lists the pages. <span class="ui">Config</span> sits in a box near the top because every
+change goes through it. A small tag next to it tells you when it needs you:</p>
+<table>
+  <tr><th>Tag</th><th>Meaning</th></tr>
+  <tr><td><span class="tag">changes</span></td><td>The <a href="glossary.html#g-candidate">candidate</a> has edits
+    that are not applied yet. Review them on <a href="config.html">Config</a>.</td></tr>
+  <tr><td><span class="tag">confirm</span></td><td>An apply is waiting for you to
+    <a href="changes.html#confirm">confirm</a> it; otherwise it is undone.</td></tr>
+</table>
+
+<h3 id="first-password">The first password</h3>
+<p>A router that has no admin password yet (newly installed, or after a <a href="system.html#factory-reset">factory
+reset</a>) shows <strong>Welcome</strong> and two password boxes instead of the login form. Choose a password of at least
+12 characters; you are logged in straight away. Only the first visitor can do this: once a password is set, the page asks
+for it as usual.</p>
+
+<h2 id="banners">Banners at the top of the page</h2>
+<p>A coloured bar under the header appears on every page when something needs attention:</p>
+<table>
+  <tr><th>Banner</th><th>What it means</th><th>Read more</th></tr>
+  <tr><td>"The new config is live. Confirm within 4:32 or the router rolls back." with <span class="ui">Confirm</span>
+    and <span class="ui">Roll back now</span></td><td>An applied change is waiting for confirmation.</td>
+    <td><a href="changes.html#confirm">Confirm or roll back</a></td></tr>
+  <tr><td>"…Can't reach the router since …, so this banner is out of date…" (red)</td><td>This device has lost
+    contact with the router, for example because it moved to the IoT network. The buttons won't work from here.</td>
+    <td><a href="troubleshooting.html#cant-reach">Can't reach the router</a></td></tr>
+  <tr><td>"The apply was rolled back: …" (red)</td><td>A change was undone, and why.</td>
+    <td><a href="changes.html#rollback">Rollback</a></td></tr>
+  <tr><td>About the HTTPS certificate (orange; red when expired)</td><td>The certificate expires soon, doesn't cover
+    the router's names, or the certificate authority should be replaced.</td><td><a href="system.html#certificate">Certificate</a></td></tr>
+  <tr><td>About the DNS blocklists (orange)</td><td>The last list update failed, or none has worked for 3 days.</td>
+    <td><a href="dns.html#updates">Blocklist updates</a></td></tr>
+  <tr><td>"This router runs its setup configuration (factory fresh)…" (blue)</td><td>The router was reset or newly
+    installed: import a config or configure it, then apply.</td><td><a href="system.html#setup">Setup configuration</a></td></tr>
+</table>
+
+<h2 id="footer">At the bottom of each page</h2>
+<p>Each page ends with the time its data was collected and a <strong>Raw data</strong> section: the exact JSON
+the page was drawn from, and a <code>curl</code> command that fetches the same data, for scripts or for a closer
+look.</p>
+<p>Next: <a href="changes.html">Making changes safely</a>.</p>
+<footer class="pn"><a href="index.html">← Welcome</a><a href="changes.html">Making changes safely →</a></footer>
+</main>
+</div>
+</body>
+</html>

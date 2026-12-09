@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alerts · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html" aria-current="page">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Settings › Alerts</p>
+<h1 id="top">Alerts</h1>
+<p>The router can e-mail you about events you choose: a device it doesn't know joins one of its networks (a guest's
+phone, a new gadget, or someone who shouldn't be there), or the <a href="vpn.html">VPN</a> tunnel stops working. The
+e-mail settings on this page are shared by all alerts. Settings go to the
+<a href="changes.html#candidate">candidate</a>; alerts start when you apply them.</p>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">What counts as known</span>
+Devices you marked as known (on the <a href="clients.html#alerts">Clients</a> page), devices with a
+<a href="addressing.html#reservations">DHCP reservation</a>, and members of a <a href="firewall.html#groups">host
+group</a>. Everything else is reported, including the devices already on the network when you turn alerts on: expect
+one e-mail listing all of them, then mark them as known.</div></aside>
+
+<h2 id="email">E-mail settings</h2>
+<p>The router sends through your own mail account, as a mail program would. It logs in with an <em>app
+password</em>: a separate password just for the router, which you can revoke without touching your real one.</p>
+
+<h3 id="gmail">Setting up Gmail</h3>
+<ol>
+  <li><strong>Turn on 2-Step Verification</strong> for the Google account (myaccount.google.com → Security →
+    2-Step Verification). Google offers app passwords only after that.</li>
+  <li><strong>Make an app password</strong> at <code>https://myaccount.google.com/apppasswords</code>. Google no
+    longer lists it in the Security menu: open that address directly, or type "App passwords" in the search box at
+    the top of your Google account page. Give it a name, e.g. "MUCrouter", and press Create.</li>
+  <li>Google shows a <strong>16-character password</strong> (four groups of four letters) once. Copy it; you
+    don't need to keep it anywhere else. If you lose it, delete it on the same page and make a new one.</li>
+</ol>
+<p>If the App passwords page says the setting isn't available: 2-Step Verification is off; or the account uses
+<em>only</em> security keys for 2-Step Verification; or it is enrolled in Google's Advanced Protection; or it is a
+work or school account whose administrator turned app passwords off. Add another second step (e.g. the Google
+Authenticator app) or use another account.</p>
+
+<h3 id="fields">The fields</h3>
+<table>
+  <tr><th>Field</th><th>What to enter (Gmail)</th></tr>
+  <tr><td>Send alerts by e-mail</td><td>Ticked.</td></tr>
+  <tr><td>A device the router doesn't know joins a network</td><td>Ticked for new-device alerts.</td></tr>
+  <tr><td>The VPN tunnel stops working, or works again</td><td>Ticked for <a href="#vpn">VPN alerts</a>. Only
+    matters while the <a href="vpn.html">VPN</a> is on.</td></tr>
+  <tr><td>Mail server</td><td><code>smtp.gmail.com</code> (<span class="ui">Fill in Gmail's server</span> does this
+    and the next two).</td></tr>
+  <tr><td>Port</td><td><code>587</code>.</td></tr>
+  <tr><td>Security</td><td>STARTTLS (port 587). TLS from the start with port 465 works too.</td></tr>
+  <tr><td>Username</td><td>Your <strong>full Gmail address</strong>, e.g. <code>you@gmail.com</code>. <em>Not</em>
+    the name you gave the app password ("MUCrouter"): that name is only a label on Google's page.</td></tr>
+  <tr><td>Password</td><td>The 16-character app password, without the spaces Google shows between the groups. Not your Google
+    password.</td></tr>
+  <tr><td>From</td><td>The same Gmail address. Gmail sends only from the account you log in with.</td></tr>
+  <tr><td>To</td><td>Where alerts go: the same address, or others, separated by commas.</td></tr>
+</table>
+<p>Then <span class="ui">Save to candidate</span> and <span class="ui">Send a test e-mail</span>. The test uses the
+settings saved to the candidate, so you can try them before applying; then apply on the
+<a href="config.html">Config</a> page. Look in the spam folder if the test doesn't arrive; "refused the login"
+means the username or app password is wrong.</p>
+<p>Another provider works the same way: its SMTP server, port and security from its help pages, and usually an app
+password too.</p>
+<p>The password is kept like the Wi-Fi passphrases: never shown on any page or in a diff, and only in an
+<a href="system.html#export">export with passphrases</a>. To change it, type a new one; leave the field empty to keep
+it. The connection to the mail server is encrypted and the server's certificate is checked.</p>
+
+<h2 id="what">What an alert says</h2>
+<p>For each device: its name (as the device calls itself) or maker, <a href="glossary.html#g-mac">MAC</a>, network,
+addresses, when it was first seen, and a link to it on the Clients page. The link only opens the page (from home, or
+over a VPN); it changes nothing. Your mail provider sees what the e-mail says, like any e-mail you receive.</p>
+<ul>
+  <li>Devices that turn up within a minute of each other come in one e-mail.</li>
+  <li>At most 10 e-mails an hour; anything more waits for the next hour.</li>
+  <li>If sending fails (no internet, a wrong password), it tries again after 1, 2, 4 … minutes, at most hourly; the
+    error shows on this page under <em>Status</em>.</li>
+  <li>The list of devices already reported is kept in memory: after a restart of the router, a device that is
+    <em>still</em> unknown is reported once more.</li>
+</ul>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div><span class="label">Random MACs</span>
+Phones and laptops use a made-up ("randomised") MAC per network, and some change it every few weeks. A changed MAC
+looks like a new device, so you may get an alert for a phone you know. The alert says when a MAC is randomised.
+Mark it as known again, or turn off the rotating option for your home network on that phone.</div></aside>
+
+<h2 id="vpn">VPN alerts</h2>
+<p>When the <a href="vpn.html">VPN</a> is on, the alert service checks the tunnel every half minute. It counts as
+<em>down</em> when the VPN server hasn't answered for 5 minutes (or the tunnel is missing), and you get one e-mail
+saying why; when it works again, another. While it is down the devices on the VPN have no internet. Right after the
+router or the alert service starts, the tunnel gets 5 minutes to come up before anything is reported. The hourly
+limit applies; events that wait for it (or for a failed send to be retried) come together in one e-mail.</p>
+
+<h2 id="status">Status</h2>
+<p>Whether alerts are on in the running config, when the alert service last looked at the clients, how many devices it
+reported, whether the VPN tunnel is working and since when, and per channel when it last sent and the last
+error.</p>
+
+<h2 id="known">Known devices</h2>
+<p>The devices you marked as known, with <span class="ui">Rename</span>, and <span class="ui">Remove</span> to be
+told about one again. Marking takes
+effect at once; it doesn't go through the candidate, and it changes nothing on the router besides this list.</p>
+<p>From the command line: <code>mucrouterctl notify</code> (status and the list),
+<code>sudo mucrouterctl notify known add MAC [NAME]</code>, <code>sudo mucrouterctl notify known remove MAC</code>,
+<code>sudo mucrouterctl notify test</code>.</p>
+<p>Related: <a href="clients.html#alerts">Clients</a>, <a href="addressing.html#reservations">Reservations</a>,
+<a href="troubleshooting.html">Troubleshooting</a>.</p>
+<footer class="pn"><a href="system.html">← System</a><a href="clients.html">Clients →</a></footer>
+</main>
+</div>
+</body>
+</html>

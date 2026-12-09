@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Troubleshooting · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><picture><source srcset="../muc.svg" media="(prefers-color-scheme: dark)"><img src="../muc-light.svg" alt="MUCrouter"></picture><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li>
+<li><a href="integrity.html">Integrity check</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Help › Troubleshooting</p>
+<h1 id="top">Troubleshooting</h1>
+
+<h2 id="cant-reach">I can't reach the admin pages</h2>
+<ul>
+  <li><strong>Is the device on a trusted network?</strong> From the IoT Wi-Fi the router refuses the admin pages
+    (and <code>home.arpa</code> names don't resolve there). Switch to the main Wi-Fi or the cable.</li>
+  <li><strong>A red banner "Can't reach the router since …"</strong>: the page lost contact, often for the same
+    reason. Its buttons don't work from here; nothing is wrong with the router. It updates once you are back on a
+    trusted network.</li>
+  <li><strong>The browser warns about the certificate</strong>: the device doesn't trust <em>MUC Root CA</em> yet,
+    or a new certificate authority was created. <a href="start.html#certificate">Import the root certificate</a>. If Firefox has no way to continue past
+    the warning, see the <a href="start.html#certificate">same section</a>.</li>
+  <li><strong>Right after an apply</strong>: if the change cut you off, wait for the countdown; the router
+    <a href="changes.html#rollback">rolls it back</a> by itself and you can connect again.</li>
+  <li><strong>The admin password is lost</strong>: on the router, <code>sudo mucrouterctl passwd</code> sets a new one.
+    Without SSH or a console: a <a href="system.html#factory-reset">factory reset</a> needs the password too, so
+    a keyboard and screen on the Pi and <code>sudo mucrouterctl factory-reset --yes</code> are the last resort.</li>
+  <li><strong>Nothing works at all</strong>: pull the router's power plug and plug it in again. If an apply was
+    waiting for confirmation, <a href="changes.html#bootguard">bootguard</a> undoes it during the boot.</li>
+</ul>
+
+<h2 id="no-internet">The internet is down</h2>
+<ol>
+  <li><a href="wan.html">WAN</a>: does the router have an IPv4 address from the provider? If not, check the
+    provider's box and the cable to the router's internet port.</li>
+  <li><a href="diagnostics.html#ping">Diagnostics → ping</a> an outside address (e.g. <code>9.9.9.9</code>), then a
+    name (e.g. <code>example.com</code>). Address works but name doesn't: DNS. Check the upstream servers on
+    <a href="dns.html#shared">DNS</a>.</li>
+  <li>Only some devices: check their <a href="firewall.html#groups">host group</a> and
+    <a href="clients.html">network</a>, and whether they are on the <a href="vpn.html">VPN</a>.</li>
+</ol>
+
+<h2 id="vpn">A device on the VPN has no internet</h2>
+<ol>
+  <li><a href="vpn.html#status">VPN → Status</a>: if the tunnel is <em>not working</em>, that is by design: devices on
+    the VPN are never sent around it. Is the internet itself up (other devices)?</li>
+  <li>Never a handshake: the configuration may have been deleted on the provider's page (the key is revoked), the
+    free plan's one connection may be in use elsewhere, or the server is down. Add a fresh configuration or choose
+    another server, and apply.</li>
+  <li>Pages load by address but not by name: the provider's DNS server doesn't answer through the tunnel; try another
+    server.</li>
+  <li>To get the device online without the VPN right now: remove it from <a href="vpn.html#devices">Devices on the
+    VPN</a> (or turn the VPN off) and apply.</li>
+</ol>
+
+<h2 id="blocked">A website or app doesn't work (blocked?)</h2>
+<ol>
+  <li><a href="diagnostics.html#dig">Diagnostics → dig</a> the name against the resolver the device uses (regular
+    for trusted networks, strict for IoT). <code>NXDOMAIN</code> while an outside resolver answers means a blocklist
+    has it.</li>
+  <li>Add the domain to an <a href="dns.html#allow">allow list</a>, then apply.</li>
+  <li>If the name resolves but the connection fails, look at <a href="drops.html">Drops</a> for the device's
+    address.</li>
+</ol>
+
+<h2 id="not-found">A device can't find the printer, NAS or TV</h2>
+<p>Finding devices across networks is <a href="discovery.html">Discovery</a>; connecting is the
+<a href="firewall.html#matrix">firewall</a>. An IoT device that should be visible from trusted networks needs a
+<a href="discovery.html#exceptions">discovery exception</a> and a <a href="addressing.html#reservations">reservation</a>.</p>
+
+<h2 id="apply-refused">Check apply says "apply would be refused"</h2>
+<p>The lines under the badge and the failed checks say why:</p>
+<table>
+  <tr><th>Message</th><th>What to do</th></tr>
+  <tr><td>errors in the configuration</td><td>Fix them on the page named in "where"; <a href="config.html#status">Config</a>
+    lists them.</td></tr>
+  <tr><td>lock-out risk</td><td>The change would cut off your own connection. Make it from another network, or change
+    it so your network keeps https/ssh. See <a href="changes.html#lockout">lock-out protection</a>.</td></tr>
+  <tr><td>VLAN names: FAILED</td><td>An adapter still holds the VLAN's name; unplug it. See
+    <a href="addressing.html#vlans">VLANs</a>.</td></tr>
+  <tr><td>Wi-Fi radios: … not present</td><td>The radio isn't plugged in, or (built-in) is switched off at boot. See
+    <a href="wifi.html#builtin">the built-in radio</a>.</td></tr>
+  <tr><td>HTTPS certificate: … can't certify</td><td>The new name is outside what the certificate authority may
+    certify. Choose a name under <code>home.arpa</code>, or <a href="system.html#new-ca">create a new authority</a>
+    first.</td></tr>
+  <tr id="drift"><td>live files: hand-edited</td><td>Someone edited a router file by hand since the last apply. The
+    apply won't silently undo that edit. If the configuration is right, tick
+    <a href="config.html#overwrite">Replace live files</a> on the Config page and apply; otherwise make the
+    change in the configuration first.</td></tr>
+  <tr><td>busy</td><td>Another apply is running, or an <a href="diagnostics.html#iperf3">iperf3 test</a> holds the
+    firewall port. Wait for it.</td></tr>
+</table>
+
+<h2 id="rolled-back">My change was rolled back</h2>
+<p>The banner says why: "not confirmed in time", "rolled back on request", or "step failed: …" with the step. The
+<a href="system.html#journal">Journal</a> has the details. Your edits are still in the candidate; fix and apply
+again, or <a href="config.html#discard">discard</a> them.</p>
+
+<h2 id="restarted">The router restarted by itself</h2>
+<p>A short <a href="dashboard.html#uptime">uptime</a> you didn't expect. Look at the Dashboard's <strong>throttled
+flags</strong> (power supply or heat), and the <a href="system.html#journal">Journal</a> around that time. Any change
+that wasn't confirmed was undone by <a href="changes.html#bootguard">bootguard</a>.</p>
+
+<h2 id="banner-lists">"The DNS blocklists haven't been updated…"</h2>
+<p>The nightly download failed or couldn't reach the download site. The lists in use keep working. Try
+<span class="ui">Update lists now</span> on <a href="dns.html#updates">DNS</a>; the red line there says what went
+wrong.</p>
+
+<h2 id="banner-cert">"The HTTPS certificate…" banner</h2>
+<p>See <a href="system.html#certificate">System → HTTPS certificate</a>: renew the certificate, or replace the
+authority when asked to. Renewing needs nothing on your devices; a new authority does.</p>
+<footer class="pn"><a href="diagnostics.html">← Diagnostics</a><a href="integrity.html">Integrity check →</a></footer>
+</main>
+</div>
+</body>
+</html>
