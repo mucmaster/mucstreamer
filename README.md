@@ -11,6 +11,8 @@ and its Android app.
 
 How to build and install everything: [BUILDING.md](BUILDING.md).
 
+Licence: the code is MIT ([LICENSE](LICENSE)). The MUC name and logos are not; see [NOTICE.md](NOTICE.md).
+
 ## How it works
 
 1. At boot the Pi scans for its saved Wi-Fi networks. If none is in range, setup opens straight away. If some are, it tries each one once, strongest first, and opens setup as soon as they have all failed (30 seconds at most). If one connects, the service exits and Bluetooth setup never opens.
