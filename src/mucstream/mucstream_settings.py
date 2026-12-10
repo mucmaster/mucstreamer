@@ -183,12 +183,18 @@ def set_qobuz_connect(on):
         raise ValueError("qobuz-proxy did not start")
 
 
+def qobuz_proxy_port():
+    """qobuz-proxy's web port (its sign-in page), or None."""
+    m = re.search(r"^\s*http_port:\s*(\d+)", _read(QOBUZ_PROXY_CONF), re.M)
+    return int(m.group(1)) if m else None
+
+
 def qobuz_connect():
-    """{installed, on, signedIn} for the app's QOBUZ CONNECT row."""
+    """{installed, on, signedIn, port} for the app's QOBUZ CONNECT row; port serves qobuz-proxy's sign-in."""
     if not _installed("qobuz-proxy"):
-        return {"installed": False, "on": False, "signedIn": False}
+        return {"installed": False, "on": False, "signedIn": False, "port": None}
     return {"installed": True, "on": _active("qobuz-proxy"),
-            "signedIn": os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json")}
+            "signedIn": os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json"), "port": qobuz_proxy_port()}
 
 
 # ------------------------------------------------------------------- all
@@ -198,9 +204,7 @@ def get():
            "rebootNeeded": os.path.exists(REBOOT_FLAG)}
     for key, unit in TOGGLES.items():
         out[key] = _on(key) if _installed(unit) else None
-    qp = _read(QOBUZ_PROXY_CONF)
-    m = re.search(r"^\s*http_port:\s*(\d+)", qp, re.M)
-    out["qobuzConnectPort"] = int(m.group(1)) if m else None
+    out["qobuzConnectPort"] = qobuz_proxy_port()
     out["qobuzConnectSignedIn"] = os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json")
     return out
 

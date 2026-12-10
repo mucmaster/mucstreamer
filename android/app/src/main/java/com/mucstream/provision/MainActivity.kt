@@ -1010,7 +1010,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
             kotlinx.coroutines.delay(4_000)
             if (r.online[name]?.paired == true) {
                 r.refresh(name)
-                if (r.qobuzSignedIn == false) r.loadQobuz(name)
+                // Sign-ins can change elsewhere (web settings, qobuz-proxy's page): keep both rows current.
+                r.loadQobuz(name); r.loadQobuzConnect(name, reset = false)
             }
         }
     }
@@ -1179,11 +1180,12 @@ private fun ControlScreen(p: Provisioner, name: String) {
                             Text("QOBUZ", style = Caps)
                             if (signedIn) Text("SIGN OUT", style = Caps,
                                 modifier = Modifier.clickable(enabled = !r.busy) { r.signOutQobuz(name) })
-                            else if (r.qobuzLink.isNotEmpty()) Text("SIGN IN", style = Caps.copy(color = Brass),
+                            // Always offered when signed out; without a link it says why.
+                            else Text("SIGN IN", style = Caps.copy(color = Brass),
                                 modifier = Modifier.clickable {
-                                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.qobuzLink))) }
+                                    if (r.qobuzLink.isEmpty()) r.qobuzSignInUnavailable(name)
+                                    else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.qobuzLink))) }
                                 })
-                            else if (r.qobuzUnavailable.isNotEmpty()) Text(r.qobuzUnavailable.uppercase(), style = Caps.copy(color = Muted))
                         }
                         if (signedIn) Panel { InfoRow("Signed in", "", dot = Live) }
                     }
@@ -1199,6 +1201,14 @@ private fun ControlScreen(p: Provisioner, name: String) {
                         }
                         if (on) Panel { InfoRow("On until reboot", "", dot = Live) }
                         else Text(QOBUZ_UNOFFICIAL, style = Body.copy(fontSize = 12.sp, color = Muted))
+                        // Signed out on qobuz-proxy's own page: its page is where to sign in again.
+                        if (on && r.qobuzConnectSignIn.isNotEmpty()) Row(Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Signed out", style = Body.copy(fontSize = 14.sp, color = Muted))
+                            Text("SIGN IN", style = Caps.copy(color = Brass), modifier = Modifier.clickable {
+                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.qobuzConnectSignIn))) }
+                            })
+                        }
                     }
                 }
 

@@ -70,6 +70,24 @@ class QobuzSignIn(unittest.TestCase):
         self.assertEqual(music.qobuz_app_id(), "987654321")
         self.assertEqual(ok.calls, 1)
 
+    def test_one_scrape_at_a_time(self):
+        """The app asks every few seconds; a slow scrape must not start more scrapes beside it."""
+        import threading
+        import time
+        ok = Scrape("987654321\n")
+
+        def slow(*a, **kw):
+            time.sleep(0.2)
+            return ok(*a, **kw)
+        music.subprocess.run = slow
+        threads = [threading.Thread(target=music.qobuz_app_id) for _ in range(5)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(ok.calls, 1)
+        self.assertEqual(music.qobuz_app_id(), "987654321")
+
     def test_no_plugin(self):
         music.QOBUZ_PLUGIN = os.path.join(self.tmp.name, "missing")
         self.assertEqual(music.qobuz_status("192.0.2.10"), {"signedIn": False, "link": "", "unavailable": ""})
