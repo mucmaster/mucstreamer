@@ -1,5 +1,10 @@
 mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
 
+  * App: QOBUZ always offers SIGN IN when signed out (it was hidden when
+    the streamer had no sign-in link yet); QOBUZ CONNECT offers SIGN IN
+    (qobuz-proxy's own page) when it is on but signed out. Both rows
+    refresh while the status page is open. /qobuzconnect reports the
+    port of qobuz-proxy's page; the Qobuz app-id scrape runs one at a time.
   * Ship /usr/share/mucstreamer/muc-state (paths an install may change,
     to back up first) and /usr/lib/mucstreamer/muc-check (read-only health
     check after an install), and muc-project.conf for build tooling.

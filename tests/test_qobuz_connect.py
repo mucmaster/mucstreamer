@@ -35,12 +35,13 @@ class FakeSystemd:
 class QobuzConnect(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_PROXY_DIR
+        self.saved = st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_PROXY_DIR, st.QOBUZ_PROXY_CONF
         st.QOBUZ_CONNECT_FLAG = os.path.join(self.tmp.name, "run", "qobuz-connect")
         st.QOBUZ_PROXY_DIR = self.tmp.name
+        st.QOBUZ_PROXY_CONF = os.path.join(self.tmp.name, "config.yaml")
 
     def tearDown(self):
-        st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_PROXY_DIR = self.saved
+        st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_PROXY_DIR, st.QOBUZ_PROXY_CONF = self.saved
         self.tmp.cleanup()
 
     def fake(self, **kw):
@@ -54,7 +55,7 @@ class QobuzConnect(unittest.TestCase):
         self.assertIn(("start", "qobuz-proxy"), sd.calls)
         self.assertIn(("reset-failed", "qobuz-proxy"), sd.calls)
         self.assertFalse([c for c in sd.calls if c[0] in ("enable", "disable")])
-        self.assertEqual(st.qobuz_connect(), {"installed": True, "on": True, "signedIn": False})
+        self.assertEqual(st.qobuz_connect(), {"installed": True, "on": True, "signedIn": False, "port": None})
 
     def test_off_stops_and_removes_flag(self):
         sd = self.fake(active=True)
@@ -85,7 +86,7 @@ class QobuzConnect(unittest.TestCase):
 
     def test_not_installed(self):
         self.fake(installed=False)
-        self.assertEqual(st.qobuz_connect(), {"installed": False, "on": False, "signedIn": False})
+        self.assertEqual(st.qobuz_connect(), {"installed": False, "on": False, "signedIn": False, "port": None})
         with self.assertRaises(ValueError):
             st.set_toggle("qobuzConnect", True)
 
@@ -93,6 +94,14 @@ class QobuzConnect(unittest.TestCase):
         self.fake(active=True)
         open(os.path.join(self.tmp.name, "credentials.json"), "w").close()
         self.assertTrue(st.qobuz_connect()["signedIn"])
+
+    def test_sign_in_port(self):
+        """The app opens qobuz-proxy's own page on this port to sign in after a sign-out there."""
+        self.fake(active=True)
+        with open(st.QOBUZ_PROXY_CONF, "w") as f:
+            f.write("qobuz:\n  max_quality: 27\nserver:\n  http_port: 8689\n")
+        self.assertEqual(st.qobuz_connect()["port"], 8689)
+        self.assertEqual(st.get()["qobuzConnectPort"], 8689)
 
 
 if __name__ == "__main__":

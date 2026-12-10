@@ -409,9 +409,10 @@ class Remote(context: Context, private val store: StreamerStore) {
 
     fun loadQobuz(name: String) = get(name, "/qobuz") { body ->
         val j = JSONObject(body)
-        qobuzSignedIn = j.optBoolean("signedIn")
         qobuzLink = j.optString("link")
         qobuzUnavailable = j.optString("unavailable")
+        // Signed out with neither a link nor a reason: Qobuz isn't installed there, so no row.
+        qobuzSignedIn = j.optBoolean("signedIn").takeIf { it || qobuzLink.isNotEmpty() || qobuzUnavailable.isNotEmpty() }
     }
 
     /**
@@ -420,16 +421,22 @@ class Remote(context: Context, private val store: StreamerStore) {
      * demand: off after every reboot, since each start is a Qobuz sign-in.
      */
     var qobuzConnect by mutableStateOf<Boolean?>(null); private set
+    /** qobuz-proxy's own sign-in page while it is on but signed out (e.g. after its Logout), or "". */
+    var qobuzConnectSignIn by mutableStateOf(""); private set
 
-    /** Silent: an older streamer answers 404 and simply gets no row. */
-    fun loadQobuzConnect(name: String) {
-        qobuzConnect = null
+    /** Silent: an older streamer answers 404 and simply gets no row. [reset] clears the row first (page opened). */
+    fun loadQobuzConnect(name: String, reset: Boolean = true) {
+        if (reset) { qobuzConnect = null; qobuzConnectSignIn = "" }
         val o = online[name] ?: return
         io.execute {
             val (rc, body) = call(o, "GET", "/qobuzconnect")
-            val on = if (rc == 200) runCatching { JSONObject(body) }.getOrNull()
-                ?.takeIf { it.optBoolean("installed") }?.optBoolean("on") else null
-            main.post { qobuzConnect = on }
+            val j = if (rc == 200) runCatching { JSONObject(body) }.getOrNull()?.takeIf { it.optBoolean("installed") } else null
+            val on = j?.optBoolean("on")
+            // Older streamers don't send the port; qobuz-proxy's default is 8689.
+            val port = j?.optInt("port", 0)?.takeIf { it > 0 } ?: 8689
+            val host = o.host.hostAddress.orEmpty().let { if (':' in it) "[${it.substringBefore('%')}]" else it }
+            val link = if (j != null && on == true && j.has("signedIn") && !j.optBoolean("signedIn")) "http://$host:$port/" else ""
+            main.post { if (rc == 200 || rc == 404 || reset) { qobuzConnect = on; qobuzConnectSignIn = link } }
         }
     }
 
@@ -439,6 +446,12 @@ class Remote(context: Context, private val store: StreamerStore) {
     /** Forgets the streamer's Qobuz login; it restarts upmpdcli. */
     fun signOutQobuz(name: String) = post(name, "/qobuz", JSONObject().put("signOut", true)) {
         qobuzSignedIn = false
+        loadQobuz(name)
+    }
+
+    /** SIGN IN with no link yet: the streamer couldn't make one; say why and ask again. */
+    fun qobuzSignInUnavailable(name: String) {
+        say(name, qobuzUnavailable.ifEmpty { "Qobuz sign-in unavailable" })
         loadQobuz(name)
     }
 

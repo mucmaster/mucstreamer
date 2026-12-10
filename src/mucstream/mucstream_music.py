@@ -499,6 +499,7 @@ QOBUZ_DIR = "/var/cache/upmpdcli/qobuz"
 QOBUZ_TOKEN = QOBUZ_DIR + "/config"
 QOBUZ_UNAVAILABLE = "Qobuz sign-in unavailable"
 _qobuz_app = {"id": None, "at": 0.0}
+_qobuz_app_lock = threading.Lock()   # one scrape at a time; the app asks every few seconds
 
 
 def qobuz_signed_in():
@@ -519,6 +520,11 @@ def qobuz_app_id():
     """The app id the plugin's sign-in uses, which the plugin scrapes from play.qobuz.com; cached for
     6 hours. MUCstreamer carries no built-in id: if the scrape fails this is "" (tried again in 5 minutes)
     and sign-in is unavailable."""
+    with _qobuz_app_lock:
+        return _qobuz_app_id()
+
+
+def _qobuz_app_id():
     if time.time() - _qobuz_app["at"] < (6 * 3600 if _qobuz_app["id"] else 300):
         return _qobuz_app["id"] or ""
     code = ("import sys; sys.path[:0] = [%r, %r]; from api.bundle import Bundle; print(Bundle().get_app_id())"
