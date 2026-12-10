@@ -18,7 +18,8 @@ Endpoints (JSON):
     POST /pair/code -> {code, expires}: a one-time code (5 minutes) for adding
                     another phone ("Add a phone" in the app)
     GET  /status    -> name, ssid, addresses, uptime, temperature, power,
-                       disk, services, version
+                       disk, services, version, output ("spdif", "analog" or
+                       "": the sound card's output, for the app's model mark)
     POST /net/start, POST /net/stop  start or stop network sampling for this
                        phone (it also stops 15 s after the phone's last GET /net)
     GET  /net?after=N -> {seq, interval, samples}: 1 s network samples, up to
@@ -297,6 +298,7 @@ class Handler(BaseHTTPRequestHandler):
                 "name": socket.gethostname(), "ssid": current_ssid(), "addresses": addresses(),
                 "uptime": uptime(), "temperature": temperature(), "power": power(),
                 "disk": disk(), "services": services(), "version": bundle_version(), "build": build_info(),
+                "output": mucstream_music.output_kind(),
             })
         if route == ("GET", "/output"):
             return self.reply(200, mucstream_music.card_output())
