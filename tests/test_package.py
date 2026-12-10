@@ -259,6 +259,40 @@ class PackageFiles(unittest.TestCase):
         self.assertNotIn("DROPBOX_APP_KEY:", ci)   # published APKs carry no Dropbox key
 
 
+class DeployFiles(unittest.TestCase):
+    """deploy/muc-state lists every path the install may change, so a deploy tool can back it up."""
+
+    def state(self):
+        with open(os.path.join(SRC, "deploy", "muc-state"), encoding="utf-8") as f:
+            return [l.strip() for l in f if l.strip() and not l.startswith("#")]
+
+    def test_state_paths_are_safe(self):
+        """Plain absolute paths only: a deploy tool may refuse anything else."""
+        paths = self.state()
+        self.assertEqual(len(paths), len(set(paths)))
+        for p in paths:
+            self.assertRegex(p, r"^/[A-Za-z0-9_.+@/-]+$")
+
+    def test_install_paths_are_listed(self):
+        """Every /etc, /var or /boot path named by the maintainer scripts or the music module (configure-audio)."""
+        listed = self.state()
+        ignore = {"/boot/config.txt",              # the pre-bookworm location, not on trixie
+                  "/etc/systemd/system",           # preinst's unit folder; the unit files are listed
+                  "/etc/upmpdcli.conf-dist"}       # upmpdcli's untouched copy, only read
+        for name in ("debian/mucstreamer.preinst", "debian/mucstreamer.postinst",
+                     "src/mucstream/mucstream_music.py", "src/mucstream/mucstream_svcconf.py"):
+            with open(os.path.join(SRC, name), encoding="utf-8") as f:
+                text = f.read()
+            for p in set(re.findall(r"/(?:etc|var|boot)/[A-Za-z0-9_./-]+", text)):
+                p = p.rstrip("/.")
+                if p in ignore:
+                    continue
+                self.assertTrue(any(p == l or p.startswith(l + "/") for l in listed), f"{p} ({name})")
+
+    def test_check_compiles(self):
+        with tempfile.TemporaryDirectory() as d:
+            py_compile.compile(os.path.join(SRC, "deploy", "muc-check"), cfile=os.path.join(d, "c"), doraise=True)
+
 
 if __name__ == "__main__":
     unittest.main()

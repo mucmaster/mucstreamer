@@ -47,6 +47,10 @@ install_data('systemd/mucstream.sysusers', rename : 'mucstream.conf',
   install_dir : get_option('prefix') / 'lib/sysusers.d')
 install_data('systemd/mucstream.tmpfiles', rename : 'mucstream.conf',
   install_dir : get_option('prefix') / 'lib/tmpfiles.d')
+# For a deploy tool: what an install may change (back it up first), and a read-only health check.
+install_data('deploy/muc-state', install_dir : get_option('datadir') / 'mucstreamer')
+install_data('deploy/muc-check', install_dir : get_option('prefix') / 'lib/mucstreamer',
+  install_mode : 'rwxr-xr-x')
 # Files for other programs: avahi only reads /etc; NetworkManager also reads /usr/lib.
 install_data('conf/avahi/mucstream.service', install_dir : get_option('sysconfdir') / 'avahi/services')
 install_data('conf/NetworkManager/mucstream-wifi-powersave.conf',

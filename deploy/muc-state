@@ -1,0 +1,33 @@
+# MUCstreamer: what installing or upgrading the package may change, for a deploy tool to back up
+# first. One absolute path per line (a file or a folder); lines starting with # and blank lines are
+# ignored; a path that doesn't exist on the Pi is skipped. Installed as /usr/share/mucstreamer/muc-state.
+# tests/test_package.py checks that every path the maintainer scripts and configure-audio name is here.
+
+# MUCstreamer's own state and settings (kept, never shipped): includes settings.json and the generated
+# mpd.conf and upmpdcli.conf (and raspotify.env from older versions, which postinst removes)
+/var/lib/mucstream
+/etc/mucstream
+
+# Edited in place by postinst (BlueZ keys) and configure-audio
+/etc/bluetooth/main.conf
+/boot/firmware/config.txt
+/var/lib/alsa/asound.state
+/var/cache/upmpdcli/qobuz
+/var/lib/qobuz-proxy/config.yaml
+
+# The distributions' files: only read now (the base of MUCstreamer's own), but 1.28 and older edited them,
+# and the first install carries those edits into settings.json
+/etc/mpd.conf
+/etc/upmpdcli.conf
+
+# The avahi file (a conffile of this package)
+/etc/avahi/services/mucstream.service
+
+# Removed on the first install over the old hand install (preinst, postinst)
+/etc/systemd/system/mucstream-provision.service
+/etc/systemd/system/mucstream-control.service
+/etc/systemd/system/mucstream-wifiwatch.service
+/etc/systemd/system/mucstream-web.service
+/etc/systemd/system/mpd.service.d
+/etc/NetworkManager/conf.d/mucstream-wifi-powersave.conf
+/etc/mucstream-provision.conf
