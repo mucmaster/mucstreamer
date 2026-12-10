@@ -10,6 +10,12 @@ flow" or adb (`adb install mucstreamer-X.Y.Z.apk`) to install apps from unverifi
 developer verification rolls out beyond the first countries
 ([Android developer verification](https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together)).
 
+Get the APK from the [Releases](https://github.com/mucmaster/mucstreamer/releases) page, or build your own
+(`BUILDING.md`). Android updates an app only with an APK signed by the same key, so keep to one source:
+later releases install over a release, and your own builds over your own builds. To switch, uninstall
+first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
+each streamer again. The released APK has no Dropbox; for Dropbox, build your own with your Dropbox app key.
+
 ## Start screen
 
 <!-- screenshot: user-guide/start.png -->
