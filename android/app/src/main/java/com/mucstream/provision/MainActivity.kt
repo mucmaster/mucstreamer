@@ -212,19 +212,9 @@ fun App(p: Provisioner) {
 // --------------------------------------------------------------- pieces
 
 @Composable
-private fun Logo(large: Boolean, subtitle: Boolean = true, title: String = "MUCstreamer Setup") {
+private fun Logo(large: Boolean, subtitle: Boolean = true, title: String = "MUCstreamer Setup", kind: MarkKind = MarkKind.Generic) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (large) 10.dp else 4.dp)) {
-        Text(
-            "MUC",
-            style = TextStyle(
-                fontFamily = ArchivoBlack, color = LogoRed,
-                fontSize = if (large) 64.sp else 26.sp, letterSpacing = if (large) 6.sp else 3.sp,
-                lineHeight = if (large) 64.sp else 26.sp,
-            ),
-        )
-        // The app icon's bits-to-wave, gently moving, under the logo.
-        if (large) LiveWave(true, Modifier.padding(top = 12.dp), width = 150.dp, height = 28.dp,
-            line = 1.6.dp, color = Brass, label = "", cycles = 6.5f, longTail = true)
+        MucMark(kind, width = if (large) 220.dp else 76.dp)
         if (subtitle) Text(
             title,
             style = Body.copy(
@@ -235,114 +225,15 @@ private fun Logo(large: Boolean, subtitle: Boolean = true, title: String = "MUCs
     }
 }
 
-/** The MUCstreamer mark, small: red MUC over the brass bits-to-wave, moving while music plays. */
+/** The streamer's mark, small; its burst moves while music plays. */
 @Composable
-internal fun StreamerMark(playing: Boolean) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(
-            "MUC",
-            style = TextStyle(
-                fontFamily = ArchivoBlack, color = LogoRed,
-                fontSize = 13.sp, letterSpacing = 1.5.sp, lineHeight = 13.sp,
-            ),
-        )
-        LiveWave(true, width = 32.dp, height = 7.dp, line = 1.1.dp, color = Brass, label = "",
-            cycles = 6.5f, longTail = true, moving = playing)
-    }
+internal fun StreamerMark(playing: Boolean, kind: MarkKind = MarkKind.Generic) {
+    MucMark(kind, width = 40.dp, moving = playing, label = "")
 }
 
 @Composable
 private fun Dot(color: Color = Brass) {
     Box(Modifier.size(8.dp).background(color, CircleShape))
-}
-
-/**
- * Online indicator echoing the app icon: a few bits turning into a wave that
- * drifts slowly while the streamer is reachable; a flat dim line when not.
- */
-@Composable
-internal fun LiveWave(
-    live: Boolean, modifier: Modifier = Modifier,
-    width: androidx.compose.ui.unit.Dp = 28.dp, height: androidx.compose.ui.unit.Dp = 12.dp,
-    line: androidx.compose.ui.unit.Dp = 1.4.dp, color: Color = Live, label: String? = null,
-    cycles: Float = 3f, longTail: Boolean = false, moving: Boolean = live,
-) {
-    val phase = if (moving) {
-        val t = rememberInfiniteTransition(label = "wave")
-        t.animateFloat(0f, (2 * Math.PI).toFloat(),
-            infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "phase").value
-    } else 0f
-    Canvas(modifier.size(width = width, height = height).semantics {
-        contentDescription = label ?: if (live) "Online" else "Offline"
-    }) {
-        val w = size.width; val h = size.height; val mid = h / 2
-        val stroke = Stroke(width = line.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        if (!live) {
-            drawLine(LineStrong, Offset(0f, mid), Offset(w, mid), strokeWidth = stroke.width, cap = StrokeCap.Round)
-            return@Canvas
-        }
-        if (longTail) {
-            // Same shape as the launcher icon: low square-wave bits, then a sound wave
-            // that opens about 2.8x taller and settles to a sustained tail.
-            val waveAmp = h * 0.46f
-            val bitAmp = waveAmp / 2.8f
-            val bits = intArrayOf(1, 0, 1, 1, 0, 1, 0, 0, 1, 1)
-            val bitsEnd = w * 0.35f
-            val bw = bitsEnd / bits.size
-            fun ss(a: Float, b: Float, t: Float): Float {
-                val u = ((t - a) / (b - a)).coerceIn(0f, 1f); return u * u * (3 - 2 * u)
-            }
-            fun env(t: Float): Float {
-                if (t < 0.02f) return kotlin.math.sin(t / 0.02f * Math.PI.toFloat() / 2)
-                if (t > 0.93f) return 0.30f * kotlin.math.cos((t - 0.93f) / 0.07f * Math.PI.toFloat() / 2)
-                return 1f - 0.22f * ss(0.02f, 0.35f, t) - 0.30f * ss(0.33f, 0.55f, t) - 0.18f * ss(0.53f, 0.68f, t)
-            }
-            val path = Path().apply {
-                moveTo(0f, mid)
-                bits.forEachIndexed { k, b ->
-                    val lv = bitAmp * (0.75f + 0.25f * kotlin.math.sin(phase + k * 2.1f))
-                    val y = if (b == 1) mid - lv else mid + lv
-                    lineTo(k * bw, y); lineTo((k + 1) * bw, y)
-                }
-                lineTo(bitsEnd, mid)
-                val steps = 160
-                for (i in 0..steps) {
-                    val f = i / steps.toFloat()
-                    val x = bitsEnd + f * (w - bitsEnd)
-                    val m = 1f + 0.1f * kotlin.math.sin(2f * Math.PI.toFloat() * 4.2f * f + 2.2f)
-                    val y = mid - waveAmp * env(f) * m * kotlin.math.sin(f * cycles * Math.PI.toFloat() * 2f - phase)
-                    lineTo(x, y)
-                }
-            }
-            drawPath(path, color, style = stroke)
-            return@Canvas
-        }
-        val amp = h * 0.38f
-        val bitsEnd = w * (if (longTail) 0.22f else 0.34f)
-        val bit = bitsEnd / 3
-        // Each bit's height breathes slowly, out of step with its neighbours.
-        fun level(k: Int) = amp * (0.7f + 0.3f * kotlin.math.sin(phase + k * 2.1f))
-        val b0 = mid - level(0); val b1 = mid + level(1); val b2 = mid - level(2)
-        val path = Path().apply {
-            // bits 1 0 1
-            moveTo(0f, b0)
-            lineTo(bit, b0); lineTo(bit, b1)
-            lineTo(2 * bit, b1); lineTo(2 * bit, b2)
-            lineTo(bitsEnd, b2); lineTo(bitsEnd, mid)
-            // wave: eases from full height down to a sustained level
-            val steps = 40
-            for (i in 0..steps) {
-                val f = i / steps.toFloat()
-                val x = bitsEnd + f * (w - bitsEnd)
-                // Diminuendo then sustain; the long tail fades further, more slowly.
-                val env = if (longTail) 1f - 0.8f * kotlin.math.sqrt(f)
-                    else 1f - 0.45f * kotlin.math.min(1f, f * 1.6f)
-                val y = mid - amp * env * kotlin.math.sin(f * cycles * Math.PI.toFloat() * 2f - phase)
-                lineTo(x, y)
-            }
-        }
-        drawPath(path, color, style = stroke)
-    }
 }
 
 @Composable
@@ -1045,7 +936,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
             IconButton(onClick = close, modifier = Modifier.semantics { contentDescription = "Back" }) {
                 Chevron(color = Ink, back = true)
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Logo(large = false, title = " ") }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Logo(large = false, title = " ", kind = markKind(o?.status?.optString("output"))) }
             PowerButton(name, on = o?.paired == true && r.powerAction[name] == null) { r.command(name, "shutdown") }
         }
 
