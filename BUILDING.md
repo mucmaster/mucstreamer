@@ -139,7 +139,7 @@ Build settings, all optional, as environment variables:
 
 | Variable | Meaning |
 | --- | --- |
-| `SIGNING_KEYSTORE`, `SIGNING_PASSWORD`, `SIGNING_ALIAS` | your release keystore (alias defaults to `mucstream`). Without them the APK is signed with the debug key, which won't install over an APK signed with another key. |
+| `SIGNING_KEYSTORE`, `SIGNING_PASSWORD`, `SIGNING_ALIAS` | your release keystore (alias defaults to `mucstream`). Without them the APK is signed with the debug key, which won't install over an APK signed with another key. Keep your keystore and its password safe: every update must be signed with it, and losing it means uninstalling (which deletes the phone's pairings) to install a newer build. |
 | `DROPBOX_APP_KEY` (or `-PdropboxAppKey=`) | the App key of your own Dropbox app, for Dropbox in the Library. Without it everything else works and the Library has no Dropbox entry. |
 
 **Dropbox app.** Create one in the [Dropbox App Console](https://www.dropbox.com/developers/apps): Scoped
