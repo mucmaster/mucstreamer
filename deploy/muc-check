@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+"""Is MUCstreamer healthy? Read-only, needs no root: for a deploy tool to run after an install.
+
+Checks that the services that must run are active, that setup is enabled for the next boot, that the
+control service (HTTPS, port 47120) and the web settings (HTTPS, port 443) answer, that mpd and upmpdcli
+read MUCstreamer's own files in /etc/mucstream, that raspotify (no longer used) isn't running, and that mpd's has no mixer, ReplayGain or
+normalisation. An HTTP answer of any
+status counts: /status needs a paired phone's certificate, so without one the control service answers 401.
+Prints one line per check; exit 0 = healthy, 1 = something failed.
+Installed as /usr/lib/mucstreamer/muc-check.
+"""
+import http.client
+import os
+import ssl
+import subprocess
+import sys
+
+ACTIVE = ["mucstream-control.service", "mucstream-wifiwatch.service", "mucstream-web.service",
+          "mucstream-display.service",   # active with or without a screen (it waits for one)
+          "mpd.service", "upmpdcli.service"]
+ENABLED = ["mucstream-provision.service"]   # runs once at boot, so it isn't active later
+HTTPS = [("control", 47120, "/status"), ("web settings", 443, "/")]
+# The services read MUCstreamer's own files (the package's drop-ins), and mpd's says no processing.
+READS = [("mpd.service", "ExecStart", "/etc/mucstream/mpd.conf"),
+         ("upmpdcli.service", "ExecStart", "/etc/mucstream/upmpdcli.conf")]
+# No longer part of MUCstreamer; postinst stops and disables it (stock settings would process the sound).
+INACTIVE = ["raspotify.service"]
+MPD_MUST = ['mixer_type  "none"', 'replaygain              "off"', 'volume_normalization    "no"']
+
+
+def systemctl(verb, unit):
+    r = subprocess.run(["systemctl", verb, unit], capture_output=True, text=True)
+    return r.returncode == 0, r.stdout.strip() or r.stderr.strip()
+
+
+def answers(port, path):
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE   # the streamer's own CA; only "does it answer" is checked here
+    c = http.client.HTTPSConnection("localhost", port, timeout=5, context=ctx)
+    try:
+        c.request("GET", path)
+        return True, f"HTTP {c.getresponse().status}"
+    except (OSError, http.client.HTTPException) as e:
+        return False, str(e) or type(e).__name__
+    finally:
+        c.close()
+
+
+def reads(unit, prop, path):
+    r = subprocess.run(["systemctl", "show", "-p", prop, "--value", unit], capture_output=True, text=True)
+    return path in r.stdout and os.path.exists(path), f"{prop} {'has' if path in r.stdout else 'lacks'} {path}"
+
+
+def mpd_unprocessed():
+    try:
+        with open("/etc/mucstream/mpd.conf") as f:
+            text = f.read()
+    except OSError as e:
+        return False, str(e)
+    missing = [m.split()[0] for m in MPD_MUST if m not in text]
+    return not missing, "missing " + ", ".join(missing) if missing else "no mixer, ReplayGain or normalisation"
+
+
+def main():
+    ok = True
+    checks = [(f"{u} active", lambda u=u: systemctl("is-active", u)) for u in ACTIVE]
+    checks += [(f"{u} enabled", lambda u=u: systemctl("is-enabled", u)) for u in ENABLED]
+    checks += [(f"{u} not running", lambda u=u: (lambda a: (not a[0], a[1] or "inactive"))(systemctl("is-active", u)))
+               for u in INACTIVE]
+    checks += [(f"{name} answers on {port}", lambda p=port, q=path: answers(p, q)) for name, port, path in HTTPS]
+    checks += [(f"{u} reads MUCstreamer's file", lambda u=u, p=p, f=f: reads(u, p, f)) for u, p, f in READS]
+    checks += [("mpd config preserves the format", mpd_unprocessed)]
+    for label, check in checks:
+        good, detail = check()
+        ok &= good
+        print(f"{'OK  ' if good else 'FAIL'} {label} ({detail})")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

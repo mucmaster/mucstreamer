@@ -120,6 +120,8 @@ and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d
 | `data/phrases` | `/usr/share/mucstream/phrases` (what the HDMI screen's bits spell; `/etc/mucstream/phrases` overrides it) |
 | `systemd/` | `/usr/lib/systemd/system/` (5 units, drop-ins for mpd, upmpdcli and qobuz-proxy), sysusers.d, tmpfiles.d |
 | `conf/` | `/etc/avahi/services/mucstream.service`, `/usr/lib/NetworkManager/conf.d/` |
+| `deploy/` | `/usr/share/mucstreamer/muc-state` (paths an install may change: back them up first), `/usr/lib/mucstreamer/muc-check` (read-only health check after an install; exit 0 = healthy) |
+| `muc-project.conf` | not installed: the project name and build root (Debian 13 arm64), for build tooling |
 | `scripts/` | not installed: `version.py` (the version), `build-deb.sh` |
 | `packaging/qobuz-proxy/` | not installed: packaging for qobuz-proxy |
 | `android/` | not packaged: the Android app |
@@ -128,6 +130,10 @@ and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d
 
 Requirements: JDK 17 and the Android SDK with platform 36 (Android Studio provides both), and a clone with
 its release tags.
+
+Note: in SDK command-line tools 24.0, `sdkmanager` runs Google's Android CLI, which records usage data
+for Google. Google describes what it collects, and how to turn it off, under "Data collected" in
+[Android CLI](https://developer.android.com/tools/agents/android-cli).
 
 ```sh
 cd android
