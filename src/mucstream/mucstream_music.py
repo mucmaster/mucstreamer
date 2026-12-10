@@ -337,6 +337,43 @@ BOOT_CONFIG = next((p for p in ("/boot/firmware/config.txt", "/boot/config.txt")
 CARD = "hw:CARD=sndrpihifiberry,DEV=0"
 
 
+def _output_of(name):
+    """"spdif" for a HiFiBerry Digi board, "analog" for a DAC board, "" for anything else."""
+    name = name.lower()
+    if "digi" in name:
+        return "spdif"
+    if "dac" in name:
+        return "analog"
+    return ""
+
+
+def output_kind(hat_dir="/proc/device-tree/hat", config=None):
+    """What the streamer's sound card puts out, for the app's model mark: "spdif", "analog" or "".
+    From the board's ID chip (product "Digi2 Pro", "DAC+"...) if the firmware read one,
+    else from config.txt's hifiberry overlay line (e.g. hifiberry-digi-pro, hifiberry-dacplus)."""
+    try:
+        with open(os.path.join(hat_dir, "vendor")) as f:
+            vendor = f.read().strip("\0 \n").lower()
+        with open(os.path.join(hat_dir, "product")) as f:
+            product = f.read().strip("\0 \n")
+        if "hifiberry" in vendor and _output_of(product):
+            return _output_of(product)
+    except OSError:
+        pass
+    try:
+        with open(config or BOOT_CONFIG) as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return ""
+    for line in lines:
+        bare = line.split("#", 1)[0].strip()
+        if bare.startswith("dtoverlay=hifiberry"):
+            kind = _output_of(bare.split("=", 1)[1].split(",", 1)[0])
+            if kind:
+                return kind
+    return ""
+
+
 def configure_board():
     """The HiFiBerry as the only sound card (mpd's side is in mucstream_svcconf).
     Without an overlay line or a HiFiBerry ID chip, sets up the Digi+ Pro /

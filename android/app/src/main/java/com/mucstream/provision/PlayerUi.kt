@@ -127,7 +127,7 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
                 }
             }
             Box(Modifier.size(40.dp).clickable(onClick = onStatus).semantics { contentDescription = "Streamer" },
-                contentAlignment = Alignment.Center) { StreamerMark(music.playing) }
+                contentAlignment = Alignment.Center) { StreamerMark(music.playing, markKind(r.online[name]?.status?.optString("output"))) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {

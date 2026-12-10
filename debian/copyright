@@ -5,7 +5,16 @@ Files: *
 Copyright: 2026 the MUCstreamer authors
 License: Expat
 
-Files: www/fonts/inter_* android/app/src/main/res/font/inter_*
+Files: www/logo.svg www/logo-mark.svg docs/assets/* docs/router-manual/logo.webp docs/router-manual/favicon.png
+ android/app/src/main/res/drawable/ic_launcher_foreground.xml
+ android/app/src/main/res/drawable/ic_launcher_monochrome.xml
+ android/app/src/main/java/com/mucstream/provision/MucShapes.kt
+Copyright: 2026 MUC
+License: MUC-brand
+ The MUC name and brand assets are not covered by the MIT License. All rights reserved;
+ see NOTICE.md.
+
+Files: www/fonts/inter_* android/app/src/main/res/font/inter_* docs/assets/fonts/*
 Copyright: 2016 The Inter Project Authors (https://github.com/rsms/inter)
 License: OFL-1.1
  Full text: android/font-licenses/Inter-OFL.txt

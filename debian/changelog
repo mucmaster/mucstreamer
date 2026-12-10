@@ -1,5 +1,15 @@
 mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
 
+  * App: the marks are redrawn from MUC's streamer logo: the start screen
+    and page headers show MUC over the logo's line (bits, a burst, fading
+    to flat) and note; the online and now-playing indicators use its bits
+    and burst, moving while live or playing. Streamer pages show C-sharp
+    for S/PDIF boards and C-flat for analog (RCA) boards. The launcher
+    icon is the MUC company logo. The shapes are drawn in code
+    (MucShapes.kt), listed as MUC brand assets in NOTICE.md and
+    debian/copyright.
+  * GET /status reports "output": "spdif", "analog" or "" (from the
+    HiFiBerry ID chip, else config.txt's hifiberry overlay line).
   * App: QOBUZ always offers SIGN IN when signed out (it was hidden when
     the streamer had no sign-in link yet); QOBUZ CONNECT offers SIGN IN
     (qobuz-proxy's own page) when it is on but signed out. Both rows
