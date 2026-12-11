@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUCstreamer app &middot; MUC</title>
+<meta name="description" content="The MUCstreamer Android app: play your music, show its stream, watch MUCstreamer work. With the user guide.">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="index.html"><img src="assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="index.html">Home</a><a href="us.html">Us</a><a href="streamer.html">MUCstreamer</a><a href="app.html" aria-current="page">App</a><a href="app.html">App</a><a href="router.html">MUCrouter</a><a href="download.html">Download</a><a href="join.html">Join</a></div>
+</nav>
+
+<main>
+
+<section class="product first" id="app">
+  <p class="eyebrow">MUCstreamer app</p>
+  <h2>Play your music. Show its stream. Watch MUCstreamer work.</h2>
+  <p class="note">For Android 16 and later. Free, from GitHub rather than Google Play.</p>
+  <div class="ctas">
+    <a class="cta" href="https://github.com/mucmaster/mucstreamer/releases/latest" rel="noopener">Download the app (APK)</a>
+    <a class="cta ghost" href="#guide">Read the guide</a>
+  </div>
+  <div class="variants app-points">
+    <article>
+      <h3>Play your music</h3>
+      <p>Your NAS and Qobuz in one library. Search, play, queue. The queue lives on the streamer, so the music keeps going when your phone sleeps.</p>
+    </article>
+    <article>
+      <h3>Show its stream</h3>
+      <p>Now Playing shows the format the sound card is actually sent, such as FLAC 96/24. No resampling, no mixer, no volume processing.</p>
+    </article>
+    <article>
+      <h3>Watch MUCstreamer work</h3>
+      <p>Music quality, live: whether playback is keeping time, how much headroom the link has, and the health of every service.</p>
+    </article>
+  </div>
+</section>
+
+<section class="guide" id="guide">
+  <p class="eyebrow">User guide</p>
+<p>For the Android app (Android 16 and later) as on <code>main</code> in December 2026. How the streamer works inside is in
+the <a href="https://github.com/mucmaster/mucstreamer/blob/main/README.md" rel="noopener">README</a>; building and installing are in <a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">BUILDING.md</a>.</p>
+<h3>Installing the app</h3>
+<p>The app is installed from its APK file, not from Google Play. From 2027, Android may need the "advanced
+flow" or adb (<code>adb install mucstreamer-X.Y.Z.apk</code>) to install apps from unverified developers, as Google's
+developer verification rolls out beyond the first countries
+(<a href="https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together" rel="noopener">Android developer verification</a>).</p>
+<p>Get the APK from the <a href="https://github.com/mucmaster/mucstreamer/releases/latest" rel="noopener">Releases</a> page, or build your own
+(<a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">BUILDING.md</a>). Android updates an app only with an APK signed by the same key, so keep to one source:
+later releases install over a release, and your own builds over your own builds. To switch, uninstall
+first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
+each streamer again. The released APK has no Dropbox; for Dropbox, build your own with your Dropbox app key.</p>
+<h3>Start screen</h3>
+<ul>
+<li><strong>MY STREAMERS</strong>: streamers set up or paired from this phone. The wave is green and moving when the
+  streamer is online, grey when not; on the right is the Wi-Fi network it is on.</li>
+<li>Tap an online streamer to open its player. An unpaired one opens its status page, to pair.</li>
+<li>Tap an offline one to offer its network to the phone (Android's Wi-Fi panel opens).</li>
+<li>Long-press to <strong>FORGET</strong>: the streamer drops this phone's key, and the phone deletes its copy.</li>
+<li><strong>STREAMERS NEARBY</strong>: streamers not in My streamers. <strong>Bluetooth</strong> means it is waiting for Wi-Fi
+  setup; <strong>Wi-Fi</strong> means it is on your network and can be paired.</li>
+<li><strong>Search</strong> looks for streamers in Bluetooth setup. The first time, Android asks for Nearby devices.</li>
+</ul>
+<h3>Set up Wi-Fi (Bluetooth)</h3>
+<p>A streamer opens Bluetooth setup at power-on when none of its saved networks works.</p>
+<ol>
+<li>Tap it under STREAMERS NEARBY (marked Bluetooth).</li>
+<li>Pick the <strong>NETWORK</strong> (WPA/WPA2 personal only; hidden and open networks aren't listed) and type the
+   <strong>PASSWORD</strong>. The setup PIN is read from the streamer and filled in; a <strong>SETUP PIN</strong> field appears only
+   if the app couldn't read it (then: <code>journalctl -u mucstream-provision -b | grep PIN</code> on the streamer).</li>
+<li>Tap <strong>Connect streamer</strong>. When it has joined, the phone is paired with it too.</li>
+<li><strong>Join <em>network</em> on this phone</strong> if the phone is on another network; <strong>Done</strong> to finish.</li>
+</ol>
+<h3>Pair a phone</h3>
+<p>Every phone needs pairing before it can control a streamer. Pairing gives the phone its own key; the
+streamer accepts only phones it has paired.</p>
+<ul>
+<li><strong>At Wi-Fi setup</strong> (above): automatic.</li>
+<li><strong>With a code</strong>: on a phone already paired, open the streamer's status page and tap <strong>ADD</strong> next to
+  PHONES. The code works once, for 5 minutes. On the new phone, open the streamer, tap <strong>Use a code
+  instead</strong>, type it and tap <strong>Pair</strong>. <code>sudo mucstream-pair</code> on the streamer prints a code too.</li>
+<li><strong>With no phone paired at all</strong>: unplug the streamer, plug it back in, and tap <strong>Pair</strong> within 3
+  minutes of it coming online. Once any phone is paired, this stays shut.</li>
+</ul>
+<p>A phone unused for 60 days is dropped. Reinstalling the app means pairing again.</p>
+<h3>Status page</h3>
+<p>Open it with the streamer button at the top right of the player.</p>
+<ul>
+<li><strong>Power button</strong> (top right): shuts the streamer down, after a confirm. <strong>Restart <em>name</em></strong> and
+  <strong>Shutdown <em>name</em></strong> are at the bottom.</li>
+<li><strong>Online / Offline</strong>, the network, its addresses, <strong>Temperature</strong>, <strong>Power</strong> (OK or Undervoltage),
+  <strong>Disk free</strong>.</li>
+<li><strong>Software</strong>: the streamer's version. Shown as a warning, with the app's version, when the streamer is
+  older than the app; update the streamer.</li>
+<li><strong>MUSIC QUALITY › SHOW</strong>: the streamer measures only while this is shown.</li>
+<li><strong>Music</strong>: green when playback has kept time for the last minute, yellow after a recent hiccup, red
+    while it stalls. With it, the format being played and what the stream needs against what the link can
+    carry (e.g. <code>24/96 · 4.6 of ~36 Mb/s</code>).</li>
+<li><strong>Headroom</strong>: what the link can carry over what the stream needs, now and as a bar per second for the
+    last 5 minutes (taller is more room; green, yellow when the link is tight, red when playback stalled).</li>
+<li><strong>Details</strong>: traffic per connection, drops, and for Wi-Fi the signal and disconnects over the last 5
+    minutes.</li>
+<li><strong>SERVICES</strong>: mpd, upmpdcli, qobuz-proxy, with <strong>RESTART</strong> for each. A red dot is a service that isn't running; qobuz-proxy is
+  red while Qobuz Connect is off.</li>
+<li><strong>WI-FI › CHANGE</strong>: move the streamer to another network. It leaves this one, so the phone must be able
+  to reach it on the new one.</li>
+<li><strong>QOBUZ</strong>: the sign-in for browsing Qobuz in the Library (below).</li>
+<li><strong>QOBUZ CONNECT</strong>: casting from the Qobuz app (below).</li>
+<li><strong>PHONES</strong>: phones paired with this streamer. <strong>ADD</strong> makes a pairing code; <strong>REMOVE</strong> unpairs one.</li>
+</ul>
+<h3>Player</h3>
+<p>Three tabs: <strong>NOW</strong>, <strong>LIBRARY</strong>, <strong>QUEUE</strong>. The queue lives on the streamer, so music keeps playing when
+the phone sleeps or leaves. There is no volume control: the amplifier sets the level.</p>
+<h4>Now</h4>
+<p>Art, title, artist and album, then the format the sound card is actually being sent (e.g. <code>FLAC 96/24</code>;
+MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.</p>
+<h4>Library</h4>
+<p>Media servers the streamer can see (your NAS, Qobuz), then <strong>Dropbox</strong>.</p>
+<ul>
+<li>Tap a folder to open it, a track to play it and the tracks after it.</li>
+<li>An album has <strong>PLAY</strong>, <strong>NEXT</strong> (after the current track) and <strong>QUEUE</strong> (at the end).</li>
+<li>Long-press a track or folder for <strong>Play</strong>, <strong>Play next</strong>, <strong>Add to queue</strong>.</li>
+<li>Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS.</li>
+</ul>
+<p>A NAS on another network doesn't answer discovery; add it once in the web settings (<strong>Library › Add</strong>)
+or with <code>sudo mucstream-library add &lt;address&gt;</code> on the streamer.</p>
+<h4>Qobuz (browse)</h4>
+<p>Sign in once per streamer: status page › <strong>QOBUZ › SIGN IN</strong> opens Qobuz's own sign-in page, which hands
+the sign-in to the streamer. Then <strong>Qobuz</strong> appears in the Library. Lists show the codec only; Now shows the real rate while playing. <strong>SIGN OUT</strong> on the status
+page removes the streamer's Qobuz sign-in.</p>
+<h4>Qobuz Connect</h4>
+<p><em>Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.</em></p>
+<p>To play from the Qobuz app on the phone and pick the streamer there as a speaker.</p>
+<ul>
+<li>Status page › <strong>QOBUZ CONNECT › TURN ON</strong>. It stays on until you <strong>TURN OFF</strong>, restarts included;
+  off stays off until you turn it on.</li>
+<li>Each start is one Qobuz sign-in: each TURN ON, and each restart of the streamer while it is on. Qobuz
+  blocks an account for about two hours after more than three sign-ins at once.</li>
+<li>If it has never been signed in, sign in at <code>http://&lt;streamer&gt;.local:8689</code> while it is on (also linked
+  from the web settings, Qobuz Connect page).</li>
+</ul>
+<h4>Spotify</h4>
+<p>Not supported. The streamer used an unofficial Spotify Connect player (librespot), which Spotify no
+longer gives audio (<a href="https://github.com/librespot-org/librespot/issues/1649" rel="noopener">librespot #1649</a>), so it
+was removed, with the app's Spotify tab.</p>
+<h4>Dropbox</h4>
+<p>Dropbox appears only in an app built with a Dropbox app key of your own (BUILDING.md). Library ›
+<strong>Dropbox › SIGN IN</strong> (with <strong>PRIVACY POLICY</strong> below it) opens Dropbox's sign-in page; tap Allow. Each phone signs in to its own
+Dropbox, and the streamer never gets the sign-in.</p>
+<ul>
+<li>Folders, then files the streamer can play (FLAC, WAV, AIFF, M4A, MP3, Ogg, DSF/DFF). Names are file
+  names; <code>cover.jpg</code> or <code>folder.jpg</code> is a folder's picture.</li>
+<li>Tap a track to play it and the rest of its folder. Folders with tracks have PLAY, NEXT, QUEUE;
+  long-press a folder to play everything under it. Search finds files by name.</li>
+<li>Dropbox tracks are queued as links that last four hours. While the player is open, the app renews them.
+  With the phone away, a Dropbox track that starts more than about four hours after it was queued or last
+  renewed won't play.</li>
+<li>Long-press the Dropbox row to sign out.</li>
+</ul>
+<h4>Queue</h4>
+<p>Tap a track to jump to it; long-press to <strong>Remove</strong>. <strong>CLEAR</strong> empties the queue.</p>
+<h3>Web settings</h3>
+<p>A browser can manage the streamer at <code>https://&lt;streamer&gt;.local</code> once it holds a certificate from it.</p>
+<ol>
+<li>Open <code>https://&lt;streamer&gt;.local/enrol</code>. Download the <strong>root certificate</strong> and trust it for websites.</li>
+<li>Get a code: <strong>ADD</strong> next to PHONES in the app, or <code>sudo mucstream-pair --browser</code> on the streamer.</li>
+<li>Enter the code and a name for the browser, then import the <code>.p12</code> file it gives you; its password is
+   the code.</li>
+</ol>
+<p>Pages: <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>, <strong>Qobuz
+Connect</strong>, <strong>Library</strong> (servers found and added; add a NAS),
+<strong>Device</strong> (name, Wi-Fi country, time zone), <strong>Network</strong>, <strong>Access</strong> (paired phones and browsers, codes,
+certificates and their renewal), <strong>System</strong> (restart, shut down, logs).</p>
+<h3>Sound</h3>
+<p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
+its configuration. Now shows the format the sound card is sent.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="privacy.html">Privacy</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Qobuz, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+</body>
+</html>
