@@ -53,7 +53,7 @@ footer { text-align: center; padding: 4rem 6vw 3rem; color: var(--muted); font-s
 footer a { color: var(--muted); }
 .variants.single { grid-template-columns: minmax(260px, 420px); justify-content: center; margin-bottom: 0; }
 .model { color: var(--red); }
-.cross { height: 1em; width: auto; vertical-align: -0.12em; margin-right: .3rem; }
+.cross { height: 1em; width: auto; vertical-align: -0.12em; }
 .router-mark { width: 120px; }
 
 /* v2: company-first layout */
