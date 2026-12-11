@@ -361,7 +361,7 @@ class Render(unittest.TestCase):
     def setUpClass(cls):
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         d.FONTS = os.path.join(SRC, "www", "fonts")
-        d.LOGO = os.path.join(SRC, "www", "logo-mark.svg")
+        d.LOGO = os.path.join(SRC, "www", "logo-mark.png")
 
         class H:
             state = "good"

@@ -64,7 +64,7 @@ log = logging.getLogger("mucstream-display")
 
 SHARE = os.environ.get("MUCSTREAM_SHARE", "/usr/share/mucstream")
 FONTS = os.path.join(SHARE, "www", "fonts")
-LOGO = os.path.join(SHARE, "www", "logo-mark.svg")   # the red MUC alone
+LOGO = os.path.join(SHARE, "www", "logo-mark.png")   # the red MUC alone
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
@@ -845,11 +845,12 @@ class Screen:
 
     def load_logo(self, scale=1.0):
         try:
-            with open(LOGO, encoding="utf-8") as f:
-                svg = f.read()
+            # A flattened PNG (the vector master is kept out of this public repo), scaled to fit.
+            img = self.pg.image.load(LOGO).convert_alpha()
             w, h = int(self.s(300 * scale)), int(self.s(95 * scale))
-            svg = svg.replace("<svg ", f'<svg width="{w}" height="{h}" ', 1)
-            return self.pg.image.load(io.BytesIO(svg.encode()), "logo.svg").convert_alpha()
+            iw, ih = img.get_size()
+            f = min(w / iw, h / ih)
+            return self.pg.transform.smoothscale(img, (max(1, round(iw * f)), max(1, round(ih * f))))
         except (OSError, self.pg.error, ValueError) as e:
             log.info("logo: %s; using text", e)
             return None

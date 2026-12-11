@@ -4,8 +4,8 @@ The MIT License in [LICENSE](LICENSE) covers the **source code** in this reposit
 
 It does **not** cover the MUC name or brand assets: the MUC, MUCstreamer and MUCrouter names, the MUC logos
 and wordmarks, the model marks (C♯, C♭, Crusader cross), and the image files that show them, including
-`docs/assets/` (except `docs/assets/fonts/`), `docs/router-manual/logo.webp`, the favicons, `www/logo.svg`,
-`www/logo-mark.svg`, the Android launcher icon (`android/app/src/main/res/drawable/ic_launcher_foreground.xml`
+`docs/assets/` (except `docs/assets/fonts/`), `docs/router-manual/logo.webp`, the favicons, `www/logo.png`,
+`www/logo-mark.png`, `www/favicon.png`, the Android launcher icon (`android/app/src/main/res/drawable/ic_launcher_foreground.xml`
 and `ic_launcher_monochrome.xml`) and the app's drawn MUCstreamer marks (the shapes in
 `android/app/src/main/java/com/mucstream/provision/MucShapes.kt`). These are © 2026 MUC. All rights
 reserved. They are included only so the website, the device's web page and the app can display them, and
