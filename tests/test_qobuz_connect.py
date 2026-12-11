@@ -1,5 +1,6 @@
-"""Qobuz Connect on demand (mucstream_settings): the switch starts or stops qobuz-proxy and never enables
-it, because every start is a Qobuz sign-in and Qobuz blocks more than 3 at once. systemctl is faked."""
+"""Qobuz Connect (mucstream_settings): the switch starts or stops qobuz-proxy and keeps the choice across
+reboots in a flag file; the control service starts it once per boot while the flag exists. It never enables
+the unit, because every start is a Qobuz sign-in and Qobuz blocks more than 3 at once. systemctl is faked."""
 import os
 import sys
 import tempfile
@@ -35,13 +36,14 @@ class FakeSystemd:
 class QobuzConnect(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_PROXY_DIR, st.QOBUZ_PROXY_CONF
-        st.QOBUZ_CONNECT_FLAG = os.path.join(self.tmp.name, "run", "qobuz-connect")
+        self.saved = st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_CONNECT_BOOTED, st.QOBUZ_PROXY_DIR, st.QOBUZ_PROXY_CONF
+        st.QOBUZ_CONNECT_FLAG = os.path.join(self.tmp.name, "var", "qobuz-connect")
+        st.QOBUZ_CONNECT_BOOTED = os.path.join(self.tmp.name, "run", "qobuz-connect-booted")
         st.QOBUZ_PROXY_DIR = self.tmp.name
         st.QOBUZ_PROXY_CONF = os.path.join(self.tmp.name, "config.yaml")
 
     def tearDown(self):
-        st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_PROXY_DIR, st.QOBUZ_PROXY_CONF = self.saved
+        st.run, st.QOBUZ_CONNECT_FLAG, st.QOBUZ_CONNECT_BOOTED, st.QOBUZ_PROXY_DIR, st.QOBUZ_PROXY_CONF = self.saved
         self.tmp.cleanup()
 
     def fake(self, **kw):
@@ -64,6 +66,26 @@ class QobuzConnect(unittest.TestCase):
         self.assertFalse(os.path.exists(st.QOBUZ_CONNECT_FLAG))
         self.assertIn(("stop", "qobuz-proxy"), sd.calls)
         self.assertFalse([c for c in sd.calls if c[0] in ("enable", "disable")])
+        self.assertFalse(st.qobuz_connect()["on"])
+
+    def test_boot_starts_when_left_on(self):
+        """On at shutdown: the control service starts it at boot, once (an upgrade's restart doesn't sign in again)."""
+        sd = self.fake(active=True)
+        st.set_qobuz_connect(True)
+        sd = self.fake(active=False)   # rebooted: the flag is kept, the marker in /run is gone
+        self.assertTrue(st.start_qobuz_connect_at_boot())
+        self.assertIn(("start", "--no-block", "qobuz-proxy"), sd.calls)
+        sd.calls.clear()
+        self.assertFalse(st.start_qobuz_connect_at_boot())
+        self.assertFalse([c for c in sd.calls if c[0] in ("start", "restart", "enable")])
+
+    def test_boot_stays_off_when_left_off(self):
+        sd = self.fake(active=True)
+        st.set_qobuz_connect(True)
+        st.set_qobuz_connect(False)
+        sd = self.fake(active=False)
+        self.assertFalse(st.start_qobuz_connect_at_boot())
+        self.assertFalse([c for c in sd.calls if c[0] == "start"])
         self.assertFalse(st.qobuz_connect()["on"])
 
     def test_failed_start_is_an_error(self):

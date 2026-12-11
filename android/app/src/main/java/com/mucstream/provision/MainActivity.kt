@@ -1082,7 +1082,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
                     }
                 }
 
-                // Qobuz Connect (cast from the Qobuz app): on demand, off after every reboot.
+                // Qobuz Connect (cast from the Qobuz app): stays on or off as last set, reboots included.
                 r.qobuzConnect?.let { on ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1090,7 +1090,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
                             Text(if (on) "TURN OFF" else "TURN ON", style = if (on) Caps else Caps.copy(color = Brass),
                                 modifier = Modifier.clickable(enabled = !r.busy) { r.setQobuzConnect(name, !on) })
                         }
-                        if (on) Panel { InfoRow("On until reboot", "", dot = Live) }
+                        if (on) Panel { InfoRow("On", "", dot = Live) }
                         else Text(QOBUZ_UNOFFICIAL, style = Body.copy(fontSize = 12.sp, color = Muted))
                         // Signed out on qobuz-proxy's own page: its page is where to sign in again.
                         if (on && r.qobuzConnectSignIn.isNotEmpty()) Row(Modifier.fillMaxWidth(),

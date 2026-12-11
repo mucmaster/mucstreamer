@@ -171,11 +171,12 @@ class PackageFiles(unittest.TestCase):
             self.assertIn("os.chmod(QOBUZ_TOKEN, 0o600)", f.read())
 
     def test_qobuz_connect_on_demand(self):
-        """qobuz-proxy never starts at boot (each start is a Qobuz sign-in) and doesn't restart forever;
-        nothing in MUCstreamer starts it except the switch, and an older install's enabled unit is disabled."""
+        """qobuz-proxy starts only while the switch is on (each start is a Qobuz sign-in), kept across reboots
+        in /var/lib/mucstream, and doesn't restart forever; nothing restarts or enables it, and an older
+        install's enabled unit is disabled. An upgrade keeps a running one on and doesn't start it again."""
         with open(os.path.join(SRC, "systemd", "qobuz-proxy.service.d", "mucstream.conf"), encoding="utf-8") as f:
             text = f.read()
-        self.assertIn("\nConditionPathExists=/run/mucstream/qobuz-connect\n", text)
+        self.assertIn("\nConditionPathExists=/var/lib/mucstream/qobuz-connect\n", text)
         self.assertIn("\nRestart=on-failure\n", text)
         self.assertIn("\nStartLimitBurst=3\n", text)
         for name in ("mucstream_music.py", "mucstream_settings.py"):
@@ -183,11 +184,14 @@ class PackageFiles(unittest.TestCase):
                 code = f.read()
             self.assertNotRegex(code, r'"(restart|enable)",\s*"(--now",\s*)?qobuz-proxy"', name)
         with open(os.path.join(MODS, "mucstream_settings.py"), encoding="utf-8") as f:
-            self.assertIn('QOBUZ_CONNECT_FLAG = "/run/mucstream/qobuz-connect"', f.read())
+            self.assertIn('QOBUZ_CONNECT_FLAG = "/var/lib/mucstream/qobuz-connect"', f.read())
         with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
             post = f.read()
         self.assertIn("systemctl disable qobuz-proxy.service", post)
         self.assertLess(post.index("systemctl daemon-reload"), post.index("systemctl disable qobuz-proxy.service"))
+        self.assertIn(": > /var/lib/mucstream/qobuz-connect\n", post)
+        self.assertIn(": > /run/mucstream/qobuz-connect-booted\n", post)
+        self.assertLess(post.index("qobuz-connect-booted"), post.index("systemctl restart mucstream-control"))
 
     def test_postinst_writes_configs_before_restarts(self):
         """The drop-ins point at /etc/mucstream: the files must be written after daemon-reload and before

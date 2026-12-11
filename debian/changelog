@@ -1,5 +1,11 @@
 mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
 
+  * Qobuz Connect stays as last set across reboots: on stays on until
+    turned off, off stays off until turned on. The choice is kept in
+    /var/lib/mucstream/qobuz-connect (was /run, so it was off after every
+    reboot); the control service starts qobuz-proxy once per boot while it
+    is on. Upgrading keeps a running qobuz-proxy on, without restarting it.
+    App and web settings no longer say "until reboot".
   * App: the marks are redrawn from MUC's streamer logo: the start screen
     and page headers show MUC over the logo's line (bits, a burst, fading
     to flat) and note; the online and now-playing indicators use its bits

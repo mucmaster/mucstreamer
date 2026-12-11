@@ -124,10 +124,10 @@ page removes the streamer's Qobuz sign-in.
 
 To play from the Qobuz app on the phone and pick the streamer there as a speaker.
 
-- Status page › **QOBUZ CONNECT › TURN ON**. It stays on until you **TURN OFF** or the streamer restarts;
-  it is off after every reboot.
-- Each TURN ON is one Qobuz sign-in. Qobuz blocks an account for about two hours after more than three
-  sign-ins at once, so turn it on only when you use it.
+- Status page › **QOBUZ CONNECT › TURN ON**. It stays on until you **TURN OFF**, restarts included;
+  off stays off until you turn it on.
+- Each start is one Qobuz sign-in: each TURN ON, and each restart of the streamer while it is on. Qobuz
+  blocks an account for about two hours after more than three sign-ins at once.
 - If it has never been signed in, sign in at `http://<streamer>.local:8689` while it is on (also linked
   from the web settings, Qobuz Connect page).
 
