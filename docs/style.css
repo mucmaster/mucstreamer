@@ -112,3 +112,11 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
   border: 1px solid var(--line); border-radius: 999px; padding: .45rem 1rem; cursor: pointer; }
 .viewer-switch button[aria-pressed="true"] { color: var(--ink); border-color: var(--brass); }
 .viewer-switch button:hover, .viewer-switch button:focus-visible { color: var(--ink); }
+
+/* streamer tempos (models) */
+.tempo { margin: 0 auto 3rem; }
+.tempo .note { margin-top: -.4rem; }
+.tempos { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin-top: 1.2rem; }
+.tempos div { border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1.6rem; min-width: 150px; }
+.tempos strong { display: block; color: var(--ink); font-size: 1rem; letter-spacing: .04em; }
+.tempos span { color: var(--muted); font-size: .85rem; }
