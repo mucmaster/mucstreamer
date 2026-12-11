@@ -134,3 +134,4 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .guide code { font-size: .85em; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: .05em .35em; color: var(--ink); }
 .guide a { color: var(--ink); }
 .guide .eyebrow { color: var(--red); }
+.variants article p { text-wrap: balance; }
