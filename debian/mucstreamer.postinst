@@ -42,12 +42,16 @@ fi
 iw dev wlan0 set power_save off 2>/dev/null || true
 
 systemctl daemon-reload
-# Qobuz Connect is on demand from 1.29.4 (qobuz-proxy's drop-in: never at boot). An older install
-# enabled qobuz-proxy to switch it on: disable it, and keep it running until the next reboot if it is
-# running now (the switch shows it on; stopping it would only mean another Qobuz sign-in later).
+# Qobuz Connect: the switch's choice is kept in /var/lib/mucstream/qobuz-connect (older versions kept
+# it in /run, so it was off after every reboot). Running now means it was switched on: keep it on;
+# otherwise it stays off until switched on. The unit stays disabled (the control service starts it at
+# boot), and one an older install enabled is disabled.
 if systemctl is-active --quiet qobuz-proxy.service 2>/dev/null; then
-  mkdir -p /run/mucstream && : > /run/mucstream/qobuz-connect
+  : > /var/lib/mucstream/qobuz-connect
 fi
+rm -f /run/mucstream/qobuz-connect
+# Already running: the control service must not start it again after this upgrade.
+mkdir -p /run/mucstream && : > /run/mucstream/qobuz-connect-booted
 if systemctl is-enabled --quiet qobuz-proxy.service 2>/dev/null; then
   systemctl disable qobuz-proxy.service 2>/dev/null || true
 fi

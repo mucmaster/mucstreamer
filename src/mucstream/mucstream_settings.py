@@ -4,7 +4,7 @@ straight to it. Runs as root (inside mucstream-control).
     name         hostname; also the UPnP renderer and Qobuz Connect names
     country      Wi-Fi regulatory country (cmdline.txt + `iw reg set`)
     timezone     system time zone
-    qobuzConnect qobuz-proxy on/off (cast from the Qobuz app): on demand, off after every reboot
+    qobuzConnect qobuz-proxy on/off (cast from the Qobuz app): stays as last set, reboots included
 
 Audio output settings are not here on purpose: the format is passed through
 unchanged, so there is nothing to choose. The HiFiBerry board is detected from
@@ -24,8 +24,10 @@ CMDLINE = next((p for p in ("/boot/firmware/cmdline.txt", "/boot/cmdline.txt") i
 QOBUZ_PROXY_DIR = "/var/lib/qobuz-proxy"
 QOBUZ_PROXY_CONF = QOBUZ_PROXY_DIR + "/config.yaml"
 TOGGLES = {"qobuzConnect": "qobuz-proxy"}
-# qobuz-proxy starts only while this exists (its drop-in, ConditionPathExists): /run is empty at boot.
-QOBUZ_CONNECT_FLAG = "/run/mucstream/qobuz-connect"
+# Qobuz Connect is on while this exists, reboots included: qobuz-proxy starts only while it exists (its
+# drop-in, ConditionPathExists), and the control service starts it once per boot when it does.
+QOBUZ_CONNECT_FLAG = "/var/lib/mucstream/qobuz-connect"
+QOBUZ_CONNECT_BOOTED = "/run/mucstream/qobuz-connect-booted"
 _HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
@@ -151,7 +153,7 @@ def _active(unit):
 
 
 def _on(key):
-    """Qobuz Connect: running now (it never starts at boot)."""
+    """Qobuz Connect: running now."""
     return _active(TOGGLES[key])
 
 
@@ -163,8 +165,9 @@ def set_toggle(key, on):
 
 
 def set_qobuz_connect(on):
-    """Starts or stops qobuz-proxy until the next reboot; never enables it (each start signs in to Qobuz).
-    reset-failed: the drop-in's start limit is for crash loops, not for someone switching it on."""
+    """Starts or stops qobuz-proxy and keeps the choice across reboots (the flag). Never enables the unit:
+    the control service starts it once per boot (start_qobuz_connect_at_boot), so nothing else signs in
+    to Qobuz. reset-failed: the drop-in's start limit is for crash loops, not for someone switching it on."""
     if on:
         os.makedirs(os.path.dirname(QOBUZ_CONNECT_FLAG), mode=0o755, exist_ok=True)
         with open(QOBUZ_CONNECT_FLAG, "w"):
@@ -181,6 +184,20 @@ def set_qobuz_connect(on):
         raise ValueError(err.strip() or "systemctl failed")
     if on and not _active("qobuz-proxy"):
         raise ValueError("qobuz-proxy did not start")
+
+
+def start_qobuz_connect_at_boot():
+    """Called when the control service starts: starts qobuz-proxy if Qobuz Connect was left on. Once per boot
+    (the /run marker), so a restart of the control service (an upgrade) is never another Qobuz sign-in."""
+    if os.path.exists(QOBUZ_CONNECT_BOOTED):
+        return False
+    os.makedirs(os.path.dirname(QOBUZ_CONNECT_BOOTED), mode=0o755, exist_ok=True)
+    with open(QOBUZ_CONNECT_BOOTED, "w"):
+        pass
+    if not os.path.exists(QOBUZ_CONNECT_FLAG) or not _installed("qobuz-proxy"):
+        return False
+    run("systemctl", "start", "--no-block", "qobuz-proxy")   # waits for network-online (its unit)
+    return True
 
 
 def qobuz_proxy_port():

@@ -157,7 +157,7 @@ pages["qobuz-connect"] = async () => {
     ? el("a", {class: "btn", href: `http://${location.hostname}:${s.qobuzConnectPort}/`, target: "_blank", rel: "noopener"},
       s.qobuzConnectSignedIn ? "Account" : "Sign in") : null;
   page("Qobuz Connect", card(
-    el("div", {class: "row"}, el("span", {class: "v"}, "Qobuz Connect", el("span", {class: "muted"}, "  until reboot")),
+    el("div", {class: "row"}, el("span", {class: "v"}, "Qobuz Connect"),
       el("span", {class: "end"}, toggle(s.qobuzConnect, async (on, input) => {
         input.disabled = true;
         try { await setSetting({qobuzConnect: on}, e); } catch { input.checked = !on; }

@@ -576,6 +576,11 @@ def main():
             log.info("%s: its file in /etc/mucstream changed; restarting it", unit)
     except Exception as e:   # the services keep their last file; the control service still starts
         log.warning("service configs: %s", e)
+    try:
+        if mucstream_settings.start_qobuz_connect_at_boot():
+            log.info("Qobuz Connect was left on: starting qobuz-proxy")
+    except Exception as e:
+        log.warning("Qobuz Connect at boot: %s", e)
     mucstream_music.INDEXER.start()
     server = make_server()
     log.info("version %s, listening on port %d (CA %s)", bundle_version() or "?", PORT, ca.ca_fingerprint()[:16])

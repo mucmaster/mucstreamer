@@ -417,8 +417,8 @@ class Remote(context: Context, private val store: StreamerStore) {
 
     /**
      * Qobuz Connect (qobuz-proxy) on the selected streamer: on, off, or null when it
-     * isn't installed or the streamer predates the switch (no row then). It is on
-     * demand: off after every reboot, since each start is a Qobuz sign-in.
+     * isn't installed or the streamer predates the switch (no row then). It
+     * stays on or off as last set, reboots included.
      */
     var qobuzConnect by mutableStateOf<Boolean?>(null); private set
     /** qobuz-proxy's own sign-in page while it is on but signed out (e.g. after its Logout), or "". */
