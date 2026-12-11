@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUCrouter Keep 360°</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0b0c}
+#s{position:relative;width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+#s:active{cursor:grabbing}
+#s img,#s canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#h{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#9b988f;font:14px system-ui,sans-serif;pointer-events:none;transition:opacity .6s}
+</style>
+</head>
+<body>
+<div id="s" tabindex="0" role="img" aria-label="MUCrouter Keep, 360 degree view. Drag or use the arrow keys to turn it.">
+<img id="p" src="poster.jpg" alt="">
+<canvas id="c" width="960" height="720"></canvas>
+<div id="h">Drag to turn</div>
+</div>
+<script>
+{
+// poster.jpg = frame 42 (start view). 48-frame turntable rendered in Blender Cycles. Embed with <iframe src=".../viewer.html">. Add #still to disable auto-spin.
+const N=48,s=document.getElementById('s'),c=document.getElementById('c'),x=c.getContext('2d'),h=document.getElementById('h');
+const im=[];let n=0,pos=42,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches&&location.hash!=='#still',last=0,drag=null;
+const draw=()=>{const f=im[((Math.round(pos)%N)+N)%N];if(f&&f.complete&&f.naturalWidth)x.drawImage(f,0,0,c.width,c.height)};
+for(let i=0;i<N;i++){const f=new Image();f.decoding='async';f.onload=()=>{n++;if(i===42)draw()};f.src='frames/f'+String(i).padStart(3,'0')+'.webp';im.push(f)}
+s.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};auto=false;h.style.opacity=0;s.setPointerCapture(e.pointerId)});
+s.addEventListener('pointermove',e=>{if(drag){pos=drag.p-(e.clientX-drag.x)/s.clientWidth*N*1.2;draw()}});
+s.addEventListener('pointerup',()=>drag=null);s.addEventListener('pointercancel',()=>drag=null);
+s.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();auto=false;pos+=e.key==='ArrowRight'?-1:1;draw()}});
+const t=ts=>{const dt=Math.min(64,ts-(last||ts));last=ts;if(auto&&n===N){pos+=dt/1000*6;draw()}requestAnimationFrame(t)};requestAnimationFrame(t);
+}
+</script>
+</body>
+</html>
