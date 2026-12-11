@@ -90,6 +90,7 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .ref a, .ref .soon { display: block; padding: .35rem 0; font-size: .95rem; }
 .ref a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
 .ref a:hover { color: var(--brass); }
+.ref .soon a { display: inline; padding: 0; border: 0; color: var(--muted); text-decoration: underline; }
 .ref .soon { color: var(--muted); font-style: italic; }
 @media (max-width: 640px) { nav.top { flex-wrap: wrap; gap: .5rem; } nav.top .links { gap: .9rem; flex-wrap: wrap; } nav.top .links a { font-size: .85rem; } }
 
