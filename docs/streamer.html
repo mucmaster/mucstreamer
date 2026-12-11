@@ -22,7 +22,14 @@
   <p class="eyebrow">MUCstreamer</p>
   <h2>Open your ears to the wonder of the universe.</h2>
   <p class="note">MUC builds these for itself and shares how. Nothing is for sale.</p>
-  <img class="hero-shot" src="assets/coax.webp" alt="MUCstreamer in its black steel case" loading="lazy">
+  <div class="viewer3d">
+    <iframe id="case3d" src="assets/3d/case-3d.html?v=csharp&amp;e=stock&amp;ui=0&amp;bg=none" title="MUCstreamer in 3D. Drag to turn it." loading="lazy" allowfullscreen></iframe>
+  </div>
+  <div class="viewer-switch" role="group" aria-label="Model shown">
+    <button type="button" data-v="csharp" aria-pressed="true"><span class="model">C&#9839;</span> &middot; Coax</button>
+    <button type="button" data-v="cflat" aria-pressed="false"><span class="model">C&#9837;</span> &middot; RCA</button>
+  </div>
+  <noscript><img class="hero-shot" src="assets/coax.webp" alt="MUCstreamer in its black steel case"></noscript>
   <div class="variants">
     <article>
       <img class="mark" src="assets/logo-c-sharp.webp" alt="MUC C-sharp logo">
@@ -35,8 +42,16 @@
       <p>Analog out on a pair of RCA jacks. You can even hear the space in the studio.</p>
     </article>
   </div>
+  <div class="tempo">
+    <p class="eyebrow">Choose your tempo</p>
+    <p class="note">Same sound. Pick your tempo.</p>
+    <div class="tempos">
+      <div><strong>Andante</strong><span>Raspberry Pi 3</span></div>
+      <div><strong>Allegro</strong><span>Raspberry Pi 5</span></div>
+    </div>
+  </div>
   <ul class="specs">
-    <li>Raspberry Pi 4 in a HiFiBerry steel case</li>
+    <li>Raspberry Pi 3 (Andante) or Raspberry Pi 5 (Allegro) in a black steel case</li>
     <li>Qobuz Connect (unofficial), hi-res where your plan allows</li>
     <li>Your NAS library over UPnP / OpenHome</li>
     <li>No software mixer: the music goes straight to the output</li>
@@ -44,7 +59,7 @@
   </ul>
   <p class="note">Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.</p>
   <div class="refs">
-    <div class="ref"><h3>Specifications</h3><a href="https://www.raspberrypi.com/products/raspberry-pi-4-model-b/" rel="noopener">Raspberry Pi 4 Model B</a><a href="https://www.hifiberry.com/docs/data-sheets/datasheet-digi2-pro/" rel="noopener">HiFiBerry Digi2 Pro (C&#9839;)</a><a href="https://www.hifiberry.com/docs/data-sheets/datasheet-dac2-pro/" rel="noopener">HiFiBerry DAC2 Pro (C&#9837;)</a></div>
+    <div class="ref"><h3>Specifications</h3><a href="https://www.raspberrypi.com/products/raspberry-pi-3-model-b/" rel="noopener">Raspberry Pi 3 Model B (Andante)</a><a href="https://www.raspberrypi.com/products/raspberry-pi-5/" rel="noopener">Raspberry Pi 5 (Allegro)</a><a href="https://www.hifiberry.com/docs/data-sheets/datasheet-digi2-pro/" rel="noopener">HiFiBerry Digi2 Pro (C&#9839;)</a><a href="https://www.hifiberry.com/docs/data-sheets/datasheet-dac2-pro/" rel="noopener">HiFiBerry DAC2 Pro (C&#9837;)</a><span class="soon">Case: design and 3D-print your own. Ours is above (drag to turn), or start with an</span><a href="https://www.raspberrypi.com/products/case/" rel="noopener">official Raspberry Pi case</a></div>
     <div class="ref"><h3>Code</h3><a href="https://github.com/mucmaster/mucstreamer" rel="noopener">MUCstreamer on GitHub</a><a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">Build it yourself</a><a href="download.html">Downloads</a></div>
     <div class="ref"><h3>Manual</h3><span class="soon">User's manual (coming soon)</span></div>
   </div>
@@ -58,5 +73,14 @@
   <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
 </footer>
 
+<script>
+document.querySelectorAll('.viewer-switch button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var f = document.getElementById('case3d');
+    f.src = 'assets/3d/case-3d.html?v=' + b.dataset.v + '&e=stock&ui=0&bg=none';
+    document.querySelectorAll('.viewer-switch button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+  });
+});
+</script>
 </body>
 </html>
