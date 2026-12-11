@@ -120,3 +120,17 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .tempos div { border: 1px solid var(--line); border-radius: 12px; padding: .9rem 1.6rem; min-width: 150px; }
 .tempos strong { display: block; color: var(--ink); font-size: 1rem; letter-spacing: .04em; }
 .tempos span { color: var(--muted); font-size: .85rem; }
+
+/* app page */
+.app-points { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 3rem; }
+.app-points h3 { margin-top: 0; }
+.guide { max-width: 46rem; margin: 0 auto; padding: 8vh 6vw 4vh; border-top: 1px solid var(--line); text-align: left; font-size: .95rem; }
+.guide .eyebrow { text-align: center; }
+.guide h3 { font-size: 1.05rem; margin: 2.6rem 0 .6rem; color: var(--ink); }
+.guide h4 { font-size: .85rem; letter-spacing: .15em; text-transform: uppercase; color: var(--brass); margin: 1.8rem 0 .4rem; }
+.guide p, .guide li { color: var(--muted); line-height: 1.65; }
+.guide strong { color: var(--ink); font-weight: 600; }
+.guide ul, .guide ol { padding-left: 1.3rem; }
+.guide code { font-size: .85em; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: .05em .35em; color: var(--ink); }
+.guide a { color: var(--ink); }
+.guide .eyebrow { color: var(--red); }
