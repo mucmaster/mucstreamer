@@ -104,7 +104,7 @@ ART = 600
 ART_X, ART_Y = (W - ART) // 2, 22
 WRAP = W + ART // 2            # the art's lap: its copy comes in on the left as it is half off the right
 
-# The launcher icon's bits-to-wave line (ic_launcher_foreground.xml), relative to its start.
+# The launcher icon's bits-to-wave line, relative to its start.
 ICON_WAVE = (
     "0.00,0.00 0.00,-2.20 1.45,-2.20 1.45,2.20 2.90,2.20 2.90,-2.20 4.35,-2.20 5.80,-2.20 5.80,2.20 "
     "7.25,2.20 7.25,-2.20 8.70,-2.20 8.70,2.20 10.15,2.20 11.60,2.20 11.60,-2.20 13.05,-2.20 14.50,-2.20 "
