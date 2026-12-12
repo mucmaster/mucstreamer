@@ -23,9 +23,10 @@ Screens:
   on time, with a cue beyond colour: it
   jitters when at risk and breaks into gaps when impacted. The art drifts across the screen and
   wraps round (half off one side, it comes in on the other), so nothing stays lit in one place.
-- Nothing playing: black, the MUC logo, the bits-to-wave line, host and address, five network figures;
+  With no album art the logo floats on black in the art's place, moving as the art would.
+- Nothing playing: black, the MUCstreamer logo (with this model's note), host and address, five network figures;
   the whole screen wanders slowly a few dozen pixels (burn-in).
-- Screen saver (after SAVER_MINUTES with nothing playing): black, with the MUC logo, its wave and
+- Screen saver (after SAVER_MINUTES with nothing playing): black, with the logo and
   dimmed stats drifting slowly together (no progress line: nothing is playing).
 
 Where the track comes from:
@@ -63,8 +64,11 @@ import mucstream_netmon as netmon
 log = logging.getLogger("mucstream-display")
 
 SHARE = os.environ.get("MUCSTREAM_SHARE", "/usr/share/mucstream")
-FONTS = os.path.join(SHARE, "www", "fonts")
-LOGO = os.path.join(SHARE, "www", "logo-mark.png")   # the red MUC alone
+WWW = os.path.join(SHARE, "www")
+FONTS = os.path.join(WWW, "fonts")
+# The MUCstreamer logo (MUC, the bits-to-sound line and the model's note), flattened PNGs, by output_kind().
+LOGOS = {"spdif": "logo-c-sharp.png", "analog": "logo-c-flat.png", "": "logo.png"}
+LOGO_BOX = (380, 181)          # the logo's size on the nothing-playing screen (design px)
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
@@ -103,57 +107,6 @@ BURST_LEN, BURST_TAU, BURST_AMP = 110, 16, 30
 ART = 600
 ART_X, ART_Y = (W - ART) // 2, 22
 WRAP = W + ART // 2            # the art's lap: its copy comes in on the left as it is half off the right
-
-# The launcher icon's bits-to-wave line, relative to its start.
-ICON_WAVE = (
-    "0.00,0.00 0.00,-2.20 1.45,-2.20 1.45,2.20 2.90,2.20 2.90,-2.20 4.35,-2.20 5.80,-2.20 5.80,2.20 "
-    "7.25,2.20 7.25,-2.20 8.70,-2.20 8.70,2.20 10.15,2.20 11.60,2.20 11.60,-2.20 13.05,-2.20 14.50,-2.20 "
-    "14.50,0.00 14.57,-0.16 14.65,-0.63 14.72,-1.34 14.79,-2.21 14.87,-3.12 14.94,-3.95 15.02,-4.60 "
-    "15.09,-5.06 15.16,-5.43 15.24,-5.73 15.31,-5.95 15.38,-6.10 15.46,-6.16 15.53,-6.13 15.60,-6.03 "
-    "15.68,-5.86 15.75,-5.61 15.83,-5.29 15.90,-4.91 15.97,-4.48 16.05,-3.99 16.12,-3.47 16.19,-2.90 "
-    "16.27,-2.31 16.34,-1.70 16.41,-1.07 16.49,-0.44 16.56,0.19 16.63,0.82 16.71,1.42 16.78,2.00 "
-    "16.86,2.56 16.93,3.08 17.00,3.56 17.08,3.99 17.15,4.37 17.22,4.70 17.30,4.97 17.37,5.18 17.44,5.32 "
-    "17.52,5.40 17.59,5.41 17.67,5.36 17.74,5.23 17.81,5.04 17.89,4.79 17.96,4.47 18.03,4.10 18.11,3.67 "
-    "18.18,3.19 18.25,2.67 18.33,2.10 18.40,1.51 18.48,0.89 18.55,0.25 18.62,-0.40 18.70,-1.05 "
-    "18.77,-1.68 18.84,-2.31 18.92,-2.90 18.99,-3.47 19.06,-3.99 19.14,-4.46 19.21,-4.88 19.28,-5.23 "
-    "19.36,-5.51 19.43,-5.73 19.51,-5.87 19.58,-5.93 19.65,-5.91 19.73,-5.81 19.80,-5.64 19.87,-5.39 "
-    "19.95,-5.07 20.02,-4.68 20.09,-4.24 20.17,-3.74 20.24,-3.19 20.32,-2.60 20.39,-1.99 20.46,-1.35 "
-    "20.54,-0.70 20.61,-0.05 20.68,0.59 20.76,1.22 20.83,1.83 20.90,2.40 20.98,2.93 21.05,3.41 21.13,3.84 "
-    "21.20,4.22 21.27,4.53 21.35,4.78 21.42,4.96 21.49,5.07 21.57,5.12 21.64,5.10 21.71,5.01 21.79,4.86 "
-    "21.86,4.65 21.93,4.39 22.01,4.07 22.08,3.71 22.16,3.31 22.23,2.88 22.30,2.41 22.38,1.93 22.45,1.42 "
-    "22.52,0.91 22.60,0.40 22.67,-0.12 22.74,-0.62 22.82,-1.12 22.89,-1.59 22.97,-2.04 23.04,-2.46 "
-    "23.11,-2.85 23.19,-3.20 23.26,-3.51 23.33,-3.78 23.41,-3.99 23.48,-4.16 23.55,-4.28 23.63,-4.34 "
-    "23.70,-4.35 23.78,-4.31 23.85,-4.21 23.92,-4.05 24.00,-3.85 24.07,-3.59 24.14,-3.29 24.22,-2.94 "
-    "24.29,-2.56 24.36,-2.14 24.44,-1.69 24.51,-1.22 24.58,-0.73 24.66,-0.23 24.73,0.27 24.81,0.77 "
-    "24.88,1.27 24.95,1.75 25.03,2.20 25.10,2.63 25.17,3.02 25.25,3.37 25.32,3.68 25.39,3.94 25.47,4.14 "
-    "25.54,4.29 25.62,4.38 25.69,4.42 25.76,4.39 25.84,4.30 25.91,4.16 25.98,3.97 26.06,3.72 26.13,3.42 "
-    "26.20,3.09 26.28,2.72 26.35,2.31 26.43,1.89 26.50,1.44 26.57,0.99 26.65,0.53 26.72,0.07 26.79,-0.38 "
-    "26.87,-0.81 26.94,-1.22 27.01,-1.61 27.09,-1.97 27.16,-2.29 27.23,-2.57 27.31,-2.81 27.38,-3.01 "
-    "27.46,-3.16 27.53,-3.27 27.60,-3.33 27.68,-3.35 27.75,-3.32 27.82,-3.25 27.90,-3.14 27.97,-3.00 "
-    "28.04,-2.82 28.12,-2.61 28.19,-2.37 28.27,-2.11 28.34,-1.83 28.41,-1.54 28.49,-1.23 28.56,-0.91 "
-    "28.63,-0.59 28.71,-0.27 28.78,0.05 28.85,0.36 28.93,0.66 29.00,0.95 29.08,1.21 29.15,1.46 29.22,1.69 "
-    "29.30,1.89 29.37,2.06 29.44,2.20 29.52,2.31 29.59,2.39 29.66,2.44 29.74,2.46 29.81,2.44 29.88,2.39 "
-    "29.96,2.32 30.03,2.22 30.11,2.09 30.18,1.93 30.25,1.76 30.33,1.56 30.40,1.35 30.47,1.12 30.55,0.88 "
-    "30.62,0.64 30.69,0.39 30.77,0.14 30.84,-0.12 30.92,-0.36 30.99,-0.60 31.06,-0.83 31.14,-1.04 "
-    "31.21,-1.24 31.28,-1.43 31.36,-1.59 31.43,-1.73 31.50,-1.84 31.58,-1.94 31.65,-2.00 31.73,-2.05 "
-    "31.80,-2.06 31.87,-2.05 31.95,-2.02 32.02,-1.96 32.09,-1.87 32.17,-1.76 32.24,-1.64 32.31,-1.49 "
-    "32.39,-1.32 32.46,-1.14 32.53,-0.94 32.61,-0.73 32.68,-0.51 32.76,-0.28 32.83,-0.05 32.90,0.18 "
-    "32.98,0.41 33.05,0.63 33.12,0.84 33.20,1.05 33.27,1.23 33.34,1.40 33.42,1.55 33.49,1.68 33.57,1.78 "
-    "33.64,1.86 33.71,1.92 33.79,1.95 33.86,1.95 33.93,1.93 34.01,1.88 34.08,1.81 34.15,1.72 34.23,1.60 "
-    "34.30,1.47 34.38,1.32 34.45,1.15 34.52,0.97 34.60,0.78 34.67,0.59 34.74,0.39 34.82,0.19 34.89,-0.02 "
-    "34.96,-0.21 35.04,-0.41 35.11,-0.59 35.18,-0.77 35.26,-0.93 35.33,-1.09 35.41,-1.22 35.48,-1.34 "
-    "35.55,-1.45 35.63,-1.53 35.70,-1.60 35.77,-1.64 35.85,-1.67 35.92,-1.67 35.99,-1.66 36.07,-1.62 "
-    "36.14,-1.57 36.22,-1.49 36.29,-1.40 36.36,-1.28 36.44,-1.16 36.51,-1.01 36.58,-0.85 36.66,-0.69 "
-    "36.73,-0.50 36.80,-0.32 36.88,-0.12 36.95,0.08 37.03,0.28 37.10,0.48 37.17,0.67 37.25,0.86 "
-    "37.32,1.04 37.39,1.22 37.47,1.37 37.54,1.52 37.61,1.64 37.69,1.75 37.76,1.83 37.83,1.89 37.91,1.93 "
-    "37.98,1.94 38.06,1.92 38.13,1.88 38.20,1.82 38.28,1.73 38.35,1.61 38.42,1.48 38.50,1.32 38.57,1.14 "
-    "38.64,0.95 38.72,0.74 38.79,0.53 38.87,0.30 38.94,0.07 39.01,-0.16 39.09,-0.39 39.16,-0.62 "
-    "39.23,-0.83 39.31,-1.03 39.38,-1.20 39.45,-1.35 39.53,-1.47 39.60,-1.56 39.68,-1.62 39.75,-1.64 "
-    "39.82,-1.63 39.90,-1.59 39.97,-1.52 40.04,-1.42 40.12,-1.30 40.19,-1.17 40.26,-1.02 40.34,-0.87 "
-    "40.41,-0.72 40.48,-0.57 40.56,-0.43 40.63,-0.31 40.71,-0.20 40.78,-0.11 40.85,-0.05 40.93,-0.01 "
-    "41.00,0.00 "
-)
-
 
 # ------------------------------------------------------------------ pure helpers (tested)
 
@@ -576,57 +529,6 @@ class StreamHealth(threading.Thread):
 
 # ------------------------------------------------------------------ drawing
 
-WAVE_DROP = 66                 # the screen logo's wave: its baseline this far below the logo
-
-
-# The screen logo's burst: the heights of its upward crests.
-WAVE_CRESTS = (6.30, 7.37, 6.87, 4.46, 2.68)
-
-
-WAVE_LEAD = 0.75   # the first crest sits this much further right (icon units), so its rise is gentler
-
-
-def screen_wave():
-    """The screen logo's bits-to-wave line, [(x, y)] in the launcher icon's units (x 0 to 41): the
-    icon's bits, then a burst whose upward crests stand at WAVE_CRESTS (the envelope runs straight
-    between them), then a fall to a low sustain that runs to the end and fades out there. The rise
-    to the first crest is stretched by WAVE_LEAD."""
-    pts = [p for p in icon_wave() if p[0] <= 14.5]
-    x0, x1, period, sustain = 14.5, 41.0, 3.0, 1.1
-    rise = period / 4 + WAVE_LEAD
-    at = [rise + k * period for k in range(len(WAVE_CRESTS))]   # where the crests fall
-    n = 700
-    for i in range(1, n + 1):
-        x = x0 + (x1 - x0) * i / n
-        u = x - x0
-        if u <= at[0]:
-            env = WAVE_CRESTS[0]
-            phase = math.pi / 2 * u / rise
-        else:
-            phase = math.pi / 2 + 2 * math.pi * (u - rise) / period
-            if u >= at[-1]:
-                env = sustain + (WAVE_CRESTS[-1] - sustain) * math.exp(-(u - at[-1]) / 1.5)
-            else:
-                k = int((u - at[0]) // period)
-                f = (u - at[k]) / period
-                env = WAVE_CRESTS[k] + (WAVE_CRESTS[k + 1] - WAVE_CRESTS[k]) * f
-        env *= min(1.0, (x1 - x) / 2.5)
-        pts.append((round(x, 3), round(-env * math.sin(phase), 3)))
-    return pts
-
-
-def icon_wave():
-    """The launcher icon's bits-to-wave line as [(x, y)], x from 0 to about 41, y about 0."""
-    pts = []
-    for p in ICON_WAVE.split():
-        x, _, y = p.partition(",")
-        try:
-            pts.append((float(x), float(y)))
-        except ValueError:
-            continue
-    return pts
-
-
 def mix(a, b, t):
     return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
 
@@ -801,8 +703,6 @@ class Screen:
         self.art_logo = self.load_logo(0.6)   # stands in for missing album art
         if self.saver_logo:
             self.saver_logo.set_alpha(205)   # dimmed like the saver's text
-        self.wave = screen_wave()
-        self.wave_cache = {}
         self.art_for, self.art = None, None
         self.static_key = None
         self.colour = HEALTH_COLOURS["good"]
@@ -845,9 +745,14 @@ class Screen:
 
     def load_logo(self, scale=1.0):
         try:
+            kind = music.output_kind()
+        except Exception as e:   # noqa: BLE001 - the plain logo will do
+            log.info("output kind: %s", e)
+            kind = ""
+        try:
             # A flattened PNG (the vector master is kept out of this public repo), scaled to fit.
-            img = self.pg.image.load(LOGO).convert_alpha()
-            w, h = int(self.s(300 * scale)), int(self.s(95 * scale))
+            img = self.pg.image.load(os.path.join(WWW, LOGOS.get(kind, LOGOS[""]))).convert_alpha()
+            w, h = int(self.s(LOGO_BOX[0] * scale)), int(self.s(LOGO_BOX[1] * scale))
             iw, ih = img.get_size()
             f = min(w / iw, h / ih)
             return self.pg.transform.smoothscale(img, (max(1, round(iw * f)), max(1, round(ih * f))))
@@ -870,20 +775,6 @@ class Screen:
         x, y, r = int(round(self.s(centre[0]))), int(round(self.s(centre[1]))), max(2, int(round(self.s(r))))
         self.pg.gfxdraw.filled_circle(surf, x, y, r, colour)
         self.pg.gfxdraw.aacircle(surf, x, y, r, colour)
-
-    def smooth_wave(self, colour, scale):
-        """The logo's wave, drawn once 4x larger and shrunk smoothly: a clean curve for a still screen."""
-        key = (colour, scale, self.k)
-        if key not in self.wave_cache:
-            ss = 4
-            w, h = self.s(300 * scale), self.s(150 * scale)
-            surf = self.pg.Surface((int(w * ss) + 8, int(h * ss) + 8), self.pg.SRCALPHA)
-            span = 300 * scale / (self.wave[-1][0] or 1)
-            pts = [((x * span) * self.k * ss + 4, (75 * scale + y * span) * self.k * ss + 4) for x, y in self.wave]
-            self.pg.draw.lines(surf, colour, False, pts, max(1, int(round(1.6 * self.k * ss))))
-            self.wave_cache[key] = self.pg.transform.smoothscale(surf, (surf.get_width() // ss,
-                                                                        surf.get_height() // ss))
-        return self.wave_cache[key]
 
     # --- art
     def fetch_art(self, url):
@@ -927,29 +818,26 @@ class Screen:
                 side = self.s(ART)
                 surf.blit(self.art, (self.s(x) + (side - aw) / 2, self.s(y) + (side - ah) / 2))
             else:
-                self.pg.draw.rect(surf, (42, 33, 27), (self.s(x), self.s(y), self.s(ART), self.s(ART)))
-                # The logo moves with the art.
-                self.logo_and_wave(surf, (x + ART / 2, y + ART / 2 - 30), 0.6, logo=self.art_logo)
+                # No art: the logo floats on the black in its place, and moves as the art would.
+                self.draw_logo(surf, (x + ART / 2, y + ART / 2), 0.6, logo=self.art_logo)
         if title:
             self.text(surf, title, (W / 2, 630), size=13, colour=MUTED, anchor="midtop")
         return surf
 
-    def logo_and_wave(self, surf, centre, scale=1.0, logo=None, wave=None):
+    def draw_logo(self, surf, centre, scale=1.0, logo=None):
+        """The logo centred on [centre]; the word MUC in red if its PNG is missing."""
         cx, cy = centre
         logo = logo or (self.logo if scale == 1.0 else None)
         if logo:
-            surf.blit(logo, logo.get_rect(midbottom=(self.s(cx), self.s(cy))))
+            surf.blit(logo, logo.get_rect(center=(self.s(cx), self.s(cy))))
         else:
             self.text(surf, "MUC", (cx, cy), name="inter_600.ttf", size=int(64 * scale), colour=LOGO_RED,
-                      anchor="midbottom")
-        if self.wave:   # its baseline WAVE_DROP below the logo, the curve's room above and below it
-            img = self.smooth_wave(wave or BRASS, scale)
-            surf.blit(img, (self.s(cx - 150 * scale) - 1, self.s(cy + (WAVE_DROP - 75) * scale) - 1))
+                      anchor="center")
 
     def idle_background(self, fig, version, fmt):
         surf = self.pg.Surface(self.size).convert()
         surf.fill((0, 0, 0))   # black, like the other screens
-        self.logo_and_wave(surf, (W / 2, 230))
+        self.draw_logo(surf, (W / 2, 225))
         host = socket.gethostname()
         iface = fig.get("iface", "")
         addr = address(iface) if iface else ""
@@ -1017,9 +905,8 @@ class Screen:
         sx = 120 + 700 * (0.5 + 0.5 * math.sin(2 * math.pi * t / period * 0.9))
         sy = 50 + 200 * (0.5 + 0.5 * math.sin(2 * math.pi * t / period * 1.37 + 1.1))
         soft, label = (184, 178, 167), (142, 137, 127)
-        # The MUC logo and its wave drift with the stats, dimmed like them.
-        self.logo_and_wave(surf, (sx + 150 * SAVER_LOGO, sy + 64 * SAVER_LOGO), SAVER_LOGO,
-                           logo=self.saver_logo, wave=mix((0, 0, 0), BRASS, 0.8))
+        # The logo drifts with the stats, dimmed like them.
+        self.draw_logo(surf, (sx + LOGO_BOX[0] / 2 * SAVER_LOGO, sy + 33), SAVER_LOGO, logo=self.saver_logo)
         sy += 110
         self.text(surf, stats.get("name", ""), (sx + 17, sy), size=20, colour=soft)
         self.dot(surf, (94, 138, 103), (sx + 3, sy + 13), 3.5)
