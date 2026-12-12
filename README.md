@@ -19,7 +19,7 @@ package (`mucstreamer_<version>_all.deb`) and the app (`mucstreamer-<version>.ap
 3. Copy the .deb to the Pi and run `sudo apt install ./mucstreamer_*_all.deb`.
 4. Reboot once.
 
-Qobuz Connect needs the qobuz-proxy package, which isn't in the release yet: build it as in BUILDING.md.
+Qobuz Connect (optional) needs qobuz-proxy, built separately: BUILDING.md, "qobuz-proxy".
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
 
