@@ -23,11 +23,14 @@
   <h2>Open your ears to the wonder of the universe.</h2>
   <p class="note">MUC builds these for itself and shares how. Nothing is for sale.</p>
   <div class="viewer3d">
-    <iframe id="case3d" src="assets/3d/case-3d.html?v=csharp&amp;e=stock&amp;ui=0&amp;bg=none" title="MUCstreamer in 3D. Drag to turn it." loading="lazy" allowfullscreen></iframe>
+    <iframe id="case3d" src="assets/3d/case-3d.html?v=csharp&amp;e=premium&amp;ui=0&amp;bg=none" title="MUCstreamer in 3D. Drag to turn it." loading="lazy" allowfullscreen></iframe>
   </div>
   <div class="viewer-switch" role="group" aria-label="Model shown">
     <button type="button" data-v="csharp" aria-pressed="true"><span class="model">C&#9839;</span> &middot; Coax</button>
     <button type="button" data-v="cflat" aria-pressed="false"><span class="model">C&#9837;</span> &middot; RCA</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" data-e="premium" aria-pressed="true">Premium</button>
+    <button type="button" data-e="stock" aria-pressed="false">Stock</button>
   </div>
   <noscript><img class="hero-shot" src="assets/coax.webp" alt="MUCstreamer in its black steel case"></noscript>
   <div class="variants">
@@ -73,13 +76,17 @@
 </footer>
 
 <script>
-document.querySelectorAll('.viewer-switch button').forEach(function (b) {
-  b.addEventListener('click', function () {
-    var f = document.getElementById('case3d');
-    f.src = 'assets/3d/case-3d.html?v=' + b.dataset.v + '&e=stock&ui=0&bg=none';
-    document.querySelectorAll('.viewer-switch button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+(function () {
+  var v = 'csharp', e = 'premium', f = document.getElementById('case3d');
+  document.querySelectorAll('.viewer-switch button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var key = b.dataset.v ? 'v' : 'e';
+      if (key === 'v') v = b.dataset.v; else e = b.dataset.e;
+      f.src = 'assets/3d/case-3d.html?v=' + v + '&e=' + e + '&ui=0&bg=none';
+      document.querySelectorAll('.viewer-switch button[data-' + key + ']').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+    });
   });
-});
+})();
 </script>
 </body>
 </html>
