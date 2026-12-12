@@ -13,19 +13,15 @@
 
 <nav class="top">
   <a class="brand" href="index.html"><img src="assets/logo-lettering.webp" alt="MUC home"></a>
-  <div class="links"><a href="index.html">Home</a><a href="us.html">Us</a><a href="streamer.html">MUCstreamer</a><a href="app.html" aria-current="page">App</a><a href="app.html">App</a><a href="router.html">MUCrouter</a><a href="download.html">Download</a><a href="join.html">Join</a></div>
+  <div class="links"><a href="index.html">Home</a><a href="us.html">Us</a><a href="streamer.html">MUCstreamer</a><a href="app.html" aria-current="page">App</a><a href="router.html">MUCrouter</a><a href="download.html">Download</a><a href="join.html">Join</a></div>
 </nav>
 
 <main>
 
-<section class="product first" id="app">
+<section class="product first app-hero" id="app">
   <p class="eyebrow">MUCstreamer app</p>
-  <h2>Play your music. Show its stream. Watch MUCstreamer work.</h2>
-  <p class="note">For Android 16 and later. Free, from GitHub rather than Google Play.</p>
-  <div class="ctas">
-    <a class="cta" href="https://github.com/mucmaster/mucstreamer/releases/latest" rel="noopener">Download the app (APK)</a>
-    <a class="cta ghost" href="#guide">Read the guide</a>
-  </div>
+  <h2 class="tagline">Play your music.<br>Show its stream.<br>Watch MUCstreamer work.</h2>
+  <p class="note">Needs a MUCstreamer to work. For Android 16 and later.</p>
   <div class="variants app-points">
     <article>
       <h3>Play your music</h3>
@@ -40,6 +36,7 @@
       <p>Music quality, live: whether playback is keeping time, how much headroom the link has, and the health of every service.</p>
     </article>
   </div>
+  <p class="app-get"><a href="https://github.com/mucmaster/mucstreamer/releases/latest" rel="noopener">Download the app (APK)</a> &middot; <a href="#guide">User guide</a></p>
 </section>
 
 <section class="guide" id="guide">
@@ -47,7 +44,7 @@
 <p>For the Android app (Android 16 and later) as on <code>main</code> in December 2026. How the streamer works inside is in
 the <a href="https://github.com/mucmaster/mucstreamer/blob/main/README.md" rel="noopener">README</a>; building and installing are in <a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">BUILDING.md</a>.</p>
 <h3>Installing the app</h3>
-<p>The app is installed from its APK file, not from Google Play. From 2027, Android may need the "advanced
+<p>The app is installed from its APK file. It is not available on Google Play. From 2027, Android may need the "advanced
 flow" or adb (<code>adb install mucstreamer-X.Y.Z.apk</code>) to install apps from unverified developers, as Google's
 developer verification rolls out beyond the first countries
 (<a href="https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together" rel="noopener">Android developer verification</a>).</p>

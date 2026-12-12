@@ -18,8 +18,8 @@ a { color: var(--brass); }
   min-height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 8vh 6vw; gap: 2.5rem;
 }
-.hero-logo { width: min(640px, 86vw); height: auto; }
-.lede { color: var(--muted); font-size: clamp(1.05rem, 2.2vw, 1.35rem); margin: 0; letter-spacing: .01em; }
+.hero-logo { width: min(485px, 70vw); height: auto; }
+.lede { color: var(--muted); font-size: clamp(1.05rem, 2.2vw, 1.35rem); margin: 3.5rem 0 0; letter-spacing: .01em; }
 
 .cta {
   display: inline-block; padding: .85rem 1.8rem; border: 1px solid var(--brass); border-radius: 999px;
@@ -134,3 +134,8 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .guide code { font-size: .85em; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: .05em .35em; color: var(--ink); }
 .guide a { color: var(--ink); }
 .guide .eyebrow { color: var(--red); }
+.app-hero { padding-top: 16vh; }
+.app-hero .tagline { max-width: none; text-wrap: balance; line-height: 1.35; margin-left: auto; margin-right: auto; }
+.app-get { margin-top: 2.5rem; font-size: .85rem; color: var(--muted); }
+.app-get a { color: var(--muted); }
+.app-get a:hover { color: var(--ink); }
