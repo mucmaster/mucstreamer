@@ -10,21 +10,40 @@ plugins {
 //   3 commits after   1.29.0+git3.gabc1234
 //   uncommitted work  ...+dirty
 // No tag, or a shallow clone (tags may be missing): the build stops rather than guess.
-fun git(vararg args: String) = providers.exec {
-    workingDir = rootProject.projectDir
-    commandLine("git", *args)
-    isIgnoreExitValue = true
-}.standardOutput.asText.get().trim()
+// A copy with no git (a release's mucstreamer-X.Y.Z-source.tar.gz) takes the version from the BUILD-INFO
+// the tagged CI build put in it. GitHub's "Download ZIP" has neither, so it stops (BUILDING.md).
+fun git(vararg args: String) = try {
+    providers.exec {
+        workingDir = rootProject.projectDir
+        commandLine("git", *args)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+} catch (e: Exception) { "" }   // no git installed
 
-if (git("rev-parse", "--is-shallow-repository") == "true")
-    throw GradleException("Shallow clone: release tags may be missing. Fetch full history (CI: actions/checkout fetch-depth: 0).")
-val describe = git("describe", "--long", "--abbrev=7", "--dirty", "--match", "v[0-9]*")
-val tagged = Regex("""^v(\d+)\.(\d+)\.(\d+)-(\d+)-g([0-9a-f]+)(-dirty)?$""").matchEntire(describe)
-    ?: throw GradleException("No annotated release tag vX.Y.Z before this commit (git describe: '$describe'). " +
-        "Releases are tagged on main: git tag -a vX.Y.Z -m 'Release X.Y.Z' && git push origin vX.Y.Z")
-val (vMajor, vMinor, vPatch, vSince, vCommit) = tagged.destructured
-val appVersionName = "$vMajor.$vMinor.$vPatch" +
-    (if (vSince != "0") "+git$vSince.g$vCommit" else "") + (if (tagged.groupValues[6].isNotEmpty()) "+dirty" else "")
+val repoTop = rootProject.projectDir.parentFile.canonicalFile
+val gitTop = git("rev-parse", "--show-toplevel")
+val appVersionName: String = if (gitTop.isNotEmpty() && file(gitTop).canonicalFile == repoTop) {
+    if (git("rev-parse", "--is-shallow-repository") == "true")
+        throw GradleException("Shallow clone: release tags may be missing. Fetch full history (CI: actions/checkout fetch-depth: 0).")
+    val describe = git("describe", "--long", "--abbrev=7", "--dirty", "--match", "v[0-9]*")
+    val tagged = Regex("""^v(\d+)\.(\d+)\.(\d+)-(\d+)-g([0-9a-f]+)(-dirty)?$""").matchEntire(describe)
+        ?: throw GradleException("No annotated release tag vX.Y.Z before this commit (git describe: '$describe'). " +
+            "Releases are tagged on main: git tag -a vX.Y.Z -m 'Release X.Y.Z' && git push origin vX.Y.Z")
+    val (major, minor, patch, since, commit) = tagged.destructured
+    "$major.$minor.$patch" + (if (since != "0") "+git$since.g$commit" else "") +
+        (if (tagged.groupValues[6].isNotEmpty()) "+dirty" else "")
+} else {
+    val info = providers.fileContents(rootProject.layout.projectDirectory.file("../BUILD-INFO")).asText.orNull
+        ?: throw GradleException("This copy has no git history and no BUILD-INFO, so its version is unknown. " +
+            "GitHub's \"Download ZIP\" and \"Source code\" archives can't be built: use a full git clone with tags, " +
+            "or a release's mucstreamer-X.Y.Z-source.tar.gz (https://github.com/mucmaster/mucstreamer/releases).")
+    Regex(""""version"\s*:\s*"([^"]*)"""").find(info)?.groupValues?.get(1)
+        ?: throw GradleException("BUILD-INFO has no version")
+}
+val parsedVersion = Regex("""^(\d+)\.(\d+)\.(\d+)(?:\+git(\d+)\.g[0-9a-f]+)?(?:\+dirty)?$""").matchEntire(appVersionName)
+    ?: throw GradleException("Version '$appVersionName' is not X.Y.Z[+gitN.g<commit>][+dirty]")
+val (vMajor, vMinor, vPatch) = parsedVersion.destructured
+val vSince = parsedVersion.groupValues[4].ifEmpty { "0" }
 // Android needs a growing integer: 1.29.0 -> 1290000, 3 commits later 1290003 (capped at 99 per release).
 val appVersionCode = vMajor.toInt() * 1_000_000 + vMinor.toInt() * 10_000 + vPatch.toInt() * 100 +
     minOf(vSince.toInt(), 99)

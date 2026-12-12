@@ -28,13 +28,28 @@ commit being built (`scripts/version.py` for the package, `android/app/build.gra
 | 3 commits after `v1.2.0`, at `abc1234` | `1.2.0+git3.gabc1234` |
 | uncommitted changes | `…+dirty` added |
 
-So clone with full history and tags (no `--depth`). A release is
+So clone with full history and tags (no `--depth`), or use a release's source tarball (below). A release is
 `git tag -a vX.Y.Z -m 'Release X.Y.Z' && git push origin vX.Y.Z`. The app's `versionCode` is
 `major×1 000 000 + minor×10 000 + patch×100 + commits since the tag` (capped at 99), so every later build
 installs over an earlier one. The app build stops without a release tag or in a shallow clone.
 
 The package build writes `BUILD-INFO` (JSON: `version`, `commit`, `branch`, `built`) at the top of the tree
 and installs it in `/usr/lib/mucstream/`; the status pages show it under Software. It is never committed.
+
+### What can be built
+
+| Source | Builds? |
+| --- | --- |
+| `git clone https://github.com/mucmaster/mucstreamer` (full history, tags) | yes, any commit |
+| A shallow clone (`--depth`) | no: tags and the commit count may be missing |
+| `mucstreamer-X.Y.Z-source.tar.gz` from a [release](https://github.com/mucmaster/mucstreamer/releases) | yes, that release (package and app) |
+| GitHub's "Download ZIP" or a release's "Source code (zip/tar.gz)" | no: for reading only |
+
+GitHub makes the "Download ZIP" and "Source code" archives itself, for every branch and release, and they
+have no git history and no `BUILD-INFO`, so nothing in them says which version they are. The build stops
+rather than guess. The release's `mucstreamer-X.Y.Z-source.tar.gz` is the tagged commit's files plus the
+`BUILD-INFO` that the release build wrote; in a copy with no git, `scripts/build-deb.sh` and the app build
+take the version and commit from it as they are.
 
 ## The Pi package
 
@@ -43,10 +58,18 @@ On Debian 13 (or Raspberry Pi OS 13):
 ```sh
 sudo apt install git build-essential devscripts debhelper meson python3 \
   python3-cryptography python3-dbus-next python3-pygame   # pygame is optional: only for the HDMI screen tests
-git clone https://github.com/mucmaster/mucstreamer.git
+git clone https://github.com/mucmaster/mucstreamer
 cd mucstreamer
 scripts/build-deb.sh            # writes BUILD-INFO, runs dpkg-buildpackage -us -uc -b
 ls ../mucstreamer_*_all.deb
+```
+
+From a release's source tarball instead (no git needed; `BUILD-INFO` inside gives the version):
+
+```sh
+tar xzf mucstreamer-X.Y.Z-source.tar.gz
+cd mucstreamer-X.Y.Z
+scripts/build-deb.sh            # keeps the tarball's BUILD-INFO, runs dpkg-buildpackage -us -uc -b
 ```
 
 The build runs the tests (`tests/`, through `meson test`). To run them alone:
