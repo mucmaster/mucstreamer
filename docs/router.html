@@ -23,7 +23,7 @@
   <h2>Shut the gates on the earthly invaders.</h2>
   <p class="note">MUC builds these for itself and shares how. Nothing is for sale.</p>
   <div class="viewer3d">
-    <iframe id="router3d" src="router-3d/keep/viewer.html" title="MUCrouter Keep, 360&deg; view. Drag to turn it." loading="lazy"></iframe>
+    <iframe id="router3d-keep" data-v="keep" src="router-3d/keep/viewer.html" title="MUCrouter Keep, 360&deg; view. Drag to turn it."></iframe>
   </div>
   <div class="viewer-switch" role="group" aria-label="Model shown">
     <button type="button" data-v="keep" data-t="Keep" aria-pressed="true"><img class="cross" src="assets/mark-keep.webp" alt=""> &middot; Keep</button>
@@ -58,14 +58,33 @@
 </footer>
 
 <script>
-document.querySelectorAll('.viewer-switch button').forEach(function (b) {
-  b.addEventListener('click', function () {
-    var f = document.getElementById('router3d');
-    f.src = 'router-3d/' + b.dataset.v + '/viewer.html';
-    f.title = 'MUCrouter ' + b.dataset.t + ', 360\u00b0 view. Drag to turn it.';
-    document.querySelectorAll('.viewer-switch button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+(function () {
+  // One viewer per model, kept alive: the second loads quietly after the first,
+  // so switching is instant and nothing reloads.
+  var box = document.querySelector('.viewer3d'), frames = {}, cur = 'keep';
+  frames.keep = document.getElementById('router3d-keep');
+  function make(v, t) {
+    var f = document.createElement('iframe');
+    f.src = 'router-3d/' + v + '/viewer.html';
+    f.title = 'MUCrouter ' + t + ', 360\u00b0 view. Drag to turn it.';
+    f.hidden = true;
+    box.appendChild(f);
+    return f;
+  }
+  function preload() { if (!frames.citadel) frames.citadel = make('citadel', 'Citadel'); }
+  frames.keep.addEventListener('load', function () { setTimeout(preload, 300); });
+  document.querySelectorAll('.viewer-switch button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.dataset.v;
+      if (v === cur) return;
+      if (!frames[v]) frames[v] = make(v, b.dataset.t);
+      frames[v].hidden = false;
+      frames[cur].hidden = true;
+      cur = v;
+      document.querySelectorAll('.viewer-switch button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+    });
   });
-});
+})();
 </script>
 </body>
 </html>
