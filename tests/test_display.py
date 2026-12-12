@@ -109,18 +109,6 @@ class Wire(unittest.TestCase):
         self.assertEqual(d.art_position(100, 0)[0], d.ART_X)   # art_speed = 0 holds it still
 
 
-class LogoWave(unittest.TestCase):
-    def test_burst_then_steep_fall(self):
-        icon, wave = d.icon_wave(), d.screen_wave()
-        self.assertEqual([p for p in wave if p[0] <= 14.5], [p for p in icon if p[0] <= 14.5])   # same bits
-        lead = 14.5 + d.WAVE_LEAD
-        ups = [-min(y for x, y in wave if lead + 3 * c <= x < lead + 1.5 + 3 * c) for c in range(5)]   # crests
-        for got, want in zip(ups, d.WAVE_CRESTS):
-            self.assertAlmostEqual(got, want, delta=0.05)
-        self.assertGreater(max(abs(y) for x, y in wave if 33 <= x < 36), 0.8)   # the sustain holds
-        self.assertAlmostEqual(wave[-1][1], 0.0)
-
-
 class IdleDrift(unittest.TestCase):
     def test_the_nothing_playing_screen_wanders(self):
         offs = [d.idle_offset(t) for t in range(0, 3600)]
@@ -361,7 +349,7 @@ class Render(unittest.TestCase):
     def setUpClass(cls):
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         d.FONTS = os.path.join(SRC, "www", "fonts")
-        d.LOGO = os.path.join(SRC, "www", "logo-mark.png")
+        d.WWW = os.path.join(SRC, "www")
 
         class H:
             state = "good"
@@ -399,7 +387,7 @@ class Render(unittest.TestCase):
         sc.art = None
         for pos in ((d.ART_X, d.BOUNCE_Y[0]), (d.W - d.ART // 2 - 1, d.BOUNCE_Y[1]), (-400, d.BOUNCE_Y[0])):
             bg = sc.now_playing_background("", pos)
-            # Every brass or red pixel of the logo and wave lies inside the brown square.
+            # Every bright pixel of the logo lies inside the art's square, and the square is black.
             px = pygame.PixelArray(bg)
             x0, y0 = sc.s(pos[0]), sc.s(pos[1])
             side = sc.s(d.ART)
@@ -411,6 +399,10 @@ class Render(unittest.TestCase):
                         inside = any(x1 <= x < x1 + side for x1 in (x0, x0 + sc.s(d.WRAP)))
                         self.assertTrue(inside and y0 <= y < y0 + side, (x, y, pos))
             del px
+            if 0 <= x0 and x0 + side < w:   # no brown square: black at its corners and edges
+                for cx, cy in ((x0 + 4, y0 + 4), (x0 + side - 5, y0 + side - 5), (x0 + side / 2, y0 + 4)):
+                    if 0 <= cy < h:
+                        self.assertEqual(bg.get_at((int(cx), int(cy)))[:3], (0, 0, 0), (cx, cy, pos))
 
     def test_strip_drawn_off_screen_in_one_blit(self):
         sc = self.screen

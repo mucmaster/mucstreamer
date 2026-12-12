@@ -525,7 +525,8 @@ private fun FindScreen(p: Provisioner, granted: Boolean, search: () -> Unit) {
         Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 40.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(36.dp),
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Logo(large = true, subtitle = false) }
+        // The first screen: the company mark, moving (same scale as the streamer mark at 220 dp).
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CompanyMark(width = 229.dp) }
 
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()),

@@ -102,7 +102,7 @@ const pages = {};
 
 pages.status = async () => {
   const s = await api("/api/status");
-  document.getElementById("host").textContent = s.name;
+  showModel(s);
   const services = card(...Object.entries(s.services).map(([name, state]) => {
     const e = err();
     const b = el("button", {}, "Restart");
@@ -326,5 +326,12 @@ async function render() {
   }
 }
 window.addEventListener("hashchange", render);
-api("/api/status").then((s) => { document.getElementById("host").textContent = s.name; }).catch(() => {});
+// The model's mark: C-sharp for S/PDIF out, C-flat for analog, else the plain streamer logo.
+const MARKS = {spdif: "/static/logo-c-sharp.png", analog: "/static/logo-c-flat.png"};
+function showModel(s) {
+  document.getElementById("host").textContent = s.name;
+  const logo = document.querySelector("nav .logo");
+  if (logo && MARKS[s.kind] && !logo.src.endsWith(MARKS[s.kind])) logo.src = MARKS[s.kind];
+}
+api("/api/status").then(showModel).catch(() => {});
 render();
