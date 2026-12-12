@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.min
 
 /*
@@ -90,13 +91,101 @@ internal object MucShapes {
     fun bitX(k: Int) = BIT_X0 + k * BIT_W
 
     /** The burst's height above MID at x; [shift] moves the wave through its fixed envelope. */
-    fun burst(x: Float, shift: Float): Float {
-        val f = ((x - BURST_X0) / STEP).coerceIn(0f, (AMP.size - 1).toFloat())
-        val i = min(f.toInt(), AMP.size - 2)
+    fun burst(x: Float, shift: Float): Float = sample(AMP, PHASE, x, shift)
+
+    private fun sample(amp: FloatArray, phase: FloatArray, x: Float, shift: Float): Float {
+        val f = ((x - BURST_X0) / STEP).coerceIn(0f, (amp.size - 1).toFloat())
+        val i = min(f.toInt(), amp.size - 2)
         val t = f - i
-        val a = AMP[i] + (AMP[i + 1] - AMP[i]) * t
-        val p = PHASE[i] + (PHASE[i + 1] - PHASE[i]) * t
+        val a = amp[i] + (amp[i + 1] - amp[i]) * t
+        val p = phase[i] + (phase[i + 1] - phase[i]) * t
         return a * cos(p - shift)
+    }
+
+    // ---- The company mark: the same line, ending in small bits instead of a note. On the app's first
+    // screen it moves: bits enter both bit runs from the left, one 10-bit frame at a time, and the sound
+    // turns once a frame. A loop is 30 bits; at its start the mark is exactly the logo.
+
+    private const val END_X0 = 62.5f
+    private const val END_AMP = 0.75f
+    const val COMPANY_END = END_X0 + 10 * BIT_W
+    private val FRONT_STREAM = intArrayOf(0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1)
+    private val END_STREAM = intArrayOf(0, 1, 1, 0, 0, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1)
+    /** The company burst, as AMP and PHASE above. */
+    private val C_AMP = floatArrayOf(
+        0.047f, 0.145f, 0.266f, 0.396f, 0.527f, 0.646f, 0.751f, 0.850f, 0.947f, 1.044f,
+        1.145f, 1.248f, 1.331f, 1.409f, 1.479f, 1.542f, 1.600f, 1.655f, 1.710f, 1.768f,
+        1.832f, 1.902f, 1.977f, 2.050f, 2.123f, 2.193f, 2.278f, 2.374f, 2.472f, 2.576f,
+        2.689f, 2.815f, 2.952f, 3.109f, 3.324f, 3.540f, 3.758f, 3.977f, 4.196f, 4.414f,
+        4.631f, 4.864f, 5.101f, 5.341f, 5.586f, 5.833f, 6.080f, 6.329f, 6.495f, 6.589f,
+        6.663f, 6.711f, 6.732f, 6.725f, 6.701f, 6.424f, 6.107f, 5.778f, 5.437f, 5.090f,
+        4.740f, 4.391f, 4.099f, 3.833f, 3.576f, 3.331f, 3.101f, 2.881f, 2.675f, 2.512f,
+        2.364f, 2.221f, 2.080f, 1.943f, 1.809f, 1.680f, 1.563f, 1.470f, 1.382f, 1.300f,
+        1.223f, 1.153f, 1.091f, 1.036f, 1.001f, 0.982f, 0.969f, 0.962f, 0.959f, 0.961f,
+        0.967f, 0.973f, 1.016f, 1.069f, 1.128f, 1.192f, 1.261f, 1.335f, 1.409f, 1.525f,
+        1.657f, 1.793f, 1.932f, 2.075f, 2.222f, 2.370f, 2.546f, 2.762f, 2.977f, 3.198f,
+        3.425f, 3.660f, 3.902f, 4.161f, 4.433f, 4.707f, 4.981f, 5.251f, 5.513f, 5.757f,
+        5.960f, 6.086f, 6.184f, 6.250f, 6.283f, 6.282f, 6.239f, 6.129f, 5.865f, 5.577f,
+        5.284f, 4.997f, 4.720f, 4.458f, 4.215f, 3.993f, 3.791f, 3.609f, 3.446f, 3.297f,
+        3.162f, 3.035f, 2.917f, 2.804f, 2.698f, 2.597f, 2.502f, 2.415f, 2.335f, 2.265f,
+        2.203f, 2.149f, 2.102f, 2.061f, 2.022f, 1.983f, 1.946f, 1.910f, 1.874f, 1.841f,
+        1.809f, 1.780f, 1.754f, 1.730f, 1.707f, 1.640f, 1.547f, 1.453f, 1.355f, 1.254f,
+        1.153f, 1.056f, 0.967f, 0.888f, 0.822f, 0.770f, 0.727f, 0.690f, 0.654f, 0.615f,
+        0.573f, 0.527f, 0.481f, 0.437f, 0.398f, 0.362f, 0.330f, 0.298f, 0.264f, 0.225f,
+        0.182f, 0.137f, 0.094f, 0.056f, 0.031f, 0.020f, 0.020f, 0.018f, 0.015f, 0.013f
+    )
+    private val C_PHASE = floatArrayOf(
+        -1.571f, -0.918f, -0.149f, 0.582f, 1.291f, 1.993f, 2.677f, 3.353f, 4.026f, 4.695f,
+        5.356f, 6.012f, 6.658f, 7.286f, 7.905f, 8.518f, 9.126f, 9.732f, 10.336f, 10.937f,
+        11.529f, 12.113f, 12.687f, 13.251f, 13.805f, 14.351f, 14.885f, 15.424f, 15.961f, 16.497f,
+        17.029f, 17.555f, 18.071f, 18.571f, 19.070f, 19.568f, 20.060f, 20.546f, 21.027f, 21.503f,
+        21.973f, 22.438f, 22.901f, 23.360f, 23.814f, 24.263f, 24.708f, 25.150f, 25.597f, 26.027f,
+        26.448f, 26.863f, 27.276f, 27.687f, 28.108f, 28.536f, 28.943f, 29.343f, 29.740f, 30.134f,
+        30.525f, 30.911f, 31.289f, 31.675f, 32.063f, 32.451f, 32.837f, 33.219f, 33.593f, 33.958f,
+        34.329f, 34.699f, 35.068f, 35.433f, 35.796f, 36.153f, 36.501f, 36.854f, 37.211f, 37.571f,
+        37.931f, 38.293f, 38.652f, 39.005f, 39.349f, 39.702f, 40.059f, 40.416f, 40.773f, 41.128f,
+        41.480f, 41.818f, 42.149f, 42.497f, 42.851f, 43.207f, 43.563f, 43.916f, 44.261f, 44.592f,
+        44.943f, 45.298f, 45.655f, 46.011f, 46.366f, 46.719f, 47.059f, 47.415f, 47.777f, 48.141f,
+        48.507f, 48.873f, 49.238f, 49.602f, 49.969f, 50.337f, 50.705f, 51.074f, 51.445f, 51.819f,
+        52.200f, 52.575f, 52.950f, 53.325f, 53.702f, 54.085f, 54.475f, 54.881f, 55.285f, 55.682f,
+        56.078f, 56.476f, 56.877f, 57.281f, 57.689f, 58.102f, 58.518f, 58.937f, 59.359f, 59.782f,
+        60.208f, 60.636f, 61.067f, 61.500f, 61.937f, 62.378f, 62.824f, 63.275f, 63.731f, 64.191f,
+        64.656f, 65.124f, 65.595f, 66.068f, 66.544f, 67.023f, 67.505f, 67.992f, 68.484f, 68.982f,
+        69.485f, 69.993f, 70.507f, 71.027f, 71.557f, 72.107f, 72.634f, 73.157f, 73.682f, 74.212f,
+        74.750f, 75.300f, 75.864f, 76.441f, 77.029f, 77.623f, 78.216f, 78.805f, 79.390f, 79.972f,
+        80.556f, 81.149f, 81.757f, 82.386f, 83.039f, 83.707f, 84.377f, 85.033f, 85.671f, 86.292f,
+        86.897f, 87.505f, 88.134f, 88.835f, 89.758f, 90.947f, 91.919f, 92.451f, 92.677f, 92.677f
+    )
+
+    /** A run of 10 bits from [xa], [b] bits along [stream] (b grows: the bits move right). */
+    private fun bits(xa: Float, amp: Float, stream: IntArray, b: Float, to: (Float, Float) -> Unit) {
+        fun level(i: Int) = if (stream[Math.floorMod(i, stream.size)] == 1) MID - amp else MID + amp
+        var i = floor(-b).toInt()
+        var y = level(i)
+        to(xa, y)
+        var next = xa + (i + 1 + b) * BIT_W
+        val xb = xa + 10 * BIT_W
+        while (next < xb - 1e-4f) {
+            to(next, y); i++; y = level(i); to(next, y)
+            next += BIT_W
+        }
+        to(xb, y)
+    }
+
+    /** The company line at [b] bits into the loop (0 until 30), the burst turned by [shift]. */
+    fun companyLine(b: Float, shift: Float, map: (Float, Float) -> Offset): Path = Path().apply {
+        fun to(x: Float, y: Float) { val o = map(x, y); lineTo(o.x, o.y) }
+        val start = map(BIT_X0, MID)
+        moveTo(start.x, start.y)
+        bits(BIT_X0, BIT_AMP, FRONT_STREAM, b) { x, y -> to(x, y) }
+        to(BURST_X0, MID)
+        var x = BURST_X0
+        while (x < END_X0) {
+            x = min(x + 0.1f, END_X0)
+            to(x, MID - sample(C_AMP, C_PHASE, x, shift))
+        }
+        to(END_X0, MID)
+        bits(END_X0, END_AMP, END_STREAM, b) { x, y -> to(x, y) }
     }
 
     /**

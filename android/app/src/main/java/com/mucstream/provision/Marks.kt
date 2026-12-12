@@ -67,6 +67,31 @@ internal fun MucMark(kind: MarkKind, width: Dp, modifier: Modifier = Modifier, m
     }
 }
 
+private const val C_VIEW_X = 8.0f
+private const val C_VIEW_W = 69.0f
+/** One bit frame of the moving company mark; a loop is three. */
+private const val FRAME_MS = 2400
+
+/** The company mark (MUC over the line, small bits at its end), moving: see MucShapes.companyLine. */
+@Composable
+internal fun CompanyMark(width: Dp, modifier: Modifier = Modifier, label: String = "MUC") {
+    val frames = rememberInfiniteTransition(label = "company").animateFloat(0f, 3f,
+        infiniteRepeatable(tween(3 * FRAME_MS, easing = LinearEasing)), label = "frames").value
+    Canvas(modifier.size(width = width, height = width * (VIEW_H / C_VIEW_W)).semantics { contentDescription = label }) {
+        val s = size.width / C_VIEW_W
+        withTransform({
+            translate(-C_VIEW_X * s, -VIEW_Y * s)
+            scale(s, s, pivot = Offset.Zero)
+        }) {
+            with(MucShapes) { lettersAt { drawPath(letters, LogoRed) } }
+        }
+        val line = MucShapes.companyLine(10 * frames, (2 * Math.PI * frames).toFloat()) { x, y ->
+            Offset((x - C_VIEW_X) * s, (y - VIEW_Y) * s)
+        }
+        drawPath(line, Brass, style = Stroke(max(MucShapes.LINE * s, 1.dp.toPx()), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
 private const val SHORT_FIRST_BIT = 7
 private const val SHORT_END = 60f
 
