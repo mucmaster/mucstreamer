@@ -575,6 +575,17 @@ def _qobuz_app_id():
     return app
 
 
+def url_host(address):
+    """An address as a URL host: IPv4-mapped IPv6 (a dual-stack socket's ::ffff:a.b.c.d) as plain IPv4,
+    other IPv6 in brackets (zone dropped). Already-bracketed or other input is returned unchanged."""
+    addr = address.strip("[]")
+    if addr.lower().startswith("::ffff:") and "." in addr:
+        return addr[7:]
+    if ":" in addr:
+        return "[" + addr.split("%")[0] + "]"
+    return address
+
+
 def qobuz_status(address):
     """{signedIn, link, unavailable}: link is Qobuz's sign-in page, which sends the browser back to
     upmpdcli on [address] (the Pi's address the phone used) with a one-time code. Without an app id
@@ -586,7 +597,7 @@ def qobuz_status(address):
     if not app:
         return {"signedIn": signed_in, "link": "", "unavailable": QOBUZ_UNAVAILABLE}
     port = conf_value(UPMPD_CONF, "plgmicrohttpport") or "49149"
-    redirect = f"http://{address}:{port}/qobuz/oauth/"
+    redirect = f"http://{url_host(address)}:{port}/qobuz/oauth/"
     link = "https://www.qobuz.com/signin/oauth?ext_app_id=" + app + "&redirect_url=" + redirect
     return {"signedIn": signed_in, "link": link, "unavailable": ""}
 
