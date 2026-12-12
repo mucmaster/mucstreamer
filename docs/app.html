@@ -22,6 +22,80 @@
   <p class="eyebrow">MUCstreamer app</p>
   <h2 class="tagline">Play your music.<br>Show its stream.<br>Watch MUCstreamer work.</h2>
   <p class="note">Needs a MUCstreamer to work. For Android 16 and later.</p>
+  <div class="walk" id="walk" aria-roledescription="carousel" aria-label="The app in use">
+    <div class="phone" aria-hidden="true">
+      <img src="assets/app/01-start.webp" alt="" class="on">
+      <img src="assets/app/02-search.webp" alt="" loading="lazy">
+      <img src="assets/app/03-bt-connect.webp" alt="" loading="lazy">
+      <img src="assets/app/04-wifi.webp" alt="" loading="lazy">
+      <img src="assets/app/05-wifi-filled.webp" alt="" loading="lazy">
+      <img src="assets/app/06-connected.webp" alt="" loading="lazy">
+      <img src="assets/app/07-my-streamers.webp" alt="" loading="lazy">
+      <img src="assets/app/08-now.webp" alt="" loading="lazy">
+      <img src="assets/app/09-library.webp" alt="" loading="lazy">
+      <img src="assets/app/10-queue.webp" alt="" loading="lazy">
+      <img src="assets/app/11-status.webp" alt="" loading="lazy">
+      <img src="assets/app/12-status-more.webp" alt="" loading="lazy">
+      <img src="assets/app/13-music-quality.webp" alt="" loading="lazy">
+      <span class="tap"></span>
+    </div>
+    <div class="walk-text">
+      <ol class="chapters">
+        <li><button type="button" data-go="0">Set up</button></li>
+        <li><button type="button" data-go="7">Play</button></li>
+        <li><button type="button" data-go="10">Watch</button></li>
+      </ol>
+      <p class="walk-step" aria-live="polite"></p>
+      <div class="walk-ctl">
+        <button type="button" data-step="-1" aria-label="Previous screen">&lsaquo;</button>
+        <span class="walk-count"></span>
+        <button type="button" data-step="1" aria-label="Next screen">&rsaquo;</button>
+        <button type="button" class="walk-pause" aria-label="Pause">Pause</button>
+      </div>
+      <p class="walk-note">Real screens from a MUCstreamer named quintet.</p>
+    </div>
+  </div>
+  <script>
+  (function(){
+    var S=[
+      [0,"Start screen. MUCstreamers on your network show up by themselves. Tap Search to find a new one.",[50,92]],
+      [0,"A new MUCstreamer waits in Bluetooth setup. Tap it.",[50,41.3]],
+      [0,"The phone links to it over Bluetooth.",null],
+      [0,"Choose your Wi-Fi network&hellip;",[50,36.3]],
+      [0,"&hellip;type its password, then tap Connect streamer.",[50,91.9]],
+      [0,"The streamer joins your network, and this phone is paired with it.",[50,92]],
+      [0,"It is now one of My streamers. The wave is green and moving while it is online. Tap it to play.",[50,31.6]],
+      [1,"Now: the art, the track, and the format the sound card is actually sent. Here, FLAC 44.1/16, untouched.",[48.3,10.6]],
+      [1,"Library: your music on your NAS, and Qobuz. Search, then tap a track to play it.",[65.5,10.6]],
+      [1,"Queue: it lives on the streamer, so the music keeps going when your phone sleeps. Tap the MUC button for status.",[92,10.6]],
+      [2,"Status: online, network, temperature, power, disk and software, at a glance.",[50,75,"swipe"]],
+      [2,"Each service with its own restart (qobuz-proxy rests while Qobuz Connect is off), Wi-Fi, Qobuz, and the phones paired with it. Tap Show.",[89,19.8]],
+      [2,"Music quality, live: playback keeping time, and headroom. This link carries 214 times what the stream needs.",null]
+    ];
+    var w=document.getElementById('walk'),im=w.querySelectorAll('.phone img'),tap=w.querySelector('.tap'),
+        txt=w.querySelector('.walk-step'),cnt=w.querySelector('.walk-count'),ch=w.querySelectorAll('.chapters button'),
+        pb=w.querySelector('.walk-pause'),i=0,t1,t2,
+        run=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function show(n){
+      clearTimeout(t1);clearTimeout(t2);tap.className='tap';
+      i=(n+S.length)%S.length;
+      for(var k=0;k<im.length;k++)im[k].classList.toggle('on',k===i);
+      txt.innerHTML=S[i][1];cnt.textContent=(i+1)+' / '+S.length;
+      for(k=0;k<ch.length;k++)ch[k].classList.toggle('on',k===S[i][0]);
+      if(!run)return;
+      var p=S[i][2],d=p?4200:3200;if(i===S.length-1)d=6000;
+      if(p)t1=setTimeout(function(){tap.style.left=p[0]+'%';tap.style.top=p[1]+'%';tap.className='tap go'+(p[2]?' '+p[2]:'');},d-1100);
+      t2=setTimeout(function(){show(i+1);},d);
+    }
+    function setRun(r){run=r;pb.textContent=r?'Pause':'Play';pb.setAttribute('aria-label',r?'Pause':'Play');show(i);}
+    w.addEventListener('click',function(e){
+      var b=e.target.closest('button');if(!b)return;
+      if(b.dataset.go)show(+b.dataset.go);else if(b.dataset.step)show(i+(+b.dataset.step));else if(b===pb)setRun(!run);
+    });
+    pb.textContent=run?'Pause':'Play';
+    show(0);
+  })();
+  </script>
   <div class="variants app-points">
     <article>
       <h3>Play your music</h3>
