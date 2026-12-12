@@ -1,4 +1,4 @@
-mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
+mucstreamer (1.31.0-1) trixie; urgency=medium
 
   * Qobuz sign-in from the app works again: the link sent Qobuz back to
     http://::ffff:<IPv4>:49149/..., which no browser can load, because the
@@ -29,6 +29,28 @@ mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
     (qobuz-proxy's own page) when it is on but signed out. Both rows
     refresh while the status page is open. /qobuzconnect reports the
     port of qobuz-proxy's page; the Qobuz app-id scrape runs one at a time.
+  * Web settings and HDMI screen: the current MUCstreamer logo, as
+    display-size PNGs (no SVG masters), with the model's note: C-sharp for
+    S/PDIF boards, C-flat for analog, plain C otherwise. GET /api/status
+    reports "kind" ("spdif", "analog" or ""). The HDMI screen no longer
+    draws a brown square where album art would be; the logo floats on
+    black. 192 px PNG favicon.
+  * App: the launcher icon is PNGs rendered from the logo (no vector
+    drawables). The first screen shows the company mark, moving; other
+    screens keep the streamer marks.
+  * Build: scripts/build-deb.sh also builds from a release source
+    tarball (no git; uses its BUILD-INFO) and stops on a shallow clone or
+    GitHub's "Download ZIP", saying which two ways do build. The Android
+    build takes its version from BUILD-INFO when there is no git. CI
+    attaches mucstreamer-X.Y.Z-source.tar.gz and its .sha256 to each
+    tagged release.
+  * User guide: pictures from the app. Site, README and BUILDING.md:
+    newcomer fixes.
+
+ -- MUCstreamer <faqenright@gmail.com>  Sat, 12 Dec 2026 12:00:00 +0000
+
+mucstreamer (1.30.1-1) trixie; urgency=medium
+
   * Ship /usr/share/mucstreamer/muc-state (paths an install may change,
     to back up first) and /usr/lib/mucstreamer/muc-check (read-only health
     check after an install), and muc-project.conf for build tooling.
