@@ -1,5 +1,11 @@
 # Building and installing MUCstreamer
 
+To install without building, use the files on the [Releases](https://github.com/mucmaster/mucstreamer/releases/latest)
+page; see README.md, "Quick install".
+
+Building needs a Linux shell, `git` and `apt`, and SSH to the Pi (or its own keyboard and screen) to copy and
+install the packages.
+
 Three things get built:
 
 | What | From | Result |
@@ -37,7 +43,7 @@ On Debian 13 (or Raspberry Pi OS 13):
 ```sh
 sudo apt install git build-essential devscripts debhelper meson python3 \
   python3-cryptography python3-dbus-next python3-pygame   # pygame is optional: only for the HDMI screen tests
-git clone <this repository> mucstreamer
+git clone https://github.com/mucmaster/mucstreamer.git
 cd mucstreamer
 scripts/build-deb.sh            # writes BUILD-INFO, runs dpkg-buildpackage -us -uc -b
 ls ../mucstreamer_*_all.deb

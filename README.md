@@ -9,7 +9,19 @@ and its Android app.
   (optional, for Qobuz Connect).
 - **`android/`**: a Kotlin + Jetpack Compose app for Android 16 and later. How to use it: [`docs/user-guide.md`](docs/user-guide.md).
 
-How to build and install everything: [BUILDING.md](BUILDING.md).
+## Quick install
+
+No building needed: the [latest release](https://github.com/mucmaster/mucstreamer/releases/latest) has the Pi
+package (`mucstreamer_<version>_all.deb`) and the app (`mucstreamer-<version>.apk`), each with a `.sha256`.
+
+1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
+2. Add the upmpdcli apt repository ([BUILDING.md](BUILDING.md), "Apt repositories").
+3. Copy the .deb to the Pi and run `sudo apt install ./mucstreamer_*_all.deb`.
+4. Reboot once.
+
+Qobuz Connect needs the qobuz-proxy package, which isn't in the release yet: build it as in BUILDING.md.
+
+To build everything yourself: [BUILDING.md](BUILDING.md).
 
 Licence: the code is MIT ([LICENSE](LICENSE)). The MUC name and logos are not; see [NOTICE.md](NOTICE.md).
 
@@ -116,7 +128,7 @@ work than the default, which draws sharp at the display's own resolution). Resta
 
 ## Install on the Pi
 
-Build the packages and install them as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
+Install the package from the latest release (Quick install, above), or build it as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
 upmpdcli and the rest; updating works the same way. Settings in `/etc/mucstream` and pairings in
 `/var/lib/mucstream` are kept across upgrades.
 
