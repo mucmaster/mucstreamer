@@ -22,7 +22,14 @@
   <p class="eyebrow">MUCrouter</p>
   <h2>Shut the gates on the earthly invaders.</h2>
   <p class="note">MUC builds these for itself and shares how. Nothing is for sale.</p>
-  <img class="hero-shot" src="assets/router.webp" alt="MUCrouter logo on its black steel case" loading="lazy">
+  <div class="viewer3d">
+    <iframe id="router3d" src="router-3d/keep/viewer.html" title="MUCrouter Keep, 360&deg; view. Drag to turn it." loading="lazy"></iframe>
+  </div>
+  <div class="viewer-switch" role="group" aria-label="Model shown">
+    <button type="button" data-v="keep" data-t="Keep" aria-pressed="true"><img class="cross" src="assets/mark-keep.webp" alt=""> &middot; Keep</button>
+    <button type="button" data-v="citadel" data-t="Citadel" aria-pressed="false"><img class="cross" src="assets/mark-citadel.webp" alt=""> &middot; Citadel</button>
+  </div>
+  <noscript><img class="hero-shot" src="router-3d/keep/poster.jpg" alt="MUCrouter Keep"></noscript>
   <div class="variants">
     <article>
       <img class="mark router-mark" src="assets/logo-router-keep.webp" alt="MUCrouter Keep logo">
@@ -32,7 +39,7 @@
     <article>
       <img class="mark router-mark" src="assets/logo-router-citadel.webp" alt="MUCrouter Citadel logo">
       <h3><img class="cross" src="assets/mark-citadel.webp" alt="Citadel icon"> &middot; Citadel</h3>
-      <p>Adds two 2.5-gigabit Ethernet ports for your castle. A door so strong that even Death must knock.</p>
+      <p>Adds two 2.5-gigabit Ethernet ports to the castle. A door so strong that even Death must&nbsp;knock.</p>
     </article>
   </div>
   <div class="refs">
@@ -50,5 +57,15 @@
   <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
 </footer>
 
+<script>
+document.querySelectorAll('.viewer-switch button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var f = document.getElementById('router3d');
+    f.src = 'router-3d/' + b.dataset.v + '/viewer.html';
+    f.title = 'MUCrouter ' + b.dataset.t + ', 360\u00b0 view. Drag to turn it.';
+    document.querySelectorAll('.viewer-switch button').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+  });
+});
+</script>
 </body>
 </html>

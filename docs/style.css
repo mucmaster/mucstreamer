@@ -134,6 +134,7 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .guide code { font-size: .85em; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: .05em .35em; color: var(--ink); }
 .guide a { color: var(--ink); }
 .guide .eyebrow { color: var(--red); }
+.variants article p { text-wrap: balance; }
 .app-hero { padding-top: 16vh; }
 .app-hero .tagline { max-width: none; text-wrap: balance; line-height: 1.35; margin-left: auto; margin-right: auto; }
 .app-get { margin-top: 2.5rem; font-size: .85rem; color: var(--muted); }
