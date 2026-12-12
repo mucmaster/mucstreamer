@@ -18,7 +18,7 @@ each streamer again. The released APK has no Dropbox; for Dropbox, build your ow
 
 ## Start screen
 
-<!-- screenshot: user-guide/start.png -->
+<p><img src="assets/app/07-my-streamers.webp" width="240" alt="Start screen with a paired streamer"></p>
 
 - **MY STREAMERS**: streamers set up or paired from this phone. The wave is green and moving when the
   streamer is online, grey when not; on the right is the Wi-Fi network it is on.
@@ -31,7 +31,7 @@ each streamer again. The released APK has no Dropbox; for Dropbox, build your ow
 
 ## Set up Wi-Fi (Bluetooth)
 
-<!-- screenshot: user-guide/wifi-setup.png -->
+<p><img src="assets/app/02-search.webp" width="240" alt="A new streamer found over Bluetooth"> <img src="assets/app/05-wifi-filled.webp" width="240" alt="Join a Wi-Fi network"> <img src="assets/app/06-connected.webp" width="240" alt="Streamer connected"></p>
 
 A streamer opens Bluetooth setup at power-on when none of its saved networks works.
 
@@ -58,7 +58,7 @@ A phone unused for 60 days is dropped. Reinstalling the app means pairing again.
 
 ## Status page
 
-<!-- screenshot: user-guide/status.png, user-guide/status-services.png, user-guide/music-quality.png -->
+<p><img src="assets/app/11-status.webp" width="240" alt="Status page"> <img src="assets/app/12-status-more.webp" width="240" alt="Status page, further down"> <img src="assets/app/13-music-quality.webp" width="240" alt="Music quality"></p>
 
 Open it with the streamer button at the top right of the player.
 
@@ -91,16 +91,16 @@ the phone sleeps or leaves. There is no volume control: the amplifier sets the l
 
 ### Now
 
-<!-- screenshot: user-guide/now.png -->
+<p><img src="assets/app/08-now.webp" width="240" alt="Now playing"></p>
 
 Art, title, artist and album, then the format the sound card is actually being sent (e.g. `FLAC 96/24`;
 MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.
 
 ### Library
 
-<!-- screenshot: user-guide/library.png, user-guide/library-list.png -->
+<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
 
-Media servers the streamer can see (your NAS, Qobuz), then **Dropbox**.
+Media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
 
 - Tap a folder to open it, a track to play it and the tracks after it.
 - An album has **PLAY**, **NEXT** (after the current track) and **QUEUE** (at the end).
@@ -120,8 +120,6 @@ page removes the streamer's Qobuz sign-in.
 
 *Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.*
 
-<!-- screenshot: user-guide/qobuz-connect.png -->
-
 To play from the Qobuz app on the phone and pick the streamer there as a speaker.
 
 - Status page › **QOBUZ CONNECT › TURN ON**. It stays on until you **TURN OFF**, restarts included;
@@ -139,8 +137,6 @@ was removed, with the app's Spotify tab.
 
 ### Dropbox
 
-<!-- screenshot: user-guide/dropbox.png -->
-
 Dropbox appears only in an app built with a Dropbox app key of your own (BUILDING.md). Library ›
 **Dropbox › SIGN IN** (with **PRIVACY POLICY** below it) opens Dropbox's sign-in page; tap Allow. Each phone signs in to its own
 Dropbox, and the streamer never gets the sign-in.
@@ -156,13 +152,11 @@ Dropbox, and the streamer never gets the sign-in.
 
 ### Queue
 
-<!-- screenshot: user-guide/queue.png -->
+<p><img src="assets/app/10-queue.webp" width="240" alt="Queue"></p>
 
 Tap a track to jump to it; long-press to **Remove**. **CLEAR** empties the queue.
 
 ## Web settings
-
-<!-- screenshot: user-guide/web-status.png -->
 
 A browser can manage the streamer at `https://<streamer>.local` once it holds a certificate from it.
 
