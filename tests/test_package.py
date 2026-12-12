@@ -5,6 +5,7 @@ import json
 import os
 import py_compile
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -130,6 +131,48 @@ class Version(unittest.TestCase):
             with open(os.path.join(d, "BUILD-INFO"), "w") as f:
                 f.write("version=1.0; not json")
             self.assertIsNone(ver.from_build_info(d))
+
+    def test_release_build_info_checked(self):
+        """A copy with no git (a release source tarball) builds only from a well-formed BUILD-INFO."""
+        with tempfile.TemporaryDirectory() as d:
+            def write(info):
+                with open(os.path.join(d, "BUILD-INFO"), "w") as f:
+                    f.write(info if isinstance(info, str) else json.dumps(info))
+            write({"format": 1, "version": "1.30.1", "commit": "e3eb4d9" + "0" * 33})
+            self.assertEqual(ver.check_build_info(d), ("1.30.1", "e3eb4d9" + "0" * 33))
+            # mucbuild's BUILD-INFO: short commit plus commit_full
+            write({"version": "1.30.1+git5.gabc1234", "commit": "abc1234", "commit_full": "abc1234" + "f" * 33})
+            self.assertEqual(ver.check_build_info(d)[1], "abc1234" + "f" * 33)
+            for bad in ({"version": "1.30", "commit": "abc1234"}, {"version": "1.30.1"},
+                        {"version": "1.30.1", "commit": "HEAD"}, "not json", "[]"):
+                write(bad)
+                with self.assertRaises(ValueError):
+                    ver.check_build_info(d)
+
+    def test_git_only_at_top_of_tree(self):
+        """A copy unpacked inside some other git repository doesn't take that repository's version."""
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                subprocess.run(["git", "init", "-q", d], capture_output=True, check=True)
+            except (OSError, subprocess.CalledProcessError):
+                self.skipTest("no git")
+            sub = os.path.join(d, "mucstreamer")
+            os.mkdir(sub)
+            self.assertTrue(ver.is_checkout(d))
+            self.assertFalse(ver.is_checkout(sub))
+            self.assertIsNone(ver.from_git(sub))
+
+    def test_build_deb_refuses_zip(self):
+        """scripts/build-deb.sh in a copy with no git and no BUILD-INFO (GitHub's zip) stops and says why."""
+        with tempfile.TemporaryDirectory() as d:
+            os.mkdir(os.path.join(d, "scripts"))
+            for f in ("build-deb.sh", "version.py"):
+                shutil.copy(os.path.join(SRC, "scripts", f), os.path.join(d, "scripts", f))
+            p = subprocess.run(["sh", os.path.join(d, "scripts", "build-deb.sh")], capture_output=True, text=True,
+                               env=dict(os.environ, GIT_CEILING_DIRECTORIES=os.path.dirname(d)))
+            self.assertEqual(p.returncode, 1)
+            self.assertIn("Download ZIP", p.stderr)
+            self.assertIn("source.tar.gz", p.stderr)
 
     def test_no_version_file(self):
         """The release tag is the one version; a VERSION file would be a second, hand-edited one."""

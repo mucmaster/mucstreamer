@@ -2,9 +2,10 @@ name: Build Pi package (.deb)
 
 # Every push and pull request builds the mucstreamer .deb (Architecture: all) on Debian 13 "trixie",
 # the streamer's OS, and keeps it as a run artifact.
-# A push of a release tag vX.Y.Z also attaches mucstreamer_X.Y.Z_all.deb and its .sha256 to the
-# GitHub Release, next to the Android APK (the release is created here or by the Android workflow,
-# whichever finishes first).
+# A push of a release tag vX.Y.Z also attaches mucstreamer_X.Y.Z_all.deb, the source tarball
+# mucstreamer-X.Y.Z-source.tar.gz (the tagged tree plus the BUILD-INFO this build wrote, so it builds
+# without git: scripts/build-deb.sh) and their .sha256 files to the GitHub Release, next to the Android
+# APK (the release is created here or by the Android workflow, whichever finishes first).
 
 on:
   push:
@@ -41,7 +42,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           cp "../$deb" "$RUNNER_TEMP/out/"
           (cd "$RUNNER_TEMP/out" && sha256sum "$deb" > "$deb.sha256")
+          # The committed tree plus BUILD-INFO: GitHub's own "Source code" archives have no git and no
+          # version, so they can't be built; this one can (BUILDING.md).
+          src=mucstreamer-$version-source.tar.gz
+          git archive --format=tar --prefix="mucstreamer-$version/" --add-file=BUILD-INFO HEAD \
+            | gzip -9n > "$RUNNER_TEMP/out/$src"
+          (cd "$RUNNER_TEMP/out" && sha256sum "$src" > "$src.sha256")
           echo "deb=$deb" >> "$GITHUB_OUTPUT"
+          echo "src=$src" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Built $deb"
       - uses: actions/upload-artifact@v6
@@ -55,6 +63,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.deb.outputs.version }}
           DEB: ${{ steps.deb.outputs.deb }}
+          SRC: ${{ steps.deb.outputs.src }}
         run: |
           # Only a build exactly on an annotated tag is published (no +gitN suffix).
           if [ "v$VERSION" != "$TAG" ]; then
@@ -63,6 +72,6 @@ jobs:
           fi
           apt-get install -y -q --no-install-recommends gh
           cd "$RUNNER_TEMP/out"
-          gh release create "$TAG" "$DEB" "$DEB.sha256" --repo "$GITHUB_REPOSITORY" \
+          gh release create "$TAG" "$DEB" "$DEB.sha256" "$SRC" "$SRC.sha256" --repo "$GITHUB_REPOSITORY" \
             --title "MUCstreamer $VERSION" --notes "Release $VERSION, built by CI from $TAG ($GITHUB_SHA)." \
-            || gh release upload "$TAG" "$DEB" "$DEB.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+            || gh release upload "$TAG" "$DEB" "$DEB.sha256" "$SRC" "$SRC.sha256" --repo "$GITHUB_REPOSITORY" --clobber
