@@ -31,7 +31,7 @@ commit being built (`scripts/version.py` for the package, `android/app/build.gra
 So clone with full history and tags (no `--depth`), or use a release's source tarball (below). A release is
 `git tag -a vX.Y.Z -m 'Release X.Y.Z' && git push origin vX.Y.Z`. The app's `versionCode` is
 `major×1 000 000 + minor×10 000 + patch×100 + commits since the tag` (capped at 99), so every later build
-installs over an earlier one. The app build stops without a release tag or in a shallow clone.
+installs over an earlier one. In a git checkout, the app build stops without a release tag or in a shallow clone.
 
 The package build writes `BUILD-INFO` (JSON: `version`, `commit`, `branch`, `built`) at the top of the tree
 and installs it in `/usr/lib/mucstream/`; the status pages show it under Software. It is never committed.
@@ -158,7 +158,7 @@ and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d
 ## Android app
 
 Requirements: JDK 17 and the Android SDK with platform 36 (Android Studio provides both), and a clone with
-its release tags.
+its release tags, or a release's source tarball.
 
 Note: in SDK command-line tools 24.0, `sdkmanager` runs Google's Android CLI, which records usage data
 for Google. Google describes what it collects, and how to turn it off, under "Data collected" in
