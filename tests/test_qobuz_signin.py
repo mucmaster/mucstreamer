@@ -49,6 +49,16 @@ class QobuzSignIn(unittest.TestCase):
         self.assertIn("redirect_url=http://192.0.2.10:49149/qobuz/oauth/", s["link"])
         self.assertEqual(s["unavailable"], "")
 
+    def test_redirect_host_from_dual_stack_socket(self):
+        """The control service listens dual-stack: an IPv4 phone's local address reads ::ffff:a.b.c.d.
+        Qobuz must send the browser back to a loadable URL (plain IPv4, or IPv6 in brackets)."""
+        music.subprocess.run = Scrape("123456789\n")
+        for addr, host in (("::ffff:192.0.2.65", "192.0.2.65"), ("192.0.2.65", "192.0.2.65"),
+                           ("fd00::5", "[fd00::5]"), ("fe80::1%wlan0", "[fe80::1]"), ("[fd00::5]", "[fd00::5]")):
+            with self.subTest(addr=addr):
+                link = music.qobuz_status(addr)["link"]
+                self.assertIn(f"redirect_url=http://{host}:49149/qobuz/oauth/", link)
+
     def test_failed_scrape_means_unavailable(self):
         for out in ("", "Traceback ...\nKeyError: 'app_id'\n", subprocess.TimeoutExpired("python3", 30)):
             with self.subTest(out=out):
