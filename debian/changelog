@@ -4,6 +4,10 @@ mucstreamer (1.30.1-1) UNRELEASED; urgency=medium
     http://::ffff:<IPv4>:49149/..., which no browser can load, because the
     control service listens dual-stack. The address is now plain IPv4 (or
     bracketed IPv6), as the web settings already did.
+  * App: a streamer found over Bluetooth that this phone hasn't set up yet
+    is labelled "New streamer" until it reports its hostname. It used to
+    show "mucstream", the Pi 3's old hostname, which looked like a
+    specific streamer.
   * Qobuz Connect stays as last set across reboots: on stays on until
     turned off, off stays off until turned on. The choice is kept in
     /var/lib/mucstream/qobuz-connect (was /run, so it was off after every

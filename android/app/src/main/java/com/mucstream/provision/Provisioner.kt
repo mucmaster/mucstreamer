@@ -41,6 +41,9 @@ object Uuids {
 
 enum class Phase { Idle, Scanning, Connecting, Ready, Disconnected }
 
+/** Label for a streamer this phone has not set up yet, until it reports its hostname. */
+private const val UNKNOWN_NAME = "New streamer"
+
 /**
  * Talks to the MucStream provisioning GATT service. All Bluetooth permissions
  * are requested by the UI before any method here is called.
@@ -69,10 +72,12 @@ class Provisioner(context: Context) {
     private val wifi = appContext.getSystemService(WifiManager::class.java)
 
     // The Bluetooth name a phone sees is the adapter alias, which can differ
-    // from the hostname; prefer the hostname learned over GATT.
+    // from the hostname; prefer the hostname learned over GATT. A streamer
+    // this phone hasn't set up yet has neither, so it gets a neutral label
+    // until it tells us its hostname (not a real hostname that could mislead).
     fun nameOf(device: BluetoothDevice): String =
         store.get(device.address)?.name
-            ?: runCatching { device.name }.getOrNull() ?: "mucstream"
+            ?: runCatching { device.name }.getOrNull() ?: UNKNOWN_NAME
 
     /** Saved password for a network, if this phone has sent one before. */
     fun savedPassword(ssid: String): String = store.password(ssid).orEmpty()
@@ -350,7 +355,7 @@ class Provisioner(context: Context) {
                     joinedSsid = joined
                     if (joined == lastSentSsid && lastPassword.isNotEmpty()) store.savePassword(joined, lastPassword)
                     lastPassword = ""
-                    store.remember(connectedAddress, name = deviceName, ssid = joined)
+                    store.remember(connectedAddress, name = deviceName.takeIf { it != UNKNOWN_NAME }, ssid = joined)
                     // Collect this phone's certificate over Wi-Fi as soon as the
                     // streamer shows up there (it approved our key with the PIN).
                     if (store.credentials(deviceName) == null) store.setPairPending(deviceName, true)
