@@ -88,7 +88,7 @@ class Ops:
         c = self.ctl
         return {"name": socket.gethostname(), "version": c.bundle_version(), "build": c.build_info(), "uptime": c.uptime(),
                 "temperature": c.temperature(), "power": c.power(), "disk": c.disk(),
-                "services": c.services(), "output": _output(),
+                "services": c.services(), "output": _output(), "kind": music.output_kind(),
                 "rebootNeeded": os.path.exists(settings.REBOOT_FLAG)}
 
     def op_settings(self, a):

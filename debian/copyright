@@ -5,7 +5,7 @@ Files: *
 Copyright: 2026 the MUCstreamer authors
 License: Expat
 
-Files: www/logo.png www/logo-mark.png www/favicon.png docs/assets/* docs/router-manual/logo.webp docs/router-manual/favicon.png
+Files: www/logo.png www/logo-c-sharp.png www/logo-c-flat.png www/logo-mark.png www/favicon.png docs/assets/* docs/router-manual/logo.webp docs/router-manual/favicon.png
  android/app/src/main/res/drawable-*/ic_launcher_foreground.png
  android/app/src/main/res/drawable-*/ic_launcher_monochrome.png
  android/app/src/main/java/com/mucstream/provision/MucShapes.kt
