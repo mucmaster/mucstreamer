@@ -376,12 +376,14 @@ private fun ContainerList(m: Music, server: MediaServer, here: Entry?, onOpen: (
     suspend fun more() {
         if (loading || (total >= 0 && items.size >= total)) return
         loading = true
+        val t0 = System.currentTimeMillis()
         runCatching { kotlinx.coroutines.withContext(io) { server.browse(id, items.size, server.pageSize) } }
             .onSuccess { p ->
+                val ms = System.currentTimeMillis() - t0
                 items.addAll(p.entries); raw += p.raw
                 total = if (p.entries.isEmpty()) items.size else p.total
                 val keep = Page(items.toList(), total, raw.toList())
-                kotlinx.coroutines.withContext(io) { server.save(id, keep) }
+                kotlinx.coroutines.withContext(io) { server.save(id, keep, ms) }
             }
             .onFailure { failed = true; total = items.size }
         loading = false
@@ -390,11 +392,11 @@ private fun ContainerList(m: Music, server: MediaServer, here: Entry?, onOpen: (
         val saved = kotlinx.coroutines.withContext(io) { server.saved(id) }
         if (saved == null) { loading = false; more(); return@LaunchedEffect }
         items.addAll(saved.entries); raw += saved.raw; total = saved.total
-        // Refresh as much as was shown last time; keep the saved copy if the server can't be reached.
-        runCatching { kotlinx.coroutines.withContext(io) { server.browseFirst(id, saved.entries.size) } }.onSuccess { p ->
+        // Refresh as much as was shown last time (or take the refresh already under way when the
+        // player opened); keep the saved copy if the server can't be reached.
+        m.refresh(server, id, saved.entries.size)?.let { p ->
             if (p.entries != items.toList()) { items.clear(); items.addAll(p.entries) }
             raw.clear(); raw += p.raw; total = p.total
-            kotlinx.coroutines.withContext(io) { server.save(id, p) }
         }
         loading = false
         if ((list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= items.size - 20) more()
