@@ -108,4 +108,19 @@ class UpnpTest {
         assertEquals(44100, e.res!!.sampleRate)
         assertEquals(190, e.seconds)
     }
+
+    @Test fun totalWhenServerKnowsIt() {
+        assertEquals(1257, MediaServer.total(1257, 0, 100, 100))
+        assertEquals(1257, MediaServer.total(1257, 1200, 57, 100))
+    }
+
+    @Test fun totalWhenServerAnswersZero() {
+        // upmpdcli's Qobuz plugin: a short page is the end, so no extra (10 s) request for an empty one.
+        assertEquals(506, MediaServer.total(0, 0, 506, 5000))
+        assertEquals(306, MediaServer.total(0, 200, 106, 200))
+        // A full page may have more after it.
+        assertEquals(101, MediaServer.total(0, 0, 100, 100))
+        assertEquals(100, MediaServer.total(0, 100, 0, 100))
+        assertEquals(7, MediaServer.total(null, 0, 7, 100))
+    }
 }

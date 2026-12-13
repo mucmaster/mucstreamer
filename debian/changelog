@@ -6,6 +6,12 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     reads only the start of the file (its metadata); it falls back to the
     server's art when the file has no picture, and never reads Qobuz or
     Dropbox streams.
+  * App: library lists open at once. The last copy of each list is saved
+    on the phone and shown straight away, even after the app was closed,
+    while a fresh copy loads quietly in its place. Qobuz lists (upmpdcli
+    rebuilds the whole list for every request, about 10 s for 500
+    favourite tracks) are now fetched in one request instead of one per
+    100 items, with no extra request for an empty last page.
 
  -- MUCstreamer <faqenright@gmail.com>  Sun, 13 Dec 2026 12:20:00 -0800
 

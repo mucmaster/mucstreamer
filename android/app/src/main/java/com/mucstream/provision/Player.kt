@@ -216,7 +216,7 @@ class Music(private val remote: Remote, val streamer: String) {
         fun walk(id: String, depth: Int) {
             var start = 0
             while (out.size < MAX_INSERT) {
-                val page = server.browse(id, start, 200)
+                val page = server.browse(id, start, maxOf(200, server.pageSize))
                 for (e in page.entries) {
                     if (out.size >= MAX_INSERT) break
                     if (e.isAudio) out += e
