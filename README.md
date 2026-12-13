@@ -76,7 +76,7 @@ Play music from your own Dropbox, in an app built with your own Dropbox app key 
 - Tap a track to play it and the rest of its folder. A folder with tracks has PLAY, NEXT and QUEUE; long-press a folder to play everything under it, or a track for Play next and Add to queue. Search finds files by name anywhere in your Dropbox.
 - Long-press the Dropbox row to sign out. Dropbox › Settings › Connected apps also lists MUCstreamer, and removing it there signs out every phone of yours.
 
-The streamer never gets your Dropbox sign-in. For each track the phone asks Dropbox for a temporary link to that one file, which mpd plays straight from Dropbox, at the file's own format. A link lasts four hours, so while the player is open the app renews the queued ones every 10 minutes. With the phone away, the queue keeps playing until its links run out: a track that starts more than about four hours after it was queued or last renewed won't play. Seeking within a track works.
+The streamer never gets your Dropbox sign-in. For each track the phone asks Dropbox for a temporary link to that one file, which mpd plays straight from Dropbox, at the file's own format. A link lasts four hours, so while the player is open the app renews the queued ones every 10 minutes. With the phone away, the queue keeps playing until its links run out: a track that starts more than about four hours after it was queued or last renewed won't play, but opening the player again renews every queued link, so a queue left overnight plays again. Seeking within a track works, and a FLAC plays at its own rate and bit depth (checked on 1.30.1: a 16/44.1 FLAC reached the HiFiBerry as S16_LE at 44100).
 
 The package also sets up the audio side:
 
