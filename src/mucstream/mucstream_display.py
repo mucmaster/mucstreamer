@@ -349,6 +349,66 @@ def mpd_query(*commands, timeout=1.0):
         return []
 
 
+FLAC_HEAD = 256 * 1024         # first read of a FLAC file when looking for its embedded cover
+PICTURE_TYPES = {3: 0, 0: 2}   # front cover first, then any other kind, "other" (0) last
+
+
+def flac_picture(head):
+    """The cover embedded in a FLAC file, from the first bytes of the file [head].
+    Returns (mime, image bytes), or None when there is no picture, or an int: how many bytes from the
+    start of the file are needed to read on (the metadata runs past [head])."""
+    if head[:4] != b"fLaC":
+        return None
+    best, i = None, 4
+    while True:
+        if i + 4 > len(head):
+            return i + 4
+        kind, size = head[i] & 0x7F, int.from_bytes(head[i + 1:i + 4], "big")
+        start, end = i + 4, i + 4 + size
+        if kind == 6:
+            if end > len(head):
+                return end
+            pic = _picture_block(head[start:end])
+            if pic and (best is None or pic[0] < best[0]):
+                best = pic
+                if pic[0] == 0:   # the front cover: no need to read further
+                    return best[1:]
+        if head[i] & 0x80 or kind == 127:
+            return best[1:] if best else None
+        i = end
+
+
+def _picture_block(b):
+    """(rank, mime, data) from a FLAC PICTURE block's body; None if malformed."""
+    try:
+        u32 = lambda o: int.from_bytes(b[o:o + 4], "big")
+        ptype, mlen = u32(0), u32(4)
+        mime = b[8:8 + mlen].decode("ascii", "replace").lower()
+        o = 8 + mlen
+        o += 4 + u32(o)          # description
+        o += 16                  # width, height, depth, colours
+        dlen = u32(o)
+        data = b[o + 4:o + 4 + dlen]
+    except (IndexError, ValueError):
+        return None
+    if len(data) != dlen or not dlen or mime == "-->":   # "-->" is a link, not an image
+        return None
+    return PICTURE_TYPES.get(ptype, 1), mime, data
+
+
+def embedded_art_source(uri, mine=()):
+    """[uri] if it is a FLAC file another machine serves over HTTP (a NAS: MiniDLNA serves
+    /MediaItems/123.flac), else "". The streamer's own URLs (Qobuz, Dropbox through upmpdcli) are left
+    alone: reading them would start another stream."""
+    u = urllib.parse.urlsplit(uri or "")
+    if u.scheme != "http" or not u.path.lower().endswith(".flac"):
+        return ""
+    host = (u.hostname or "").lower()
+    if host in ("localhost", "") or host.startswith("127.") or host in mine:
+        return ""
+    return uri
+
+
 AVT = "urn:schemas-upnp-org:service:AVTransport:"
 OH_INFO = "urn:av-openhome-org:service:Info:"
 
@@ -439,9 +499,10 @@ class Player:
                     "duration": duration or self.meta.get("duration"), "format": st.get("audio", ""),
                     "title": self.meta.get("title") or song.get("Title", ""),
                     "artist": self.meta.get("artist") or song.get("Artist", ""),
-                    "art": self.meta.get("art", ""), "kbps": int(st.get("bitrate", "0") or 0)}
+                    "art": self.meta.get("art", ""), "uri": song.get("file", ""),
+                    "kbps": int(st.get("bitrate", "0") or 0)}
         return {"source": "", "state": "stop", "key": "", "elapsed": 0.0, "duration": None, "format": "",
-                "title": "", "artist": "", "art": "", "kbps": 0}
+                "title": "", "artist": "", "art": "", "uri": "", "kbps": 0}
 
 
 # ------------------------------------------------------------------ stream health
@@ -792,11 +853,45 @@ class Screen:
             log.info("art %s: %s", url[:120], e)
             return None
 
-    def set_art(self, url):
-        if url == self.art_for:
+    def fetch_embedded_art(self, uri):
+        """The cover embedded in the FLAC file at [uri], full size. A media server's albumArtURI can be
+        a thumbnail (MiniDLNA shrinks art to 160 px), too small for this screen."""
+        try:
+            mine = music.local_addresses()
+        except OSError:
+            mine = set()
+        if not embedded_art_source(uri, mine):
+            return None
+        want = FLAC_HEAD
+        try:
+            for _ in range(3):
+                req = urllib.request.Request(uri, headers={"User-Agent": "mucstream", "Range": "bytes=0-%d" % (want - 1)})
+                with urllib.request.urlopen(req, timeout=5) as r:
+                    head = r.read(want)   # a server that ignores Range: read the start, then hang up
+                found = flac_picture(head)
+                if not isinstance(found, int):
+                    break
+                if found > MAX_ART_BYTES + FLAC_HEAD or len(head) < want:
+                    return None
+                want = found + 4
+            else:
+                return None
+            if not found:
+                return None
+            mime, data = found
+            name = "art.png" if "png" in mime else "art.gif" if "gif" in mime else "art.jpg"
+            return self.pg.image.load(io.BytesIO(data), name).convert()
+        except (OSError, ValueError, self.pg.error) as e:
+            log.info("embedded art %s: %s", uri[:120], e)
+            return None
+
+    def set_art(self, url, uri=""):
+        if (url, uri) == self.art_for:
             return
-        self.art_for = url
-        img = self.fetch_art(url) if url else None
+        self.art_for = (url, uri)
+        img = self.fetch_embedded_art(uri) if uri else None
+        if img is None and url:
+            img = self.fetch_art(url)
         self.art = None
         if img is None:
             return
@@ -1019,7 +1114,7 @@ class App:
                     track_t0 = t   # each track's art starts in the middle
                     self.phrase_i = (self.phrase_i + 1) % len(self.phrases)
                     phrase = self.phrases[self.phrase_i]
-                    screen.set_art(now.get("art", ""))
+                    screen.set_art(now.get("art", ""), now.get("uri", ""))
             idle = time.monotonic() - idle_since
             if now["state"] == "play" or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60):
                 pos = art_position(t - track_t0, self.settings["art_speed"])

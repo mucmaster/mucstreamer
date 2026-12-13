@@ -450,5 +450,89 @@ class Render(unittest.TestCase):
         self.assertGreater(reds, 50)
 
 
+def _flac(*blocks, padding=8192):
+    """A FLAC file's start: fLaC, a STREAMINFO, [blocks] as (type, body), padding last; then "audio"."""
+    out, blocks = bytearray(b"fLaC"), [(0, bytes(34))] + list(blocks) + [(1, bytes(padding))]
+    for n, (kind, body) in enumerate(blocks):
+        out += bytes([kind | (0x80 if n == len(blocks) - 1 else 0)]) + len(body).to_bytes(3, "big") + body
+    return bytes(out) + b"\xff\xf8audio"
+
+
+def _picture(ptype, data, mime="image/jpeg", desc=b""):
+    u32 = lambda v: v.to_bytes(4, "big")
+    return (6, u32(ptype) + u32(len(mime)) + mime.encode() + u32(len(desc)) + desc
+            + u32(1200) + u32(1200) + u32(24) + u32(0) + u32(len(data)) + data)
+
+
+class EmbeddedArt(unittest.TestCase):
+    def test_no_picture(self):
+        self.assertIsNone(d.flac_picture(_flac()))
+        self.assertIsNone(d.flac_picture(b"ID3\x04 not a bare FLAC"))
+
+    def test_front_cover_wins(self):
+        f = _flac(_picture(0, b"other"), _picture(4, b"back"), _picture(3, b"front"))
+        self.assertEqual(d.flac_picture(f), ("image/jpeg", b"front"))
+        self.assertEqual(d.flac_picture(_flac(_picture(0, b"other"), _picture(4, b"back"))), ("image/jpeg", b"back"))
+        self.assertEqual(d.flac_picture(_flac(_picture(3, b"png", "image/png"))), ("image/png", b"png"))
+
+    def test_link_and_broken_blocks_are_skipped(self):
+        self.assertIsNone(d.flac_picture(_flac(_picture(3, b"http://x/y.jpg", "-->"))))
+        self.assertIsNone(d.flac_picture(_flac((6, b"\x00\x00\x00\x03\x00\x00\x00\x40short"))))
+
+    def test_asks_for_more_when_metadata_runs_past_the_head(self):
+        f = _flac(_picture(3, bytes(300000)))
+        need = d.flac_picture(f[:1000])
+        self.assertIsInstance(need, int)
+        self.assertGreater(need, 300000)
+        self.assertEqual(d.flac_picture(f[:need]), ("image/jpeg", bytes(300000)))
+        self.assertEqual(d.flac_picture(f[:20]), 46)   # STREAMINFO is 4 + 34 bytes; the next header ends at 46
+
+    def test_only_nas_flac_urls(self):
+        ok = "http://192.168.253.61:8200/MediaItems/123.flac"
+        self.assertEqual(d.embedded_art_source(ok, {"172.16.20.70"}), ok)
+        for uri in ("http://127.0.0.1:49149/qobuz/track/version/1/trackId/1.flac",   # upmpdcli's Qobuz
+                    "http://172.16.20.70:9790/dropbox/1.flac",                     # this streamer
+                    "http://192.168.253.61:8200/MediaItems/123.mp3",
+                    "https://example.com/x.flac", "", None):
+            self.assertEqual(d.embedded_art_source(uri, {"172.16.20.70"}), "", uri)
+
+    def test_fetch_reads_only_the_start_of_the_file(self):
+        import http.server, threading, types
+        f = _flac(_picture(3, b"\x01" * 400000), padding=8192) + bytes(3 * 2**20)
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                a, b = self.headers["Range"].split("=")[1].split("-")
+                seen.append((int(a), int(b)))
+                body = f[int(a):int(b) + 1]
+                self.send_response(206)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        loaded = []
+        stub = types.SimpleNamespace(pg=types.SimpleNamespace(
+            error=RuntimeError, image=types.SimpleNamespace(load=lambda b, name: loaded.append((b.read(), name)) or
+                                                          types.SimpleNamespace(convert=lambda: "surface"))))
+        real = d.embedded_art_source
+        d.embedded_art_source = lambda uri, mine=(): uri    # the test server is on 127.0.0.1
+        try:
+            uri = "http://127.0.0.1:%d/MediaItems/1.flac" % srv.server_port
+            self.assertEqual(d.Screen.fetch_embedded_art(stub, uri), "surface")
+        finally:
+            d.embedded_art_source = real
+            srv.shutdown()
+        self.assertEqual(loaded, [(b"\x01" * 400000, "art.jpg")])
+        self.assertEqual(seen[0], (0, d.FLAC_HEAD - 1))
+        self.assertEqual(len(seen), 2)
+        self.assertLess(seen[1][1], 500000)   # never the audio
+
+
 if __name__ == "__main__":
     unittest.main()
