@@ -360,25 +360,45 @@ internal fun SearchField(query: String, onChange: (String) -> Unit, onSearch: ()
     }
 }
 
-/** Children of [here] (or the server's root), paged as you scroll. */
+/** Children of [here] (or the server's root), paged as you scroll. The copy saved on the phone
+ *  shows at once; a fresh one replaces it quietly when it arrives. */
 @Composable
 private fun ContainerList(m: Music, server: MediaServer, here: Entry?, onOpen: (Entry) -> Unit, scope: kotlinx.coroutines.CoroutineScope) {
     val id = here?.id ?: "0"
     val items = remember(server, id) { mutableStateListOf<Entry>() }
+    val raw = remember(server, id) { ArrayList<String>() }
     var total by remember(server, id) { mutableStateOf(-1) }
-    var loading by remember(server, id) { mutableStateOf(false) }
+    var loading by remember(server, id) { mutableStateOf(true) }
     var failed by remember(server, id) { mutableStateOf(false) }
     val list = rememberLazyListState()
+    val io = kotlinx.coroutines.Dispatchers.IO
 
     suspend fun more() {
         if (loading || (total >= 0 && items.size >= total)) return
         loading = true
-        runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { server.browse(id, items.size, 100) } }
-            .onSuccess { items.addAll(it.entries); total = if (it.entries.isEmpty()) items.size else it.total }
+        runCatching { kotlinx.coroutines.withContext(io) { server.browse(id, items.size, server.pageSize) } }
+            .onSuccess { p ->
+                items.addAll(p.entries); raw += p.raw
+                total = if (p.entries.isEmpty()) items.size else p.total
+                val keep = Page(items.toList(), total, raw.toList())
+                kotlinx.coroutines.withContext(io) { server.save(id, keep) }
+            }
             .onFailure { failed = true; total = items.size }
         loading = false
     }
-    LaunchedEffect(server, id) { more() }
+    LaunchedEffect(server, id) {
+        val saved = kotlinx.coroutines.withContext(io) { server.saved(id) }
+        if (saved == null) { loading = false; more(); return@LaunchedEffect }
+        items.addAll(saved.entries); raw += saved.raw; total = saved.total
+        // Refresh as much as was shown last time; keep the saved copy if the server can't be reached.
+        runCatching { kotlinx.coroutines.withContext(io) { server.browseFirst(id, saved.entries.size) } }.onSuccess { p ->
+            if (p.entries != items.toList()) { items.clear(); items.addAll(p.entries) }
+            raw.clear(); raw += p.raw; total = p.total
+            kotlinx.coroutines.withContext(io) { server.save(id, p) }
+        }
+        loading = false
+        if ((list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= items.size - 20) more()
+    }
     NearEnd(list, items.size) { more() }
 
     val tracks = items.filter { it.isAudio }

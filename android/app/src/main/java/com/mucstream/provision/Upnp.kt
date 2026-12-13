@@ -267,55 +267,101 @@ object Didl {
 
 // ------------------------------------------------------ ContentDirectory
 
-class Page(val entries: List<Entry>, val total: Int)
+/** One page of a container's children. [raw] is the server's DIDL-Lite, kept so the list can be saved. */
+class Page(val entries: List<Entry>, val total: Int, val raw: List<String> = emptyList())
 
 class MediaServer(val device: UpnpDevice) {
     private val cd = device.service("urn:schemas-upnp-org:service:ContentDirectory:")
         ?: throw UpnpException(0, "${device.name} has no ContentDirectory")
     val name: String get() = device.name
 
-    fun browse(id: String, start: Int = 0, count: Int = 100, sort: String = ""): Page = cached("B|$id|$start|$count|$sort") {
-        val r = Soap.call(cd.controlUrl, cd.type, "Browse", listOf(
-            "ObjectID" to id, "BrowseFlag" to "BrowseDirectChildren", "Filter" to "*",
-            "StartingIndex" to start.toString(), "RequestedCount" to count.toString(), "SortCriteria" to sort,
-        ), timeout = SERVER_TIMEOUT)
-        page(r, start)
-    }
+    /** The server answers TotalMatches 0 (upmpdcli's Qobuz plugin). It then builds the whole list for
+     *  every request, whatever part is asked for (~10 s for 500 favourite tracks), so ask for all of it at once. */
+    @Volatile var totalsUnknown = false; private set
+
+    /** How many children to ask for per request. */
+    val pageSize: Int get() = if (totalsUnknown) WHOLE else 100
+
+    /** [fresh] skips the in-memory copy (it still updates it). */
+    fun browse(id: String, start: Int = 0, count: Int = 100, sort: String = "", fresh: Boolean = false): Page =
+        cached("B|$id|$start|$count|$sort", fresh) {
+            val r = Soap.call(cd.controlUrl, cd.type, "Browse", listOf(
+                "ObjectID" to id, "BrowseFlag" to "BrowseDirectChildren", "Filter" to "*",
+                "StartingIndex" to start.toString(), "RequestedCount" to count.toString(), "SortCriteria" to sort,
+            ), timeout = SERVER_TIMEOUT)
+            page(r, start, count)
+        }
 
     fun search(criteria: String, container: String = "0", start: Int = 0, count: Int = 50): Page = cached("S|$criteria|$container|$start|$count") {
         val r = Soap.call(cd.controlUrl, cd.type, "Search", listOf(
             "ContainerID" to container, "SearchCriteria" to criteria, "Filter" to "*",
             "StartingIndex" to start.toString(), "RequestedCount" to count.toString(), "SortCriteria" to "",
         ), timeout = SERVER_TIMEOUT)
-        page(r, start)
+        page(r, start, count)
     }
+
+    /** A fresh copy of the first [atLeast] children of [id] (at least one request), as one page. Blocking. */
+    fun browseFirst(id: String, atLeast: Int): Page {
+        val entries = ArrayList<Entry>()
+        val raw = ArrayList<String>()
+        var total: Int
+        do {
+            val p = browse(id, entries.size, pageSize, fresh = true)
+            entries += p.entries; raw += p.raw; total = p.total
+        } while (p.entries.isNotEmpty() && entries.size < total && entries.size < atLeast)
+        return Page(entries, total, raw)
+    }
+
+    /** The children of [id] saved on the phone last time, or null. Blocking. */
+    fun saved(id: String): Page? {
+        val s = ListStore.read(storeKey(id)) ?: return null
+        if (s.totalsUnknown) totalsUnknown = true
+        val entries = runCatching { s.pages.flatMap { Didl.parse(it, device.location) } }.getOrNull() ?: return null
+        return Page(entries, s.total, s.pages)
+    }
+
+    /** Saves the children of [id] loaded so far. Blocking. */
+    fun save(id: String, page: Page) = ListStore.write(storeKey(id), ListStore.Saved(page.raw, page.total, totalsUnknown))
+
+    private fun storeKey(id: String) = device.udn + "|" + id
 
     /** Recent answers, so going back, reopening an album or repeating a search is instant
      *  (Qobuz through upmpdcli takes seconds per list). Kept for the app's lifetime, per server. */
-    private fun cached(key: String, load: () -> Page): Page {
+    private fun cached(key: String, fresh: Boolean = false, load: () -> Page): Page {
         val k = device.udn + "|" + key
         val now = System.currentTimeMillis()
-        synchronized(cache) { cache[k]?.let { (at, page) -> if (now - at < CACHE_MS) return page } }
+        if (!fresh) synchronized(cache) { cache[k]?.let { (at, page) -> if (now - at < CACHE_MS) return page } }
         val page = load()
         synchronized(cache) { cache[k] = now to page }
         return page
     }
 
-    private fun page(r: Map<String, String>, start: Int): Page {
-        val entries = Didl.parse(r["Result"].orEmpty(), device.location)
-        val seen = start + entries.size
-        // upmpdcli's Qobuz plugin answers TotalMatches 0: then keep paging until a page comes back empty.
-        val total = r["TotalMatches"]?.toIntOrNull()?.takeIf { it >= seen } ?: if (entries.isEmpty()) seen else seen + 1
-        return Page(entries, total)
+    private fun page(r: Map<String, String>, start: Int, count: Int): Page {
+        val xml = r["Result"].orEmpty()
+        val entries = Didl.parse(xml, device.location)
+        val reported = r["TotalMatches"]?.toIntOrNull()
+        if (reported == 0 && entries.isNotEmpty()) totalsUnknown = true
+        return Page(entries, total(reported, start, entries.size, count), listOf(xml))
     }
 
     companion object {
         /** Qobuz via upmpdcli: the first call after a restart signs in and fetches whole lists (~30 s); upmpdcli itself gives up at 60 s. */
         const val SERVER_TIMEOUT = 60_000
         const val CACHE_MS = 30 * 60_000L
+        /** "Everything" for servers that don't say how much there is. */
+        const val WHOLE = 5000
         private val cache = object : LinkedHashMap<String, Pair<Long, Page>>(64, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Page>>) = size > 400
         }
+
+        /** The container's size from a reply: TotalMatches when the server knows it. Without it
+         *  (upmpdcli's Qobuz plugin answers 0), a short page is the end; a full one may have more. */
+        fun total(reported: Int?, start: Int, got: Int, asked: Int): Int {
+            val seen = start + got
+            if (reported != null && reported > 0 && reported >= seen) return reported
+            return if (got == 0 || got < asked) seen else seen + 1
+        }
+
         fun quote(q: String) = "\"" + q.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
         fun albums(q: String) = "upnp:class derivedfrom \"object.container.album.musicAlbum\" and dc:title contains ${quote(q)}"
         fun artists(q: String) = "upnp:class derivedfrom \"object.container.person.musicArtist\" and dc:title contains ${quote(q)}"
