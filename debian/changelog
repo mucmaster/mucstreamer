@@ -1,3 +1,14 @@
+mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
+
+  * HDMI screen: album covers from a NAS are drawn from the full-size
+    picture embedded in the FLAC file. MiniDLNA serves album art shrunk to
+    160 px, which looked blurry at 900 px on a 1080p screen. The screen
+    reads only the start of the file (its metadata); it falls back to the
+    server's art when the file has no picture, and never reads Qobuz or
+    Dropbox streams.
+
+ -- MUCstreamer <faqenright@gmail.com>  Sun, 13 Dec 2026 12:20:00 -0800
+
 mucstreamer (1.31.0-1) trixie; urgency=medium
 
   * Qobuz sign-in from the app works again: the link sent Qobuz back to
