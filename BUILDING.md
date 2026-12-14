@@ -195,7 +195,7 @@ Spotify gives unofficial Connect clients no audio.
 ### CI
 
 `.github/workflows/android.yml` builds and tests the app on every push and pull request and uploads
-`mucstreamer-<version>.apk` with its `.sha256` as the run's artifact. A push of a release tag also publishes
+`mucstreamer-<version>.apk` with its `.sha256` as the run's artifact, kept for 7 days. A push of a release tag also publishes
 them as a GitHub Release, but only when the APK's version equals the tag and it was signed with the release
 key. A manual run (`workflow_dispatch`) can build any commit, branch or tag given in its `commit` input; it
 never publishes a Release.

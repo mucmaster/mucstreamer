@@ -1,7 +1,7 @@
 name: Build Pi package (.deb)
 
 # Every push and pull request builds the mucstreamer .deb (Architecture: all) on Debian 13 "trixie",
-# the streamer's OS, and keeps it as a run artifact.
+# the streamer's OS, and keeps it as a run artifact for 7 days.
 # A push of a release tag vX.Y.Z also attaches mucstreamer_X.Y.Z_all.deb, the source tarball
 # mucstreamer-X.Y.Z-source.tar.gz (the tagged tree plus the BUILD-INFO this build wrote, so it builds
 # without git: scripts/build-deb.sh) and their .sha256 files to the GitHub Release, next to the Android
@@ -56,6 +56,7 @@ jobs:
         with:
           name: mucstreamer-deb-${{ steps.deb.outputs.version }}
           path: ${{ runner.temp }}/out/*
+          retention-days: 7
       - name: Attach the .deb to the release
         if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
         env:

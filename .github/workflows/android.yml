@@ -1,6 +1,7 @@
 name: Build Android app
 
-# Every push and pull request builds and tests the APK; download it from the run's Artifacts.
+# Every push and pull request builds and tests the APK; download it from the run's Artifacts
+# (kept 7 days; releases keep theirs).
 # A push of a release tag vX.Y.Z also publishes it as a GitHub Release asset,
 # mucstreamer-X.Y.Z.apk with its .sha256.
 # The version comes from the release tag (android/app/build.gradle.kts).
@@ -70,6 +71,7 @@ jobs:
           path: |
             ${{ runner.temp }}/${{ steps.apk.outputs.apk }}
             ${{ runner.temp }}/${{ steps.apk.outputs.apk }}.sha256
+          retention-days: 7
       - name: Publish the release APK
         if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
         env:
