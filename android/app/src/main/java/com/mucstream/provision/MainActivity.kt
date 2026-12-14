@@ -854,7 +854,7 @@ private fun MyStreamers(p: Provisioner) {
                             LiveWave(s.name in online)
                             Text(s.name, style = Body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium))
                         }
-                        Text(online[s.name]?.ssid?.ifEmpty { null } ?: s.ssid ?: "—", style = Body.copy(color = Muted, fontSize = 13.sp),
+                        Text(online[s.name]?.network?.ifEmpty { null } ?: s.ssid ?: "—", style = Body.copy(color = Muted, fontSize = 13.sp),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -953,7 +953,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
             Panel {
                 Column {
                     InfoRow(
-                        if (o != null) "Online" else "Offline", o?.ssid.orEmpty(),
+                        if (o != null) "Online" else "Offline", o?.network.orEmpty(),
                         dot = if (o != null) Live else LineStrong,
                     )
                     if (st != null) {
