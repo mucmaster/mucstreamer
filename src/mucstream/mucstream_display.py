@@ -90,7 +90,7 @@ CPU_SHARE = 0.85               # ... lowered on a slow Pi to keep drawing under 
 SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
 FPS_HOLD = 5.0                 # seconds between frame rate changes: a steady rate moves evenly
 BURST_SPEED = 14.0             # the burst's ripple, radians a second
-BURST_STEP = 0.5               # design px between the burst's points
+BURST_STEP = 0.75              # design px between the burst's points
 # The burst is a note: a quick crescendo, a slower diminuendo, a little sustain, then it lets go into
 # the quavering line. Like the logo's wave: crests one BURST_PERIOD apart at these shares of
 # BURST_AMP (the envelope runs straight between them), the first BURST_LEAD further out so the rise
