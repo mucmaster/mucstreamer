@@ -138,6 +138,9 @@ class LibraryLists(unittest.TestCase):
         self.idx.built = 0          # a routine 6-hour rebuild that finds nothing new
         self.idx.build()
         self.assertFalse(self.idx.save())
+        self.server.update = "7"    # the server's update id moved, the catalogue didn't
+        self.assertTrue(self.idx.build())
+        self.assertFalse(self.idx.save())
         self.assertEqual(os.stat(self.idx.path()).st_mtime_ns, mtime)
         self.server.albums.append(("Kind of Blue", "Miles Davis"))
         self.server.update = "2"

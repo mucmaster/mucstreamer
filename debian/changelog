@@ -52,7 +52,9 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     changed it, and loaded at start, so search and whole album lists answer
     seconds after boot. The streamer still checks the NAS in the background
     and swaps in a rebuilt catalogue in one step; the old one answers until
-    then. An unchanged rebuild writes nothing.
+    then. An unchanged rebuild writes nothing (MiniDLNA's update id alone
+    doesn't count as a change: on duet it moved every 10 minutes, and the
+    catalogue was rewritten each time).
   * App: a single list over 4 MB (such as all 30,000 tracks) is no longer
     saved on the phone, so it can't push out every other saved list.
   * App: move what's playing to another streamer. Swipe the cover on Now
