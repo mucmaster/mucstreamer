@@ -16,6 +16,10 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     20, 15, 12 or 10) within half of one core, and frames wait for the
     screen's refresh. If the graphics chip can't be used, whole frames are
     sent as before.
+  * HDMI screen: the burst's wavering coloured tail is half as long (it
+    ends 75 px behind the playhead instead of 110), and its peaks are
+    rounder: drawn with twice the points, mostly the slower ripple, and
+    the jitter kept to the quiet tail instead of the big peaks.
   * HDMI screen: album covers from a NAS are drawn from the full-size
     picture embedded in the FLAC file. MiniDLNA serves album art shrunk to
     160 px, which looked blurry at 900 px on a 1080p screen. The screen

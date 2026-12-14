@@ -90,7 +90,9 @@ CPU_SHARE = 0.50               # ... lowered on a slow Pi to keep drawing under 
 SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
 FPS_HOLD = 5.0                 # seconds between frame rate changes: a steady rate moves evenly
 BURST_SPEED = 14.0             # the burst's ripple, radians a second
-BURST_STEP = 1.0               # design px between the burst's points
+BURST_STEP = 1.0               # design px between the burst's points (half that over its peaks)
+BURST_K = (0.52, 1.37)         # the burst's two ripples (radians per design px) ...
+BURST_MIX = (0.85, 0.15)       # ... and their shares: mostly the slow one, so the peaks are rounded
 
 # The design is laid out on a 1280 x 720 screen; SDL scales it to the display's own mode.
 W, H = 1280, 720
@@ -108,7 +110,7 @@ BAR_X0, BAR_X1, BAR_Y = 106, 1174, 682
 STRIP_TOP = 640
 BITS_AMP = 4.5
 WIRE_BITS_AMP = 3.0            # the "wire" line's bits: a little lower than the classic line's
-BURST_LEN, BURST_TAU, BURST_AMP = 110, 16, 30
+BURST_LEN, BURST_TAU, BURST_AMP = 75, 16, 30   # the wavering tail ends BURST_LEN behind the playhead
 ART = 600
 ART_X, ART_Y = (W - ART) // 2, 22
 WRAP = W + ART // 2            # the art's lap: its copy comes in on the left as it is half off the right
@@ -601,9 +603,12 @@ def mix(a, b, t):
 
 _NOISE = [(r.random() - 0.5) * 1.6 for r in [random.Random(7)] for _ in range(1024)]
 # The burst's shape along its length, worked out once: (distance, envelope, sin/cos at both ripples).
+_BURST_D = [0.5 + i * BURST_STEP / 2 for i in range(int(3 * BURST_TAU / (BURST_STEP / 2)))]
+_BURST_D += [d for d in (_BURST_D[-1] + BURST_STEP * (i + 1) for i in range(int(BURST_LEN / BURST_STEP)))
+             if d <= BURST_LEN]
 _BURST = [(d, math.exp(-d / BURST_TAU) * (1 - math.exp(-d / 1.5)),
-           math.sin(d * 0.62), math.cos(d * 0.62), math.sin(d * 1.37), math.cos(d * 1.37))
-          for d in [0.5 + i * BURST_STEP for i in range(int((BURST_LEN - 0.5) / BURST_STEP) + 1)]]
+           math.sin(d * BURST_K[0]), math.cos(d * BURST_K[0]), math.sin(d * BURST_K[1]), math.cos(d * BURST_K[1]))
+          for d in _BURST_D]
 
 
 def faint_noise(x, t):
@@ -629,8 +634,9 @@ def burst_line(p, way, t, end, mid, amp=1.0, health="good", noise_seed=0):
         if (x - end) * way > 0:
             break
         # sin(a - ph) and sin(b + 1.3 ph), worked out from the sums of angles
-        s = (sa * c1 - ca * s1) * 0.75 + (sb * c2 + cb * s2) * 0.25
-        nz = _NOISE[(i + k) % len(_NOISE)] / 1.6 * jit * (1 if health == "good" else env + 0.3)
+        s = (sa * c1 - ca * s1) * BURST_MIX[0] + (sb * c2 + cb * s2) * BURST_MIX[1]
+        # The jitter lives on the quiet tail, not on the big peaks, which it made spiky.
+        nz = _NOISE[(i + k) % len(_NOISE)] / 1.6 * jit * ((1 - env) if health == "good" else env + 0.3)
         if gappy and int((d + t * 40) / 9) % 3 == 0:
             if len(burst) > 1:
                 segments.append(burst)
