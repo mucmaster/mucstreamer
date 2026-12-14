@@ -18,7 +18,7 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     sent as before.
   * HDMI screen: the burst is shaped like a note, as the logo's wave is:
     a quick crescendo to its loudest crest, a slower diminuendo over three
-    more, a little sustain, then it lets go into the quavering line 85 px
+    more, a little sustain, then it lets go into the quavering line 91 px
     behind the playhead. One smooth ripple with a longer period (12 px),
     drawn every 0.75 px, so the crests are round; the jitter stays on
     the quiet end.
