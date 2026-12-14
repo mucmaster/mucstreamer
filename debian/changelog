@@ -2,12 +2,20 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
 
   * HDMI screen: smoother, quicker progress wave. The bits cross the bar
     in 6 s instead of about 9, and the burst ripples about half as fast
-    again. The strip may now use up to 30% of one core (it runs at the idle
+    again. The strip may now use up to half of one core (it runs at the idle
     CPU priority, so mpd always comes first) and up to 30 frames a second,
     and holds its frame rate steady for 5 s at a time. Drawing a frame costs
     about half what it did. The track position runs on the clock and is
     steered gently towards each reading from mpd instead of being snapped
     to it twice a second, which made the moving bits hitch.
+  * HDMI screen: drawn through the graphics chip. The album art is handed
+    to it once a track and moved there, and each frame sends only the
+    progress strip (a ninth of the screen). Sending the whole 1080p picture
+    every frame held duet (Pi 2) to about 7 frames a second at about 90 ms
+    a frame. Frame rates are now a whole fraction of a 60 Hz refresh (30,
+    20, 15, 12 or 10) within half of one core, and frames wait for the
+    screen's refresh. If the graphics chip can't be used, whole frames are
+    sent as before.
   * HDMI screen: album covers from a NAS are drawn from the full-size
     picture embedded in the FLAC file. MiniDLNA serves album art shrunk to
     160 px, which looked blurry at 900 px on a 1080p screen. The screen
