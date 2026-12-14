@@ -7,6 +7,7 @@
   router) are listed by URL in LIBRARIES_FILE (`mucstream-library add`).
 """
 import glob
+import gzip
 import hashlib
 import json
 import logging
@@ -745,6 +746,12 @@ def didl_entries(xml):
     return out
 
 
+# The catalogue of each indexed library, so search and whole lists are ready seconds after
+# boot instead of after a full rebuild (minutes for 30,000 tracks). Root only.
+LIBRARY_DIR = os.environ.get("MUCSTREAM_LIBRARY_DIR", "/var/lib/mucstream/library")
+LIBRARY_FORMAT = 1
+
+
 def list_version(items):
     """Changes exactly when the list's content does, so an unchanged rebuild costs the phone nothing."""
     return hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()[:16]
@@ -761,8 +768,10 @@ class LibraryIndex:
     REBUILD = 6 * 3600
     PAGE = 500
 
-    def __init__(self, location):
+    def __init__(self, location, udn=""):
         self.location = location
+        self.udn = udn
+        self.saved_hash = None
         self.ready = False
         self.albums, self.artists, self.tracks = [], [], []
         self.built = 0.0
@@ -805,7 +814,7 @@ class LibraryIndex:
         url = self.control()
         stale, uid = self.stale(url)
         if not stale:
-            return
+            return False
         t0 = time.time()
         tracks = [e for e in self.everything(url, "object.item.audioItem") if "res" in e]
         albums = self.everything(url, "object.container.album.musicAlbum")
@@ -842,14 +851,68 @@ class LibraryIndex:
             lists[name] = {"container": cid, "version": list_version(items), "items": items}
         if "albums" in lists:  # search finds the same whole albums the list opens
             dedup = {(fold(a["title"]), fold(a.get("artist"))): a for a in lists["albums"]["items"]}
-        with self.lock:
-            self.lists = lists
-            self.tracks = [(fold(t["title"]) + "\x00" + fold(t.get("artist")), t) for t in tracks]
-            self.albums = [(fold(a["title"]) + "\x00" + fold(a.get("artist")), a) for a in dedup.values()]
-            self.artists = [(fold(a["title"]), a) for a in {fold(a["title"]): a for a in artists}.values()]
-            self.ready, self.built, self.update_id = True, time.time(), uid
+        artists = list({fold(a["title"]): a for a in artists}.values())
+        self.install(tracks, list(dedup.values()), artists, lists, uid, time.time())
         log.info("indexed %s: %d tracks, %d albums, %d artists in %.0f s", self.location,
                  len(tracks), len(dedup), len(artists), time.time() - t0)
+        return True
+
+    def install(self, tracks, albums, artists, lists, uid, built):
+        """Swap in a whole new catalogue at once: until then the old one keeps answering."""
+        tracks = [(fold(t["title"]) + "\x00" + fold(t.get("artist")), t) for t in tracks]
+        albums = [(fold(a["title"]) + "\x00" + fold(a.get("artist")), a) for a in albums]
+        artists = [(fold(a["title"]), a) for a in artists]
+        with self.lock:
+            self.lists, self.tracks, self.albums, self.artists = lists, tracks, albums, artists
+            self.ready, self.built, self.update_id = True, built, uid
+
+    def path(self):
+        return os.path.join(LIBRARY_DIR, hashlib.sha256(self.udn.encode()).hexdigest()[:16] + ".json.gz")
+
+    def save(self):
+        """Writes the catalogue to the SD card if it differs from the copy there (never on an
+        unchanged rebuild). Temp file, fsync, rename: a power cut leaves the last good copy."""
+        if not self.udn or not self.ready:
+            return False
+        with self.lock:
+            state = {"format": LIBRARY_FORMAT, "udn": self.udn, "location": self.location,
+                     "update_id": self.update_id, "lists": self.lists,
+                     "tracks": [e for _, e in self.tracks], "albums": [e for _, e in self.albums],
+                     "artists": [e for _, e in self.artists]}
+            built = self.built
+        digest = hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        if digest == self.saved_hash:
+            return False
+        state.update(built=built, hash=digest)
+        os.makedirs(LIBRARY_DIR, mode=0o700, exist_ok=True)
+        path = self.path()
+        tmp = path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(gzip.compress(json.dumps(state, separators=(",", ":")).encode(), 6))
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        self.saved_hash = digest
+        log.info("saved the catalogue of %s to %s", self.location, path)
+        return True
+
+    @classmethod
+    def load(cls, path):
+        """The index saved at [path], ready to answer, or None if it can't be read."""
+        try:
+            with open(path, "rb") as f:
+                state = json.loads(gzip.decompress(f.read()))
+            if state.get("format") != LIBRARY_FORMAT or not state.get("udn"):
+                return None
+            idx = cls(state["location"], state["udn"])
+            idx.install(state["tracks"], state["albums"], state["artists"], state["lists"],
+                        state.get("update_id"), float(state.get("built") or 0))
+            idx.saved_hash = state.get("hash")
+            return idx
+        except (OSError, ValueError, KeyError, TypeError, EOFError) as e:
+            log.warning("ignoring saved catalogue %s: %s", path, e)
+            return None
 
     def browse_all(self, url, oid, limit=100_000):
         """Every child of a container, in the server's order."""
@@ -935,7 +998,20 @@ class Indexer(threading.Thread):
     def get(self, udn):
         return self.indexes.get(udn)
 
+    def load_saved(self):
+        """The catalogues saved last time: search and whole lists answer at once after boot,
+        while the loop below checks them against the servers in the background."""
+        for path in sorted(glob.glob(os.path.join(LIBRARY_DIR, "*.json.gz"))):
+            idx = LibraryIndex.load(path)
+            if idx:
+                self.indexes.setdefault(idx.udn, idx)
+                log.info("loaded the saved catalogue of %s (%d tracks)", idx.location, len(idx.tracks))
+
     def run(self):
+        try:
+            self.load_saved()
+        except Exception as e:  # never let the thread die
+            log.warning("loading saved catalogues: %s", e)
         time.sleep(20)  # let the network and upmpdcli settle after boot
         while True:
             try:
@@ -946,10 +1022,11 @@ class Indexer(threading.Thread):
                 for lib in music(fresh=True)["libraries"]:
                     if lib["local"]:
                         continue
-                    idx = self.indexes.setdefault(lib["udn"], LibraryIndex(lib["location"]))
+                    idx = self.indexes.setdefault(lib["udn"], LibraryIndex(lib["location"], lib["udn"]))
                     idx.location = lib["location"]
                     try:
-                        idx.build()
+                        if idx.build():
+                            idx.save()
                     except (OSError, ET.ParseError, ValueError) as e:
                         log.info("indexing %s failed: %s", lib["name"], e)
             except Exception as e:  # never let the thread die
