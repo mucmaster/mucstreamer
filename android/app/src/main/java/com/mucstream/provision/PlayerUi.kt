@@ -389,6 +389,26 @@ private fun ContainerList(m: Music, server: MediaServer, here: Entry?, onOpen: (
         loading = false
     }
     LaunchedEffect(server, id) {
+        // A whole list from the streamer's index (NAS Albums, Artists): one reply, saved, and
+        // fetched again only when its version changes.
+        val whole = kotlinx.coroutines.withContext(io) { ListStore.readWhole(server.wholeKey(id)) }
+        suspend fun show(j: org.json.JSONObject) {
+            val list = kotlinx.coroutines.withContext(io) {
+                j.optJSONArray("items")?.let { a -> List(a.length()) { entryFromJson(a.getJSONObject(it)) } }
+            } ?: return
+            if (list != items.toList()) { items.clear(); items.addAll(list) }
+            total = items.size
+        }
+        if (whole != null) show(whole)
+        val name = runCatching { m.wholeListFor(server, id) }.getOrNull()
+        if (name != null) {
+            val j = runCatching { m.wholeList(server, name, whole?.optString("version").orEmpty()) }.getOrNull()
+            if (j != null && !j.optBoolean("unchanged") && j.has("items")) {
+                show(j)
+                kotlinx.coroutines.withContext(io) { ListStore.writeWhole(server.wholeKey(id), j) }
+            }
+            if (j != null || whole != null) { loading = false; return@LaunchedEffect }
+        } else if (whole != null) { loading = false; return@LaunchedEffect }
         val saved = kotlinx.coroutines.withContext(io) { server.saved(id) }
         if (saved == null) { loading = false; more(); return@LaunchedEffect }
         items.addAll(saved.entries); raw += saved.raw; total = saved.total

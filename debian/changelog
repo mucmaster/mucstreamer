@@ -39,6 +39,15 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     to six per library, one after another, so they are current by the time
     they are opened. Opening a list that is still being fetched waits for
     that fetch instead of asking the streamer again.
+  * Whole album and artist lists from the streamer: GET /library hands
+    the phone a library's full album or artist list from the index the
+    streamer already keeps (sorted, with album art), in one gzip-compressed
+    reply, tagged with a version that changes only when the list does.
+    The app shows its saved copy at once and downloads the list again only
+    when the version changes; until the index is ready it browses the NAS
+    as before. Found by title: MiniDLNA's Music > Album and Music > Artist.
+  * App: a single list over 4 MB (such as all 30,000 tracks) is no longer
+    saved on the phone, so it can't push out every other saved list.
 
  -- MUCstreamer <faqenright@gmail.com>  Sun, 13 Dec 2026 12:20:00 -0800
 

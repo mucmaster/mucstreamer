@@ -517,6 +517,17 @@ class Remote(context: Context, private val store: StreamerStore) {
         }
     }
 
+    /** The streamer's whole lists for a library: GET /library (see mucstream_control); null if none. */
+    suspend fun library(name: String, udn: String, list: String? = null, have: String = ""): JSONObject? {
+        val o = online[name] ?: return null
+        var path = "/library?udn=" + java.net.URLEncoder.encode(udn, "UTF-8")
+        if (list != null) path += "&list=" + java.net.URLEncoder.encode(list, "UTF-8") + "&v=" + java.net.URLEncoder.encode(have, "UTF-8")
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val (rc, body) = call(o, "GET", path)
+            if (rc == 200) runCatching { JSONObject(body) }.getOrNull() else null
+        }
+    }
+
     /** Instant search in the streamer's index of a library; null if it has none for it. */
     suspend fun search(name: String, udn: String, q: String): JSONObject? {
         val o = online[name] ?: return null

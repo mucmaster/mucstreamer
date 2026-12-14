@@ -34,6 +34,11 @@ Endpoints (JSON):
     GET  /search?udn=U&q=Q -> {ready, albums, artists, tracks}: instant search
                        of a remote library from the streamer's in-memory index
                        (404 if that library isn't indexed)
+    GET  /library?udn=U -> {ready, lists: {albums|artists: {container, version, count}}}
+    GET  /library?udn=U&list=L&v=V -> {ready, container, version, items}: a whole
+                       list from the index in one reply (gzip if the phone accepts it),
+                       or {..., unchanged: true} if the phone has version V already
+                       (404 if that library isn't indexed or has no such list)
     GET  /output    -> {rate, bits, format, owner}: what the sound card is being sent ({} if idle)
     GET  /qobuz     -> {signedIn, link}: link is Qobuz's sign-in page, which hands upmpdcli a token
     POST /qobuz     {"signOut": true} -> forgets the token
@@ -47,6 +52,7 @@ Endpoints (JSON):
 """
 import base64
 import hmac
+import gzip
 import json
 import logging
 import os
@@ -260,9 +266,13 @@ class Handler(BaseHTTPRequestHandler):
         super().setup()
 
     def reply(self, code, obj=None):
-        body = json.dumps(obj if obj is not None else {}).encode()
+        body = json.dumps(obj if obj is not None else {}, separators=(",", ":")).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
+        # Whole library lists run to a megabyte or more; the phone's HTTP client asks for gzip itself.
+        if len(body) > 16 * 1024 and "gzip" in (self.headers.get("Accept-Encoding") or ""):
+            body = gzip.compress(body, 6)
+            self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -331,6 +341,15 @@ class Handler(BaseHTTPRequestHandler):
             if not idx:
                 return self.reply(404)
             return self.reply(200, idx.search(q.get("q", "")))
+        if route == ("GET", "/library"):
+            q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+            idx = mucstream_music.INDEXER.get(q.get("udn", ""))
+            if not idx:
+                return self.reply(404)
+            if not q.get("list"):
+                return self.reply(200, idx.summary())
+            out = idx.listing(q["list"], q.get("v", ""))
+            return self.reply(404) if out is None else self.reply(200, out)
         if route == ("GET", "/music"):
             return self.reply(200, mucstream_music.music(fresh="fresh=1" in self.path))
         if route == ("GET", "/net"):

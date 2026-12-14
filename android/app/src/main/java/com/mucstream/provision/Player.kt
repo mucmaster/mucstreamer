@@ -248,6 +248,26 @@ class Music(private val remote: Remote, val streamer: String) {
         return Found(list("albums"), list("artists"), list("tracks").filter { it.isAudio })
     }
 
+    private val wholeLists = HashMap<String, Pair<Long, Map<String, String>>>()
+
+    /** The name of the streamer's whole list ("albums", "artists") that stands for [container]
+     *  of [server], or null. Asked at most once a minute per library. */
+    suspend fun wholeListFor(server: MediaServer, container: String): String? {
+        val udn = server.device.udn
+        val now = System.currentTimeMillis()
+        val known = wholeLists[udn]?.takeIf { now - it.first < 60_000 }?.second ?: run {
+            val j = remote.library(streamer, udn)?.takeIf { it.optBoolean("ready") }?.optJSONObject("lists")
+            val map = HashMap<String, String>()
+            j?.keys()?.forEach { name -> j.optJSONObject(name)?.optString("container")?.takeIf { it.isNotEmpty() }?.let { map[it] = name } }
+            map.also { wholeLists[udn] = now to it }
+        }
+        return known[container]
+    }
+
+    /** {version, items} of a whole list, {version, unchanged} if [have] is current, or null. */
+    suspend fun wholeList(server: MediaServer, list: String, have: String): JSONObject? =
+        remote.library(streamer, server.device.udn, list, have)?.takeIf { it.optBoolean("ready") && it.has("version") }
+
     private val albumArt = HashMap<String, String?>()
 
     /** Art for an album container; MiniDLNA puts it only on the tracks, so look at the first one. */
