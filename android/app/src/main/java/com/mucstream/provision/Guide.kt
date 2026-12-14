@@ -210,24 +210,33 @@ internal fun GuideScreen(onClose: () -> Unit) {
 /** A guide picture, decoded at the size it is shown rather than at full size. */
 @Composable
 private fun GuidePicture(pic: Picture) {
-    val ctx = LocalContext.current
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
-        val bitmap by produceState<ImageBitmap?>(null, pic.src, widthPx) {
-            value = withContext(Dispatchers.IO) {
-                runCatching {
-                    val source = ImageDecoder.createSource(ctx.assets, "$GUIDE_DIR/${pic.src}")
-                    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                        val w = minOf(widthPx, info.size.width).coerceAtLeast(1)
-                        decoder.setTargetSize(w, (info.size.height.toLong() * w / info.size.width).toInt().coerceAtLeast(1))
-                    }.asImageBitmap()
-                }.getOrNull()
-            }
-        }
+        val bitmap = rememberGuideBitmap(pic.src, with(LocalDensity.current) { maxWidth.roundToPx() })
         // Until it is decoded, a blank of the guide's usual phone-screenshot shape holds its place.
-        val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: (540f / 1212f)
+        val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: SCREENSHOT_RATIO
         val frame = Modifier.fillMaxWidth().aspectRatio(ratio).clip(Shape).border(1.dp, Line, Shape)
         bitmap?.let { Image(it, contentDescription = pic.alt, contentScale = ContentScale.Fit, modifier = frame) }
             ?: Box(frame.background(Surface))
     }
+}
+
+/** The app screenshots' shape (540 x 1212). */
+internal const val SCREENSHOT_RATIO = 540f / 1212f
+
+/** A picture from the APK's guide/ assets ([src] as the guide names it), decoded [widthPx] wide at most. */
+@Composable
+internal fun rememberGuideBitmap(src: String, widthPx: Int): ImageBitmap? {
+    val ctx = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(null, src, widthPx) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val source = ImageDecoder.createSource(ctx.assets, "$GUIDE_DIR/$src")
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val w = minOf(widthPx, info.size.width).coerceAtLeast(1)
+                    decoder.setTargetSize(w, (info.size.height.toLong() * w / info.size.width).toInt().coerceAtLeast(1))
+                }.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    return bitmap
 }

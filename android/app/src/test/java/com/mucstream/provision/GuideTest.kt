@@ -55,4 +55,13 @@ class GuideTest {
         pics.forEach { assertTrue(it.src, File("../../docs/${it.src}").isFile) }
         assertFalse(blocks.toString().contains("README"))
     }
+
+    // The setup tour's pictures are app screenshots in docs/assets/app, which the build copies.
+    @Test fun setupTourPictures() {
+        assertEquals(7, SETUP_TOUR.size)
+        SETUP_TOUR.forEach {
+            assertTrue(it.src, it.src.startsWith("assets/app/") && File("../../docs/${it.src}").isFile)
+            if (it.tapX != null) assertTrue(it.tapX in 0f..1f && it.tapY!! in 0f..1f)
+        }
+    }
 }

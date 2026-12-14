@@ -514,6 +514,9 @@ internal fun Message(text: String) {
 
 @Composable
 private fun FindScreen(p: Provisioner, granted: Boolean, search: () -> Unit) {
+    // The setup tour opens over this screen; back returns here.
+    var tour by rememberSaveable { mutableStateOf(false) }
+    if (tour) { SetupTourScreen(onClose = { tour = false }); return }
     val scanning = p.phase == Phase.Scanning
     // A streamer already reachable over Wi-Fi is listed under My streamers;
     // its Bluetooth setup has closed, so don't offer it here.
@@ -590,6 +593,10 @@ private fun FindScreen(p: Provisioner, granted: Boolean, search: () -> Unit) {
                 enabled = !scanning,
                 onClick = search,
             )
+            // Quieter than Search; brass while this phone knows no streamer yet (a new owner).
+            Text("SETUP TOUR", style = Caps.copy(color = if (p.store.streamers.isEmpty()) Brass else Muted),
+                modifier = Modifier.align(Alignment.CenterHorizontally).clickable { tour = true }
+                    .padding(horizontal = 16.dp, vertical = 10.dp))
         }
     }
 }
