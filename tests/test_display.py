@@ -125,16 +125,34 @@ class Smooth(unittest.TestCase):
 
     def test_position_moves_between_readings(self):
         app = d.App.__new__(d.App)
-        app.polled_at, app.shown_el = 100.0, 0.0
+        app.polled_at, app.shown_el, app.shown_at = 100.0, 0.0, None
         now = {"elapsed": 10.0, "duration": 200}
         self.assertAlmostEqual(app.elapsed(now, True, clock=lambda: 100.25), 10.25)
         self.assertAlmostEqual(app.elapsed(now, True, clock=lambda: 100.45), 10.45)
-        app.polled_at = 100.5   # a fresh reading a hair behind the clock: hold, don't step back
-        self.assertAlmostEqual(app.elapsed({"elapsed": 10.40, "duration": 200}, True, clock=lambda: 100.5), 10.45)
+        app.polled_at = 100.5   # a fresh reading a hair behind the clock: keep moving, a little slower
+        el = app.elapsed({"elapsed": 10.40, "duration": 200}, True, clock=lambda: 100.5)
+        self.assertTrue(10.45 < el < 10.5, el)
         app.polled_at = 101.0   # a seek back is taken at once
         self.assertAlmostEqual(app.elapsed({"elapsed": 3.0, "duration": 200}, True, clock=lambda: 101.0), 3.0)
         self.assertAlmostEqual(app.elapsed({"elapsed": 3.0, "duration": 200}, False, clock=lambda: 109.0), 3.0)
         self.assertAlmostEqual(app.elapsed({"elapsed": 199.9, "duration": 200}, True, clock=lambda: 109.0), 200)
+
+    def test_late_readings_are_steered_in_not_jumped(self):
+        """Readings that land up to a tenth of a second off move the line at a steady pace: no step
+        between frames is ever much bigger or smaller than the time between them."""
+        app = d.App.__new__(d.App)
+        app.polled_at, app.shown_el, app.shown_at = 0.0, 0.0, None
+        r = __import__("random").Random(3)
+        shown, frame, reading = [], 1 / 30, {"elapsed": 0.0, "duration": 1000}
+        for i in range(1, 30 * 20):
+            at = i * frame
+            if i % 15 == 0:   # every half second, a reading up to 0.1 s off
+                app.polled_at = at
+                reading = {"elapsed": at + r.uniform(-0.1, 0.1), "duration": 1000}
+            shown.append(app.elapsed(reading, True, clock=lambda: at))
+        steps = [b - a for a, b in zip(shown, shown[1:])]
+        self.assertTrue(all(0 <= s < 2.5 * frame for s in steps), (min(steps), max(steps)))
+        self.assertAlmostEqual(shown[-1], 20.0, delta=0.15)
 
     def test_faint_line_does_not_shimmer(self):
         a = [d.faint_noise(x, 1.00) for x in range(0, 600, 3)]
