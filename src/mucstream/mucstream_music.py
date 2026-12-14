@@ -853,8 +853,8 @@ class LibraryIndex:
             dedup = {(fold(a["title"]), fold(a.get("artist"))): a for a in lists["albums"]["items"]}
         artists = list({fold(a["title"]): a for a in artists}.values())
         self.install(tracks, list(dedup.values()), artists, lists, uid, time.time())
-        log.info("indexed %s: %d tracks, %d albums, %d artists in %.0f s", self.location,
-                 len(tracks), len(dedup), len(artists), time.time() - t0)
+        log.info("indexed %s: %d tracks, %d albums, %d artists in %.0f s (update id %s)", self.location,
+                 len(tracks), len(dedup), len(artists), time.time() - t0, uid)
         return True
 
     def install(self, tracks, albums, artists, lists, uid, built):
@@ -875,15 +875,16 @@ class LibraryIndex:
         if not self.udn or not self.ready:
             return False
         with self.lock:
-            state = {"format": LIBRARY_FORMAT, "udn": self.udn, "location": self.location,
-                     "update_id": self.update_id, "lists": self.lists,
+            state = {"format": LIBRARY_FORMAT, "udn": self.udn, "location": self.location, "lists": self.lists,
                      "tracks": [e for _, e in self.tracks], "albums": [e for _, e in self.albums],
                      "artists": [e for _, e in self.artists]}
-            built = self.built
+            built, uid = self.built, self.update_id
+        # The catalogue only: MiniDLNA's update id moves on changes that don't touch it
+        # (seen every 10 minutes on duet), and a stale one only costs a rebuild after boot.
         digest = hashlib.sha256(json.dumps(state, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         if digest == self.saved_hash:
             return False
-        state.update(built=built, hash=digest)
+        state.update(built=built, update_id=uid, hash=digest)
         os.makedirs(LIBRARY_DIR, mode=0o700, exist_ok=True)
         path = self.path()
         tmp = path + ".tmp"
