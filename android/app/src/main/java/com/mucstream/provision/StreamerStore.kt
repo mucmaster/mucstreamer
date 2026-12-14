@@ -42,6 +42,17 @@ class StreamerStore(context: Context) {
         save()
     }
 
+    /**
+     * Adds a streamer paired over Wi-Fi with a code (no Bluetooth setup from this
+     * phone, e.g. a board without Bluetooth) so it is listed under My streamers.
+     * It has no Bluetooth address, so it is keyed by "net:<hostname>".
+     */
+    fun rememberPaired(name: String) {
+        if (streamers.any { it.name == name }) return
+        streamers.add(Streamer("$NET_PREFIX$name", name, null, System.currentTimeMillis()))
+        save()
+    }
+
     fun forget(address: String) {
         get(address)?.let {
             forgetCredentials(it.name)
@@ -185,6 +196,7 @@ class StreamerStore(context: Context) {
 
     private companion object {
         const val AES = "AES/GCM/NoPadding"
+        const val NET_PREFIX = "net:"
         const val KEY_ALIAS = "mucstream-wifi"
         const val PHONE_ALIAS = "mucstream-phone"
     }
