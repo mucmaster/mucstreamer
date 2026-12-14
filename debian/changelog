@@ -47,6 +47,12 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     The app shows its saved copy at once and downloads the list again only
     when the version changes; until the index is ready it browses the NAS
     as before. Found by title: MiniDLNA's Music > Album and Music > Artist.
+  * The library catalogue (the streamer's index of each NAS) is saved to
+    /var/lib/mucstream/library/ (root only, gzip) after a rebuild that
+    changed it, and loaded at start, so search and whole album lists answer
+    seconds after boot. The streamer still checks the NAS in the background
+    and swaps in a rebuilt catalogue in one step; the old one answers until
+    then. An unchanged rebuild writes nothing.
   * App: a single list over 4 MB (such as all 30,000 tracks) is no longer
     saved on the phone, so it can't push out every other saved list.
 
