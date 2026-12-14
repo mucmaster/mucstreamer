@@ -13,9 +13,15 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     progress strip (a ninth of the screen). Sending the whole 1080p picture
     every frame held duet (Pi 2) to about 7 frames a second at about 90 ms
     a frame. Frame rates are now a whole fraction of a 60 Hz refresh (30,
-    20, 15, 12 or 10) within half of one core, and frames wait for the
+    20, 15, 12 or 10) within 85% of one core, and frames wait for the
     screen's refresh. If the graphics chip can't be used, whole frames are
     sent as before.
+  * HDMI screen: the burst is shaped like a note, as the logo's wave is:
+    a quick crescendo to its loudest crest, a slower diminuendo over three
+    more, a little sustain, then it lets go into the quavering line 91 px
+    behind the playhead. One smooth ripple with a longer period (12 px),
+    drawn every 0.75 px, so the crests are round; the jitter stays on
+    the quiet end.
   * HDMI screen: album covers from a NAS are drawn from the full-size
     picture embedded in the FLAC file. MiniDLNA serves album art shrunk to
     160 px, which looked blurry at 900 px on a 1080p screen. The screen

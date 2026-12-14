@@ -85,12 +85,20 @@ BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
 FPS_MAX, FPS_MIN = 30, 10      # the progress strip's frame rate while playing ...
-CPU_SHARE = 0.50               # ... lowered on a slow Pi to keep drawing under half of one core. The
+CPU_SHARE = 0.85               # ... lowered on a slow Pi to keep drawing under 85% of one core. The
                                # service runs at the idle CPU priority, so this never takes time from mpd.
 SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
 FPS_HOLD = 5.0                 # seconds between frame rate changes: a steady rate moves evenly
 BURST_SPEED = 14.0             # the burst's ripple, radians a second
-BURST_STEP = 1.0               # design px between the burst's points
+BURST_STEP = 0.75              # design px between the burst's points
+# The burst is a note: a quick crescendo, a slower diminuendo, a little sustain, then it lets go into
+# the quavering line. Like the logo's wave: crests one BURST_PERIOD apart at these shares of
+# BURST_AMP (the envelope runs straight between them), the first BURST_LEAD further out so the rise
+# is not a jab; after the last crest it eases to BURST_SUSTAIN, holds it, and fades out by BURST_LEN.
+BURST_PERIOD = 12.0            # design px
+BURST_LEAD = 3.0
+BURST_CRESTS = (0.6, 1.0, 0.82, 0.55, 0.34)
+BURST_SUSTAIN = 0.16
 
 # The design is laid out on a 1280 x 720 screen; SDL scales it to the display's own mode.
 W, H = 1280, 720
@@ -108,7 +116,7 @@ BAR_X0, BAR_X1, BAR_Y = 106, 1174, 682
 STRIP_TOP = 640
 BITS_AMP = 4.5
 WIRE_BITS_AMP = 3.0            # the "wire" line's bits: a little lower than the classic line's
-BURST_LEN, BURST_TAU, BURST_AMP = 110, 16, 30
+BURST_LEN, BURST_AMP = 91, 30  # the burst ends BURST_LEN behind the playhead
 ART = 600
 ART_X, ART_Y = (W - ART) // 2, 22
 WRAP = W + ART // 2            # the art's lap: its copy comes in on the left as it is half off the right
@@ -600,10 +608,39 @@ def mix(a, b, t):
 
 
 _NOISE = [(r.random() - 0.5) * 1.6 for r in [random.Random(7)] for _ in range(1024)]
-# The burst's shape along its length, worked out once: (distance, envelope, sin/cos at both ripples).
-_BURST = [(d, math.exp(-d / BURST_TAU) * (1 - math.exp(-d / 1.5)),
-           math.sin(d * 0.62), math.cos(d * 0.62), math.sin(d * 1.37), math.cos(d * 1.37))
-          for d in [0.5 + i * BURST_STEP for i in range(int((BURST_LEN - 0.5) / BURST_STEP) + 1)]]
+
+
+def burst_envelope(d):
+    """The burst's loudness [d] design px behind the playhead, 0..1 (see BURST_CRESTS)."""
+    rise = BURST_PERIOD / 4 + BURST_LEAD
+    at = [rise + k * BURST_PERIOD for k in range(len(BURST_CRESTS))]
+    fade = BURST_PERIOD   # the last stretch, where the sustain lets go
+    if d <= 0:
+        return 0.0
+    if d < at[0]:   # crescendo: up to the first crest along a quarter sine, no corner at the start
+        return BURST_CRESTS[0] * math.sin(math.pi / 2 * d / at[0])
+    if d < at[-1]:
+        k = int((d - at[0]) // BURST_PERIOD)
+        f = (d - at[k]) / BURST_PERIOD
+        return BURST_CRESTS[k] + (BURST_CRESTS[k + 1] - BURST_CRESTS[k]) * f
+    env = BURST_SUSTAIN + (BURST_CRESTS[-1] - BURST_SUSTAIN) * math.exp(-(d - at[-1]) / 4)
+    if d > BURST_LEN - fade:
+        env *= max(0.0, (BURST_LEN - d) / fade)
+    return env
+
+
+def burst_phase(d):
+    """The ripple's phase [d] design px behind the playhead: a quarter turn over the stretched rise
+    to the first crest, then a full turn every BURST_PERIOD."""
+    rise = BURST_PERIOD / 4 + BURST_LEAD
+    if d < rise:
+        return math.pi / 2 * d / rise
+    return math.pi / 2 + 2 * math.pi * (d - rise) / BURST_PERIOD
+
+
+# The burst's shape along its length, worked out once: (distance, envelope, sin and cos of its phase).
+_BURST = [(d, burst_envelope(d), math.sin(burst_phase(d)), math.cos(burst_phase(d)))
+          for d in [BURST_STEP * (i + 1) for i in range(int(BURST_LEN / BURST_STEP))]]
 
 
 def faint_noise(x, t):
@@ -614,23 +651,22 @@ def faint_noise(x, t):
 
 def burst_line(p, way, t, end, mid, amp=1.0, health="good", noise_seed=0):
     """The burst of "music" at the playhead [p], running [way] (1 right, -1 left) as far as [end]:
-    a ripple that travels away from the playhead under a fixed decaying envelope, plus a little
-    jitter (more when the stream is at risk), broken into dashes when it is impacted. Returns its
-    polylines. The shape along the burst is worked out once (_BURST); a frame only turns the phase."""
+    a ripple that travels under a fixed envelope (burst_envelope), plus a little jitter on its quiet
+    end (more, and all along, when the stream is at risk), broken into dashes when it is impacted.
+    Returns its polylines. The shape is worked out once (_BURST); a frame only turns the phase."""
     ph = -way * t * BURST_SPEED
     s1, c1 = math.sin(ph), math.cos(ph)
-    s2, c2 = math.sin(ph * 1.3), math.cos(ph * 1.3)
-    jit = 0.9 if health == "good" else 3.2
+    jit = 0.6 if health == "good" else 3.2
     k = int(t * 30) * 97 + noise_seed * 131      # the jitter changes every frame at 30 frames a second
     gappy = health == "impacted"
     burst, segments = [(p, mid)], []
-    for i, (d, env, sa, ca, sb, cb) in enumerate(_BURST):
+    for i, (d, env, sa, ca) in enumerate(_BURST):
         x = p + way * d
         if (x - end) * way > 0:
             break
-        # sin(a - ph) and sin(b + 1.3 ph), worked out from the sums of angles
-        s = (sa * c1 - ca * s1) * 0.75 + (sb * c2 + cb * s2) * 0.25
-        nz = _NOISE[(i + k) % len(_NOISE)] / 1.6 * jit * (1 if health == "good" else env + 0.3)
+        s = sa * c1 - ca * s1   # sin(phase - ph), from the sum of angles
+        # Good: the jitter lives on the quiet end only, so the crests stay round.
+        nz = _NOISE[(i + k) % len(_NOISE)] / 1.6 * jit * ((1 - env) ** 2 if health == "good" else env + 0.3)
         if gappy and int((d + t * 40) / 9) % 3 == 0:
             if len(burst) > 1:
                 segments.append(burst)
