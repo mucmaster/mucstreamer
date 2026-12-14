@@ -1,7 +1,9 @@
 # MUCstreamer app: user guide
 
+<!-- web-only -->
 For the Android app (Android 16 and later) as on `main` in December 2026. How the streamer works inside is in
 the [README](../README.md); building and installing are in [BUILDING.md](../BUILDING.md).
+<!-- /web-only -->
 
 ## Installing the app
 
