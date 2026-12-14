@@ -82,10 +82,15 @@ IDLE_DRIFT = (30, 24)          # px either way that the nothing-playing screen w
 SAVER_LOGO = 0.6                # the saver's logo, as a share of the idle screen's
 BOUNCE_Y = (8, 36)             # top edge (the art's bottom stays above the progress line)
 BOUNCE_SPEED_Y = 0.12          # px per second, up and down
-CRAWL_SECONDS = 8 / 0.9        # "wire" progress line: the bits cross the whole bar in this long
+CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
-FPS_MAX, FPS_MIN = 20, 8       # the progress strip's frame rate while playing ...
-CPU_SHARE = 0.10               # ... lowered on a slow Pi to keep drawing under 10% of one core
+FPS_MAX, FPS_MIN = 30, 10      # the progress strip's frame rate while playing ...
+CPU_SHARE = 0.30               # ... lowered on a slow Pi to keep drawing under 30% of one core. The
+                               # service runs at the idle CPU priority, so this never takes time from mpd.
+SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
+FPS_HOLD = 5.0                 # seconds between frame rate changes: a steady rate moves evenly
+BURST_SPEED = 14.0             # the burst's ripple, radians a second
+BURST_STEP = 1.0               # design px between the burst's points
 
 # The design is laid out on a 1280 x 720 screen; SDL scales it to the display's own mode.
 W, H = 1280, 720
@@ -595,12 +600,46 @@ def mix(a, b, t):
 
 
 _NOISE = [(r.random() - 0.5) * 1.6 for r in [random.Random(7)] for _ in range(1024)]
+# The burst's shape along its length, worked out once: (distance, envelope, sin/cos at both ripples).
+_BURST = [(d, math.exp(-d / BURST_TAU) * (1 - math.exp(-d / 1.5)),
+           math.sin(d * 0.62), math.cos(d * 0.62), math.sin(d * 1.37), math.cos(d * 1.37))
+          for d in [0.5 + i * BURST_STEP for i in range(int((BURST_LEN - 0.5) / BURST_STEP) + 1)]]
 
 
 def faint_noise(x, t):
     """The faint line's wiggle at [x]: fixed along the line and renewed 4 times a second, so it lives
     without shimmering."""
     return _NOISE[(int(x) // 3 + 131 * int(t * 4)) % len(_NOISE)]
+
+
+def burst_line(p, way, t, end, mid, amp=1.0, health="good", noise_seed=0):
+    """The burst of "music" at the playhead [p], running [way] (1 right, -1 left) as far as [end]:
+    a ripple that travels away from the playhead under a fixed decaying envelope, plus a little
+    jitter (more when the stream is at risk), broken into dashes when it is impacted. Returns its
+    polylines. The shape along the burst is worked out once (_BURST); a frame only turns the phase."""
+    ph = -way * t * BURST_SPEED
+    s1, c1 = math.sin(ph), math.cos(ph)
+    s2, c2 = math.sin(ph * 1.3), math.cos(ph * 1.3)
+    jit = 0.9 if health == "good" else 3.2
+    k = int(t * 30) * 97 + noise_seed * 131      # the jitter changes every frame at 30 frames a second
+    gappy = health == "impacted"
+    burst, segments = [(p, mid)], []
+    for i, (d, env, sa, ca, sb, cb) in enumerate(_BURST):
+        x = p + way * d
+        if (x - end) * way > 0:
+            break
+        # sin(a - ph) and sin(b + 1.3 ph), worked out from the sums of angles
+        s = (sa * c1 - ca * s1) * 0.75 + (sb * c2 + cb * s2) * 0.25
+        nz = _NOISE[(i + k) % len(_NOISE)] / 1.6 * jit * (1 if health == "good" else env + 0.3)
+        if gappy and int((d + t * 40) / 9) % 3 == 0:
+            if len(burst) > 1:
+                segments.append(burst)
+            burst = []
+        else:
+            burst.append((x, mid - BURST_AMP * amp * env * s + nz))
+    if len(burst) > 1:
+        segments.append(burst)
+    return segments
 
 
 def progress_points(bits, frac, t, x0, x1, mid, amp=1.0, health="good", noise_seed=0):
@@ -618,25 +657,7 @@ def progress_points(bits, frac, t, x0, x1, mid, amp=1.0, health="good", noise_se
         x += bw
         i += 1
     played.append((p, mid))
-    rnd = random.Random(int(t * 20) + noise_seed)
-    jit = 0.9 if health == "good" else 3.2
-    burst, segments = [(p, mid)], []
-    ph = t * 9
-    d = 0.5
-    while d <= BURST_LEN and p + d <= x1:
-        env = math.exp(-d / BURST_TAU) * (1 - math.exp(-d / 1.5))
-        s = math.sin(d * 0.62 + ph) * 0.75 + math.sin(d * 1.37 - ph * 1.3) * 0.25
-        n = (rnd.random() - 0.5) * jit * (1 if health == "good" else env + 0.3)
-        pt = (p + d, mid - BURST_AMP * amp * env * s + n)
-        if health == "impacted" and int((d + t * 40) / 9) % 3 == 0:
-            if len(burst) > 1:
-                segments.append(burst)
-            burst = []
-        else:
-            burst.append(pt)
-        d += 0.5
-    if len(burst) > 1:
-        segments.append(burst)
+    segments = burst_line(p, 1, t, x1, mid, amp, health, noise_seed)
     tail = []
     x = p + BURST_LEN
     while x < x1:
@@ -673,25 +694,7 @@ def wire_points(bits, el, dur, t, x0, x1, mid, amp=1.0, health="good", noise_see
             y = mid - WIRE_BITS_AMP * amp if bits[k] else mid + WIRE_BITS_AMP * amp
             ahead += [(x, y), (nxt, y)]
             x = nxt
-    rnd = random.Random(int(t * 20) + noise_seed)
-    jit = 0.9 if health == "good" else 3.2
-    burst, segments = [(p, mid)], []
-    ph = t * 9
-    d = 0.5
-    while d <= BURST_LEN and p - d >= x0:
-        env = math.exp(-d / BURST_TAU) * (1 - math.exp(-d / 1.5))
-        s = math.sin(d * 0.62 - ph) * 0.75 + math.sin(d * 1.37 + ph * 1.3) * 0.25
-        nz = (rnd.random() - 0.5) * jit * (1 if health == "good" else env + 0.3)
-        pt = (p - d, mid - BURST_AMP * amp * env * s + nz)
-        if health == "impacted" and int((d + t * 40) / 9) % 3 == 0:
-            if len(burst) > 1:
-                segments.append(burst)
-            burst = []
-        else:
-            burst.append(pt)
-        d += 0.5
-    if len(burst) > 1:
-        segments.append(burst)
+    segments = burst_line(p, -1, t, x0, mid, amp, health, noise_seed)
     noise = []
     x = x0
     while x < p - BURST_LEN:
@@ -827,10 +830,10 @@ class Screen:
         if len(pts) < 2:
             return
         n = max(1, int(round(self.s(width))))
-        sp = [(self.s(x), self.s(y)) for x, y in pts]
+        k = self.k
         for i in range(n):
             o = (i - (n - 1) / 2) * 0.7
-            self.pg.draw.aalines(surf, colour, False, [(x + o, y + o) for x, y in sp])
+            self.pg.draw.aalines(surf, colour, False, [(x * k + o, y * k + o) for x, y in pts])
 
     def dot(self, surf, colour, centre, r):
         x, y, r = int(round(self.s(centre[0]))), int(round(self.s(centre[1]))), max(2, int(round(self.s(r))))
@@ -1034,21 +1037,28 @@ class App:
         self.last_format = ""
         self.polled_at = time.monotonic()
         self.shown_el = 0.0
+        self.shown_at = None
 
     def elapsed(self, now, playing, clock=time.monotonic):
-        """The track position to draw: the player's, read every half second, carried forward by the
-        clock in between so the line moves smoothly instead of in half-second jumps. It never steps
-        back by a hair when a fresh reading lands a little behind; a real jump (seek, new track) is
+        """The track position to draw. The player is read every half second, and each reading lands a
+        little early or late (the time the request takes varies), so the position is not snapped to
+        each reading: it runs on the clock and is steered gently towards the readings (half a second
+        time constant), and it never steps back. A real jump (seek, new track, more than SNAP off) is
         taken at once."""
-        el = now.get("elapsed", 0.0) or 0.0
+        at = clock()
+        target = now.get("elapsed", 0.0) or 0.0
         if playing:
-            el += max(0.0, clock() - self.polled_at)
+            target += max(0.0, at - self.polled_at)
+        el = target
+        if playing and self.shown_at is not None:
+            dt = max(0.0, at - self.shown_at)
+            guess = self.shown_el + dt
+            if abs(target - guess) < SNAP:
+                el = max(self.shown_el, guess + (target - guess) * min(1.0, dt * 2))
         dur = now.get("duration")
         if dur:
             el = min(el, dur)
-        if playing and self.shown_el - 0.5 < el < self.shown_el:
-            el = self.shown_el
-        self.shown_el = el
+        self.shown_el, self.shown_at = el, (at if playing else None)
         return el
 
     def run(self):
@@ -1088,6 +1098,7 @@ class App:
         built = -1e9
         work = 0.0   # seconds a strip frame takes to draw (moving average)
         fps_at, frames = time.monotonic(), 0
+        fps, fps_set = FPS_MAX, -1e9
         while True:
             t = time.monotonic() - started
             for ev in pg.event.get():
@@ -1138,7 +1149,9 @@ class App:
                     pg.display.update(rect)
                 frames += 1
                 work = 0.9 * work + 0.1 * (time.monotonic() - t0)
-                fps = max(FPS_MIN, min(FPS_MAX, int(CPU_SHARE / work))) if work else FPS_MAX
+                if time.monotonic() - fps_set >= FPS_HOLD:   # a steady rate, not one that wobbles each frame
+                    fps_set = time.monotonic()
+                    fps = max(FPS_MIN, min(FPS_MAX, int(CPU_SHARE / work))) if work else FPS_MAX
                 clock.tick(fps if playing else 2)
                 if time.monotonic() - fps_at >= 300:   # what the Pi manages, for tuning
                     log.info("strip: %.1f frames/s, %.1f ms a frame", frames / (time.monotonic() - fps_at),
