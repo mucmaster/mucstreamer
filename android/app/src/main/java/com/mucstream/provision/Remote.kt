@@ -41,6 +41,13 @@ data class Online(
     val status: JSONObject? = null,
 ) {
     val ssid: String get() = status?.optString("ssid").orEmpty()
+
+    /** True when the streamer has an address on a wired interface (eth0, or end0 and the like). */
+    val wired: Boolean get() = status?.optJSONObject("addresses")?.keys()?.asSequence()
+        ?.any { it.startsWith("eth") || it.startsWith("en") } == true
+
+    /** What the streamer is connected through: its Wi-Fi network's name, else "Wired", else "". */
+    val network: String get() = ssid.ifEmpty { if (wired) "Wired" else "" }
 }
 
 /** One second of one interface: bytes in/out, drops+errors, two unused ping slots (null, 0), link up, Wi-Fi dBm. */
