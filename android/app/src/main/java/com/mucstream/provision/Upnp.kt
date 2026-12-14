@@ -321,8 +321,13 @@ class MediaServer(val device: UpnpDevice) {
     }
 
     /** Saves the children of [id] loaded so far; [ms] is how long the server took to send them. Blocking. */
-    fun save(id: String, page: Page, ms: Long = 0) =
+    fun save(id: String, page: Page, ms: Long = 0) {
+        if (page.raw.sumOf { it.length.toLong() } > ListStore.MAX_SAVED) return
         ListStore.write(storeKey(id), ListStore.Saved(page.raw, page.total, totalsUnknown), slow = ms >= SLOW_MS)
+    }
+
+    /** Where the whole list for container [id] from the streamer's index is saved. */
+    fun wholeKey(id: String) = device.udn + "|whole|" + id
 
     /** Containers of this server that were slow to load last time, most recently used first. Blocking. */
     fun slowLists(max: Int): List<String> = ListStore.slow(device.udn + "|", max).map { it.removePrefix(device.udn + "|") }

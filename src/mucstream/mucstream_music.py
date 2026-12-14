@@ -7,6 +7,8 @@
   router) are listed by URL in LIBRARIES_FILE (`mucstream-library add`).
 """
 import glob
+import hashlib
+import json
 import logging
 import os
 import socket
@@ -743,6 +745,11 @@ def didl_entries(xml):
     return out
 
 
+def list_version(items):
+    """Changes exactly when the list's content does, so an unchanged rebuild costs the phone nothing."""
+    return hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()[:16]
+
+
 class LibraryIndex:
     """Everything on one media server, in memory, so search is instant.
 
@@ -761,6 +768,9 @@ class LibraryIndex:
         self.built = 0.0
         self.update_id = None
         self.lock = threading.Lock()
+        # Whole lists the phone can take in one reply instead of paging the server:
+        # name -> {"container": the server's container id it stands for, "version", "items"}.
+        self.lists = {}
 
     def control(self):
         _, body = fetch(self.location)
@@ -813,13 +823,83 @@ class LibraryIndex:
         dedup = {}
         for a in albums:  # the same album shows up under several trees
             dedup.setdefault((fold(a["title"]), fold(a.get("artist"))), a)
+        try:
+            containers = self.find_containers(url)
+        except (OSError, ET.ParseError, ValueError) as e:
+            log.info("no album/artist containers on %s: %s", self.location, e)
+            containers = {}
+        # Whole lists are the server's own containers, browsed in full: Search finds albums under
+        # each artist (MiniDLNA 1$6$artist$album), which hold only that artist's tracks and repeat
+        # an album once per artist. Music > Album (1$7) has each album once, with all its tracks.
+        lists = {}
+        for name, cid in containers.items():
+            items = [e for e in self.browse_all(url, cid) if e["container"]]
+            for a in items:
+                if name == "albums" and not a.get("art"):
+                    found = art.get((fold(a["title"]), fold(a.get("artist")))) or art.get((fold(a["title"]), ""))
+                    if found:
+                        a["art"] = found
+            lists[name] = {"container": cid, "version": list_version(items), "items": items}
+        if "albums" in lists:  # search finds the same whole albums the list opens
+            dedup = {(fold(a["title"]), fold(a.get("artist"))): a for a in lists["albums"]["items"]}
         with self.lock:
+            self.lists = lists
             self.tracks = [(fold(t["title"]) + "\x00" + fold(t.get("artist")), t) for t in tracks]
             self.albums = [(fold(a["title"]) + "\x00" + fold(a.get("artist")), a) for a in dedup.values()]
             self.artists = [(fold(a["title"]), a) for a in {fold(a["title"]): a for a in artists}.values()]
             self.ready, self.built, self.update_id = True, time.time(), uid
         log.info("indexed %s: %d tracks, %d albums, %d artists in %.0f s", self.location,
                  len(tracks), len(dedup), len(artists), time.time() - t0)
+
+    def browse_all(self, url, oid, limit=100_000):
+        """Every child of a container, in the server's order."""
+        out = []
+        while len(out) < limit:
+            r = soap(url, "Browse", [("ObjectID", oid), ("BrowseFlag", "BrowseDirectChildren"), ("Filter", "*"),
+                                     ("StartingIndex", len(out)), ("RequestedCount", self.PAGE),
+                                     ("SortCriteria", "")], timeout=60)
+            page = didl_entries(r.get("Result", ""))
+            out += page
+            if not page or len(out) >= int(r.get("TotalMatches") or 0):
+                break
+        return out
+
+    def find_containers(self, url):
+        """The server's own "all albums" / "all artists" containers, so the phone knows which
+        list each whole list replaces. MiniDLNA: Music > Album and Music > Artist (by title)."""
+        def children(oid):
+            r = soap(url, "Browse", [("ObjectID", oid), ("BrowseFlag", "BrowseDirectChildren"), ("Filter", "*"),
+                                     ("StartingIndex", 0), ("RequestedCount", 50), ("SortCriteria", "")], timeout=30)
+            return [e for e in didl_entries(r.get("Result", "")) if e["container"]]
+        out = {}
+        for top in children("0"):
+            if fold(top["title"]) != "music":
+                continue
+            for c in children(top["id"]):
+                name = {"album": "albums", "artist": "artists"}.get(fold(c["title"]))
+                if name:
+                    out.setdefault(name, c["id"])
+        return out
+
+    def summary(self):
+        """{ready, lists: {name: {container, version, count}}}"""
+        with self.lock:
+            return {"ready": self.ready, "lists": {n: {"container": v["container"], "version": v["version"],
+                                                       "count": len(v["items"])} for n, v in self.lists.items()}}
+
+    def listing(self, name, have=""):
+        """One whole list: {ready, container, version, items}, or {..., unchanged: true} when the
+        phone already has this version. None if there is no such list."""
+        with self.lock:
+            v = self.lists.get(name)
+            if v is None:
+                return None
+            out = {"ready": self.ready, "container": v["container"], "version": v["version"]}
+            if have and have == v["version"]:
+                out["unchanged"] = True
+            else:
+                out["items"] = v["items"]
+            return out
 
     def search(self, q):
         q = fold(q).strip()

@@ -48,6 +48,31 @@ object ListStore {
         }
     }
 
+    /** A whole list as the streamer's index sent it ({version, items}), or null. Blocking. */
+    fun readWhole(key: String): JSONObject? {
+        val f = file(key)?.takeIf { it.exists() } ?: return null
+        return runCatching {
+            val j = JSONObject(f.readText())
+            if (j.optString("key") != key) return null
+            f.setLastModified(System.currentTimeMillis())
+            j.getJSONObject("whole")
+        }.getOrNull()
+    }
+
+    /** Blocking. */
+    fun writeWhole(key: String, whole: JSONObject) {
+        val f = file(key) ?: return
+        runCatching {
+            val tmp = File(f.parentFile, f.name + ".tmp")
+            tmp.writeText(JSONObject().put("key", key).put("whole", whole).toString())
+            tmp.renameTo(f)
+            trim()
+        }
+    }
+
+    /** Lists bigger than this aren't saved: one huge list (all 30,000 tracks) would push out all the others. */
+    const val MAX_SAVED = 4L shl 20
+
     /** Keys starting with [prefix] whose list was slow to load, most recently used first. Blocking. */
     fun slow(prefix: String, max: Int): List<String> {
         val files = dir?.listFiles { f -> f.name.endsWith(SLOW) } ?: return emptyList()
