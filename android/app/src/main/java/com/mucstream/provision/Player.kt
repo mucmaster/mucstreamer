@@ -46,6 +46,12 @@ class Music(private val remote: Remote, val streamer: String) {
     var output by mutableStateOf<Pair<Int, Int>?>(null); private set
     /** The program holding the sound card ("mpd" …), "" when idle or unknown. */
     var cardOwner by mutableStateOf(""); private set
+    /** False while another source (Qobuz Connect) plays instead of the queue. */
+    private var playlistActive by mutableStateOf(true)
+    /** Whether the queue's current track can be moved to another streamer now. */
+    val movable: Boolean get() = playlistActive && currentId != 0L && queue.any { it.id == currentId }
+    /** Whether the queue holds tracks from this streamer's Qobuz server (the receiver must be signed in). */
+    val queueHasQobuz: Boolean get() = queue.any { Move.isQobuz(it.uri) }
     private var outputCheck = 0
     private var outputFor = -1L
     private var misses = 0
@@ -164,6 +170,7 @@ class Music(private val remote: Remote, val streamer: String) {
                 val o = remote.output(streamer)
                 output = o?.let { j -> j.optInt("rate").takeIf { it > 0 }?.let { it to j.optInt("bits") } }
                 cardOwner = o?.optString("owner").orEmpty()
+                runCatching { withContext(Dispatchers.IO) { oh.playlistActive() } }.getOrNull()?.let { playlistActive = it }
             }
             misses = 0
         } catch (e: Exception) {
@@ -191,6 +198,12 @@ class Music(private val remote: Remote, val streamer: String) {
     fun playQueued(id: Long) = act { it.seekId(id) }
     fun remove(id: Long) = act { it.deleteId(id) }
     fun clear() = act { it.deleteAll() }
+
+    /** Moves the queue and the place in the current track to [to] (see [Move]). */
+    fun moveTo(to: String, started: () -> Unit) {
+        val oh = renderer ?: return
+        Move.run(remote, oh, to, started) { problem = it }
+    }
 
     /** Replaces the queue with [tracks] and plays from [start]. Starts playing first,
      *  then fills in the rest: each insert is a round trip, and a long list took

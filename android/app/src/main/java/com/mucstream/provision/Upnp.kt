@@ -435,6 +435,17 @@ class OpenHome(val device: UpnpDevice) {
             ?: r["Uri"]?.takeIf { u -> u.isNotEmpty() }?.let { u -> Entry("", "", u.substringAfterLast('/'), "", false) }
     }
 
+    private var sourceTypes: List<String>? = null
+
+    /** Whether the Playlist is the active source: false while Qobuz Connect plays through AV; null if unknown. */
+    fun playlistActive(): Boolean? {
+        val pr = product ?: return null
+        val types = sourceTypes ?: Xml.all(Xml.parse(Soap.call(pr.controlUrl, pr.type, "SourceXml")["Value"].orEmpty()), "Source")
+            .map { Xml.text(it, "Type").orEmpty() }.also { sourceTypes = it }
+        val index = Soap.call(pr.controlUrl, pr.type, "SourceIndex")["Value"]?.toIntOrNull() ?: return null
+        return types.getOrNull(index)?.equals("Playlist", ignoreCase = true)
+    }
+
     /** Make the Playlist the active source (after Qobuz Connect or another control point used AV). */
     private fun usePlaylist() {
         val pr = product ?: return

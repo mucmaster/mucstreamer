@@ -98,6 +98,13 @@ the phone sleeps or leaves. There is no volume control: the amplifier sets the l
 Art, title, artist and album, then the format the sound card is actually being sent (e.g. `FLAC 96/24`;
 MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.
 
+**Move to another streamer.** Swipe the cover sideways: your other paired streamers that are online
+appear. Tap one and the whole queue moves there, continuing the current track from the same second
+(it can land up to about a second off, and the switch takes a moment). That streamer's own queue is
+replaced; the one you moved from keeps its queue, stopped. Qobuz tracks play with the receiving
+streamer's own Qobuz sign-in, so a streamer that isn't signed in is greyed out. Not offered while
+Qobuz Connect is playing: use the Qobuz app's own device list for that.
+
 ### Library
 
 <p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
