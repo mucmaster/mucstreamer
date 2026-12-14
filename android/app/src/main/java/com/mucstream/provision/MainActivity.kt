@@ -878,6 +878,9 @@ private fun MyStreamers(p: Provisioner) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ControlScreen(p: Provisioner, name: String) {
+    // The user guide opens over this page; back returns here.
+    var guide by rememberSaveable { mutableStateOf(false) }
+    if (guide) { GuideScreen(onClose = { guide = false }); return }
     val r = p.remote
     val o = r.online[name]
     val ctx = LocalContext.current
@@ -1143,6 +1146,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
             }
             else -> {}
         }
+        Text("GUIDE", style = Caps, modifier = Modifier.align(Alignment.CenterHorizontally)
+            .clickable { guide = true }.padding(horizontal = 16.dp, vertical = 14.dp))
     }
 
     if (confirm) ConfirmShutdown(name, onDismiss = { confirm = false }) {

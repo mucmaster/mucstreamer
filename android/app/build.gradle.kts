@@ -64,6 +64,35 @@ val dropboxAppKey = (providers.gradleProperty("dropboxAppKey").orNull
 if (dropboxAppKey.isNotEmpty() && !Regex("[a-z0-9]{10,32}").matches(dropboxAppKey))
     throw GradleException("dropboxAppKey must be a Dropbox App key (lower-case letters and digits)")
 
+// The in-app user guide is docs/user-guide.md itself (one source): the build copies it, and the pictures it
+// shows, into the APK's assets under guide/. A picture the guide names but docs/ lacks stops the build.
+abstract class GuideAssets : DefaultTask() {
+    @get:InputFile abstract val guide: RegularFileProperty
+    @get:InputDirectory abstract val pictures: DirectoryProperty   // docs/assets: the guide's src="assets/..."
+    @get:OutputDirectory abstract val out: DirectoryProperty
+
+    @TaskAction fun copy() {
+        val outDir = out.get().asFile.resolve("guide").apply { deleteRecursively(); mkdirs() }
+        val text = guide.get().asFile.readText()
+        outDir.resolve("user-guide.md").writeText(text)
+        Regex("""<img\s[^>]*src="([^"]+)"""").findAll(text).map { it.groupValues[1] }.toSet().forEach { src ->
+            if (!src.startsWith("assets/") || src.contains(".."))
+                throw GradleException("user-guide.md: picture '$src' must be under docs/assets/")
+            val from = pictures.get().asFile.resolve(src.removePrefix("assets/"))
+            if (!from.isFile) throw GradleException("user-guide.md shows '$src', which docs/assets/ doesn't have")
+            from.copyTo(outDir.resolve(src), overwrite = true)
+        }
+    }
+}
+val guideAssets = tasks.register<GuideAssets>("guideAssets") {
+    guide.set(rootProject.layout.projectDirectory.file("../docs/user-guide.md"))
+    pictures.set(rootProject.layout.projectDirectory.dir("../docs/assets"))
+    out.set(layout.buildDirectory.dir("generated/guide-assets"))
+}
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(guideAssets, GuideAssets::out) }
+}
+
 android {
     namespace = "com.mucstream.provision"
     compileSdk = 36
