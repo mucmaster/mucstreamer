@@ -85,7 +85,7 @@ BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
 FPS_MAX, FPS_MIN = 30, 10      # the progress strip's frame rate while playing ...
-CPU_SHARE = 0.50               # ... lowered on a slow Pi to keep drawing under half of one core. The
+CPU_SHARE = 0.85               # ... lowered on a slow Pi to keep drawing under 85% of one core. The
                                # service runs at the idle CPU priority, so this never takes time from mpd.
 SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
 FPS_HOLD = 5.0                 # seconds between frame rate changes: a steady rate moves evenly
