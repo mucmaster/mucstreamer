@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -72,6 +74,54 @@ class Music(private val remote: Remote, val streamer: String) {
             .onFailure { problem = "Player not running" }.getOrNull()
         if (renderer != null) problem = ""
         loaded = true
+        prefetch()
+    }
+
+    private val refreshing = HashMap<String, Deferred<Page?>>()
+    private val refreshedAt = HashMap<String, Long>()
+    private var prefetched = false
+
+    /**
+     * A fresh copy of the first [atLeast] children of [id], saved on the phone. A list already
+     * being fetched (by [prefetch] or another screen) is waited for, not asked for again. Null if
+     * it failed, or was refreshed in the last [RECENT_MS] (the saved copy is then current).
+     */
+    suspend fun refresh(server: MediaServer, id: String, atLeast: Int): Page? {
+        val key = server.device.udn + "|" + id
+        val job = refreshing[key] ?: run {
+            refreshedAt[key]?.let { if (System.currentTimeMillis() - it < RECENT_MS) return null }
+            // In the player's scope, so it finishes and is saved even if the screen is left.
+            scope.async {
+                val page = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val t0 = System.currentTimeMillis()
+                        server.browseFirst(id, atLeast).also { server.save(id, it, System.currentTimeMillis() - t0) }
+                    }
+                }.getOrNull()
+                refreshing.remove(key)
+                if (page != null) refreshedAt[key] = System.currentTimeMillis()
+                page
+            }.also { refreshing[key] = it }
+        }
+        return job.await()
+    }
+
+    /** Once per player: refresh, one after another, the saved lists that were slow to load
+     *  (Qobuz favourites take ~10 s), so they are current by the time they are opened. */
+    private fun prefetch() {
+        if (prefetched || libraries.isEmpty()) return
+        prefetched = true
+        val refs = libraries.toList()
+        scope.launch {
+            for (ref in refs) {
+                val server = runCatching { server(ref) }.getOrNull() ?: continue
+                val ids = withContext(Dispatchers.IO) { server.slowLists(PREFETCH_MAX) }
+                for (id in ids) {
+                    val size = withContext(Dispatchers.IO) { server.saved(id)?.entries?.size } ?: continue
+                    refresh(server, id, size)
+                }
+            }
+        }
     }
 
     suspend fun server(ref: LibraryRef): MediaServer = servers[ref.location] ?: withContext(Dispatchers.IO) {
@@ -233,6 +283,9 @@ class Music(private val remote: Remote, val streamer: String) {
     companion object {
         /** upmpdcli handles big queues, but inserting is one call per track. */
         const val MAX_INSERT = 500
+        /** At most this many slow lists per library are refreshed when the player opens. */
+        const val PREFETCH_MAX = 6
+        const val RECENT_MS = 2 * 60_000L
     }
 }
 

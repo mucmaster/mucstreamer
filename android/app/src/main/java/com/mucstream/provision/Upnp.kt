@@ -320,8 +320,12 @@ class MediaServer(val device: UpnpDevice) {
         return Page(entries, s.total, s.pages)
     }
 
-    /** Saves the children of [id] loaded so far. Blocking. */
-    fun save(id: String, page: Page) = ListStore.write(storeKey(id), ListStore.Saved(page.raw, page.total, totalsUnknown))
+    /** Saves the children of [id] loaded so far; [ms] is how long the server took to send them. Blocking. */
+    fun save(id: String, page: Page, ms: Long = 0) =
+        ListStore.write(storeKey(id), ListStore.Saved(page.raw, page.total, totalsUnknown), slow = ms >= SLOW_MS)
+
+    /** Containers of this server that were slow to load last time, most recently used first. Blocking. */
+    fun slowLists(max: Int): List<String> = ListStore.slow(device.udn + "|", max).map { it.removePrefix(device.udn + "|") }
 
     private fun storeKey(id: String) = device.udn + "|" + id
 
@@ -350,6 +354,8 @@ class MediaServer(val device: UpnpDevice) {
         const val CACHE_MS = 30 * 60_000L
         /** "Everything" for servers that don't say how much there is. */
         const val WHOLE = 5000
+        /** A list that took this long is refreshed ahead of time when the player opens. */
+        const val SLOW_MS = 3000L
         private val cache = object : LinkedHashMap<String, Pair<Long, Page>>(64, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, Page>>) = size > 400
         }

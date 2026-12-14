@@ -12,6 +12,11 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     rebuilds the whole list for every request, about 10 s for 500
     favourite tracks) are now fetched in one request instead of one per
     100 items, with no extra request for an empty last page.
+  * App: lists that were slow to load last time (over 3 s, such as Qobuz
+    favourites) are refreshed in the background when the player opens, up
+    to six per library, one after another, so they are current by the time
+    they are opened. Opening a list that is still being fetched waits for
+    that fetch instead of asking the streamer again.
 
  -- MUCstreamer <faqenright@gmail.com>  Sun, 13 Dec 2026 12:20:00 -0800
 

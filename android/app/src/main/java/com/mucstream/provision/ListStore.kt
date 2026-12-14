@@ -24,8 +24,7 @@ object ListStore {
 
     /** Blocking. */
     fun read(key: String): Saved? {
-        val f = file(key) ?: return null
-        if (!f.exists()) return null
+        val f = file(key)?.takeIf { it.exists() } ?: file(key, slow = true)?.takeIf { it.exists() } ?: return null
         return runCatching {
             val j = JSONObject(f.readText())
             if (j.optString("key") != key) return null
@@ -35,10 +34,11 @@ object ListStore {
         }.getOrNull()
     }
 
-    /** Blocking. */
-    fun write(key: String, saved: Saved) {
-        val f = file(key) ?: return
+    /** Blocking. [slow]: the server took long to send it, so it is worth refreshing ahead of time (see [slow]). */
+    fun write(key: String, saved: Saved, slow: Boolean = false) {
+        val f = file(key, slow) ?: return
         runCatching {
+            file(key, !slow)?.delete()
             val j = JSONObject().put("key", key).put("total", saved.total).put("unknown", saved.totalsUnknown)
                 .put("pages", JSONArray(saved.pages))
             val tmp = File(f.parentFile, f.name + ".tmp")
@@ -48,7 +48,17 @@ object ListStore {
         }
     }
 
-    private fun file(key: String): File? = dir?.let { File(it, sha(key)) }
+    /** Keys starting with [prefix] whose list was slow to load, most recently used first. Blocking. */
+    fun slow(prefix: String, max: Int): List<String> {
+        val files = dir?.listFiles { f -> f.name.endsWith(SLOW) } ?: return emptyList()
+        return files.sortedByDescending { it.lastModified() }.mapNotNull { f ->
+            runCatching { JSONObject(f.readText()).optString("key") }.getOrNull()?.takeIf { it.startsWith(prefix) }
+        }.take(max)
+    }
+
+    private const val SLOW = ".slow"
+
+    private fun file(key: String, slow: Boolean = false): File? = dir?.let { File(it, sha(key) + if (slow) SLOW else "") }
 
     private fun trim() {
         val files = dir?.listFiles() ?: return
