@@ -85,7 +85,7 @@ BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
 FPS_MAX, FPS_MIN = 30, 10      # the progress strip's frame rate while playing ...
-CPU_SHARE = 0.30               # ... lowered on a slow Pi to keep drawing under 30% of one core. The
+CPU_SHARE = 0.50               # ... lowered on a slow Pi to keep drawing under half of one core. The
                                # service runs at the idle CPU priority, so this never takes time from mpd.
 SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
 FPS_HOLD = 5.0                 # seconds between frame rate changes: a steady rate moves evenly
@@ -705,6 +705,15 @@ def wire_points(bits, el, dur, t, x0, x1, mid, amp=1.0, health="good", noise_see
     return ahead, segments, noise
 
 
+def frame_rate(work):
+    """Frames a second for a strip frame that takes [work] seconds: within CPU_SHARE of one core, and
+    a whole fraction of a 60 Hz refresh (30, 20, 15, 12, 10) so every frame stays up equally long."""
+    for fps in (30, 20, 15, 12, 10):
+        if fps <= FPS_MAX and (not work or fps * work <= CPU_SHARE):
+            return fps
+    return FPS_MIN
+
+
 def art_position(t, speed=ART_SPEED):
     """Where the art's top-left corner is at [t] seconds, whole pixels (the screen is redrawn only when
     it moves). x runs from W - ART/2 - WRAP up to W - ART/2 and wraps; draw the art at x and x + WRAP."""
@@ -727,10 +736,16 @@ def idle_offset(t):
 class Screen:
     """Owns pygame and the display while a screen is connected."""
 
-    def __init__(self, health, render="native", size=None):
+    def __init__(self, health, render="native", size=None, gpu=None):
         """render = native: draw at the display's own size, everything multiplied by k, so the logo,
         lines and text are sharp (the 1280 x 720 picture scaled up looked blocky). render = scaled:
-        draw at 1280 x 720 and let SDL scale it, smoothed (less work on a slow Pi). [size] is for tests."""
+        draw at 1280 x 720 and let SDL scale it, smoothed (less work on a slow Pi). [size] is for tests.
+
+        Native drawing goes through the graphics chip (gpu, the default on a real screen): the album
+        art is handed to it once a track and moved there, and each frame sends it only the progress
+        strip. Sending the whole 1080p picture every frame (SDL's window surface does, even for
+        display.update(rect)) held a Pi 2 to about 7 frames a second. If the chip's renderer can't be
+        opened, whole frames are sent as before."""
         import pygame
         import pygame.gfxdraw
         self.pg = pygame
@@ -740,7 +755,17 @@ class Screen:
         pygame.display.init()
         pygame.font.init()
         self.win = None
-        if render == "native":
+        self.gpu = None
+        self.fmt = pygame.Surface((1, 1), 0, 32)   # the pixel format of everything drawn off screen
+        if gpu is None:
+            gpu = render == "native" and size is None
+        if gpu and render == "native":
+            try:
+                self.open_gpu(size)
+            except Exception as e:   # noqa: BLE001 - whole frames will do
+                log.info("drawing through the graphics chip unavailable (%s); sending whole frames", e)
+                self.gpu, self.win = None, None
+        if self.win is None and render == "native":
             info = pygame.display.Info()
             dims = size or (info.current_w, info.current_h)
             if dims[0] > 0 and dims[1] > 0:
@@ -769,8 +794,27 @@ class Screen:
             self.saver_logo.set_alpha(205)   # dimmed like the saver's text
         self.art_for, self.art = None, None
         self.static_key = None
+        self.full_tex = self.bg_tex = self.strip_tex = None
+        self.art_tex, self.art_tex_for = None, False
         self.colour = HEALTH_COLOURS["good"]
         self.text_cache = {}
+
+    def open_gpu(self, size):
+        from pygame._sdl2.video import Renderer, Texture, Window
+        if size:
+            win = Window("MUCstreamer", size=size, hidden=True)
+        else:
+            win = Window("MUCstreamer", fullscreen_desktop=True)
+        try:
+            # vsync: present() waits for the screen's refresh, so each frame is shown whole and frames
+            # come at an even pace.
+            self.gpu = Renderer(win, vsync=True)
+        except Exception:
+            win.destroy()
+            raise
+        self.window, self.Texture = win, Texture
+        self.win = self.pg.Surface(win.size, 0, 32)   # everything is drawn here, off screen
+        self.k = win.size[1] / H
 
     def open(self, dims, flags):
         try:   # vsync: each frame is shown whole, never half old and half new
@@ -779,12 +823,83 @@ class Screen:
             return self.pg.display.set_mode(dims, flags)
 
     def close(self):
+        if self.gpu:
+            self.full_tex = self.bg_tex = self.strip_tex = self.art_tex = None
+            self.gpu = None
+            self.window.destroy()
         self.pg.display.quit()
         self.pg.font.quit()
 
     # --- basics
     def s(self, v):
         return v * self.k
+
+    def opaque(self, img):
+        """[img] in the drawing's pixel format (fast to blit)."""
+        return img.convert(self.fmt) if self.gpu else img.convert()
+
+    def canvas(self):
+        return self.pg.Surface(self.size, 0, 32) if self.gpu else self.pg.Surface(self.size).convert()
+
+    def present(self):
+        """Shows the whole of [win] (the slow screens: nothing playing, the saver)."""
+        if not self.gpu:
+            self.pg.display.flip()
+            return
+        if self.full_tex is None:
+            self.full_tex = self.Texture(self.gpu, self.size, streaming=True)
+        self.full_tex.update(self.win)
+        self.gpu.draw_color = (0, 0, 0, 255)
+        self.gpu.clear()
+        self.full_tex.draw()
+        self.gpu.present()
+
+    def show_now_playing(self, bg, whole, pos, now, phrase, t, health, playing, style):
+        """One now-playing frame: the strip drawn fresh on [bg] (and all of [bg] when [whole]: it
+        changed). Returns the seconds the frame took, not counting the wait for the screen's refresh.
+
+        Without the graphics chip [bg] holds the art at [pos] and the strip's rect alone is sent, but
+        SDL sends the whole picture anyway. With it, [bg] is black (plus the title line), the art is a
+        texture moved to [pos] by the chip, and only the strip's pixels are sent."""
+        t0 = time.monotonic()
+        if not self.gpu:
+            if whole:   # bg and strip go up together in one flip: the strip never blinks
+                self.win.blit(bg, (0, 0))
+            rect = self.draw_strip(self.win, bg, now, phrase, t, health, playing, style)
+            self.pg.display.flip() if whole else self.pg.display.update(rect)
+            return time.monotonic() - t0
+        if whole or self.bg_tex is None:
+            self.bg_tex = self.Texture.from_surface(self.gpu, bg)
+        if self.art_tex_for != self.art_for or self.art_tex is None:
+            self.art_tex_for, self.art_tex = self.art_for, self.Texture.from_surface(self.gpu, self.art_image())
+        rect = self.draw_strip(self.win, bg, now, phrase, t, health, playing, style)
+        if self.strip_tex is None or self.strip_tex.get_rect().size != rect.size:
+            self.strip_tex = self.Texture(self.gpu, rect.size, streaming=True)
+        self.strip_tex.update(self.win.subsurface(rect))
+        g = self.gpu
+        g.draw_color = (0, 0, 0, 255)
+        g.clear()
+        self.bg_tex.draw()
+        aw, ah = self.art_tex.get_rect().size
+        side = self.s(ART)
+        for x in (pos[0], pos[0] + WRAP):   # the art, and its copy coming in on the left as it leaves
+            if x >= W or x + ART <= 0:
+                continue
+            self.art_tex.draw(dstrect=(int(self.s(x) + (side - aw) / 2), int(self.s(pos[1]) + (side - ah) / 2),
+                                       aw, ah))
+        self.strip_tex.draw(dstrect=rect)
+        spent = time.monotonic() - t0
+        g.present()
+        return spent
+
+    def art_image(self):
+        """The album art, or the logo floating on black in its square when there is none."""
+        if self.art:
+            return self.art
+        side = int(self.s(ART))
+        surf = self.pg.Surface((side, side), self.pg.SRCALPHA, 32)
+        self.draw_logo(surf, (ART / 2, ART / 2), 0.6, logo=self.art_logo)
+        return surf
 
     def font(self, name, size):
         key = (name, size)
@@ -815,7 +930,8 @@ class Screen:
             kind = ""
         try:
             # A flattened PNG (the vector master is kept out of this public repo), scaled to fit.
-            img = self.pg.image.load(os.path.join(WWW, LOGOS.get(kind, LOGOS[""]))).convert_alpha()
+            img = self.pg.image.load(os.path.join(WWW, LOGOS.get(kind, LOGOS[""])))
+            img = img if self.gpu else img.convert_alpha()
             w, h = int(self.s(LOGO_BOX[0] * scale)), int(self.s(LOGO_BOX[1] * scale))
             iw, ih = img.get_size()
             f = min(w / iw, h / ih)
@@ -851,7 +967,7 @@ class Screen:
             if len(data) > MAX_ART_BYTES:
                 return None
             name = os.path.basename(urllib.parse.urlsplit(url).path) or "art.jpg"
-            return self.pg.image.load(io.BytesIO(data), name).convert()
+            return self.opaque(self.pg.image.load(io.BytesIO(data), name))
         except (OSError, ValueError, self.pg.error) as e:
             log.info("art %s: %s", url[:120], e)
             return None
@@ -883,7 +999,7 @@ class Screen:
                 return None
             mime, data = found
             name = "art.png" if "png" in mime else "art.gif" if "gif" in mime else "art.jpg"
-            return self.pg.image.load(io.BytesIO(data), name).convert()
+            return self.opaque(self.pg.image.load(io.BytesIO(data), name))
         except (OSError, ValueError, self.pg.error) as e:
             log.info("embedded art %s: %s", uri[:120], e)
             return None
@@ -905,10 +1021,11 @@ class Screen:
 
     # --- screens
     def now_playing_background(self, title, pos):
-        surf = self.pg.Surface(self.size).convert()
+        """Black, the title line, and (unless the graphics chip draws it) the art at [pos]."""
+        surf = self.canvas()
         surf.fill((0, 0, 0))   # black around the art
         y = pos[1]
-        for x in (pos[0], pos[0] + WRAP):   # the art, and its copy coming in on the left as it leaves
+        for x in () if self.gpu else (pos[0], pos[0] + WRAP):   # the art, and its copy coming in on the left as it leaves
             if x >= W or x + ART <= 0:
                 continue
             if self.art:
@@ -933,7 +1050,7 @@ class Screen:
                       anchor="center")
 
     def idle_background(self, fig, version, fmt):
-        surf = self.pg.Surface(self.size).convert()
+        surf = self.canvas()
         surf.fill((0, 0, 0))   # black, like the other screens
         self.draw_logo(surf, (W / 2, 225))
         host = socket.gethostname()
@@ -1131,28 +1248,23 @@ class App:
                 pos = art_position(t - track_t0, self.settings["art_speed"])
                 title = " · ".join(x for x in (now.get("artist"), now.get("title")) if x) \
                     if self.settings["title"] else ""
-                want = ("np", screen.art_for, pos, title)
+                # The graphics chip moves the art itself: the background then changes only with the title.
+                want = ("np", screen.art_for, None if screen.gpu else pos, title)
                 el = self.elapsed(now, playing)
                 shown = dict(now, elapsed=el)
-                t0 = time.monotonic()
-                if want != bg_key:
-                    # The new background and the strip go up together in one flip: the strip is never
-                    # shown erased, so it doesn't blink while the art moves.
+                whole = want != bg_key
+                if whole:
                     bg_key, bg = want, screen.now_playing_background(title, pos)
-                    screen.win.blit(bg, (0, 0))
-                    screen.draw_strip(screen.win, bg, shown, phrase, t, self.health.state, playing,
-                                      self.settings["progress"])
-                    pg.display.flip()
-                else:
-                    rect = screen.draw_strip(screen.win, bg, shown, phrase, t, self.health.state, playing,
-                                             self.settings["progress"])
-                    pg.display.update(rect)
+                spent = screen.show_now_playing(bg, whole, pos, shown, phrase, t, self.health.state, playing,
+                                                self.settings["progress"])
                 frames += 1
-                work = 0.9 * work + 0.1 * (time.monotonic() - t0)
+                work = 0.9 * work + 0.1 * spent
                 if time.monotonic() - fps_set >= FPS_HOLD:   # a steady rate, not one that wobbles each frame
                     fps_set = time.monotonic()
-                    fps = max(FPS_MIN, min(FPS_MAX, int(CPU_SHARE / work))) if work else FPS_MAX
-                clock.tick(fps if playing else 2)
+                    fps = frame_rate(work)
+                # With vsync, present() lines each frame up with the screen's refresh; ticking a little
+                # early leaves that wait to do the last bit, so frames come every 2 refreshes, not 2 or 3.
+                clock.tick(fps * (1.1 if screen.gpu else 1) if playing else 2)
                 if time.monotonic() - fps_at >= 300:   # what the Pi manages, for tuning
                     log.info("strip: %.1f frames/s, %.1f ms a frame", frames / (time.monotonic() - fps_at),
                              work * 1000)
@@ -1171,7 +1283,7 @@ class App:
                     shown_off = off
                     screen.win.fill((0, 0, 0))
                     screen.win.blit(bg, (screen.s(off[0]), screen.s(off[1])))
-                    pg.display.flip()
+                    screen.present()
                 clock.tick(1)
             else:
                 key, bg_key = None, None
@@ -1183,7 +1295,7 @@ class App:
                     if fig.get("signal") is not None:
                         stats["wifi"] = f"−{abs(fig['signal'])} dBm · {fig.get('disconnects', 0)} disconnects"
                 screen.saver(stats, t, self.last_format)
-                pg.display.flip()
+                screen.present()
                 clock.tick(1)   # the stats drift about a pixel a second: once a second is enough
 
 

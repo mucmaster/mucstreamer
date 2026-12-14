@@ -400,6 +400,52 @@ class Render(unittest.TestCase):
                       "good", True, "classic")
         self.save("now-playing-classic")
 
+    def test_graphics_chip_frames(self):
+        """Drawing through a renderer (SDL's software one here): the art is a texture moved by the
+        renderer, only the strip is sent each frame, and the picture matches the whole-frame path."""
+        class H:
+            state = "good"
+        gpu = d.Screen(H(), size=(1280, 720), gpu=True)
+        try:
+            self.assertIsNotNone(gpu.gpu)
+            art = pygame.Surface((400, 600))
+            art.fill((200, 40, 40))
+            gpu.art, gpu.art_for = gpu.opaque(art), ("a", "")
+            now = {"duration": 321, "elapsed": 134}
+            bg = gpu.now_playing_background("", (300, 20))
+            self.assertEqual(bg.get_at((640, 300))[:3], (0, 0, 0))   # the art is not in the background
+            for i, pos in enumerate(((300, 20), (310, 22))):
+                spent = gpu.show_now_playing(bg, i == 0, pos, now, "joy", 3.3, "good", True, "wire")
+                self.assertGreater(spent, 0)
+                shot = gpu.gpu.to_surface()
+                # The art is drawn centred in its square, where the chip put it this frame.
+                x = pos[0] + d.ART // 2
+                self.assertEqual(shot.get_at((x, pos[1] + 300))[:3], (200, 40, 40))
+                self.assertEqual(shot.get_at((pos[0] + 50, pos[1] + 300))[:3], (0, 0, 0))   # pillarbox
+            self.assertEqual(gpu.strip_tex.get_rect().size, (1280, 720 - d.STRIP_TOP))
+            # The strip in the shot is the strip that was drawn.
+            strip = pygame.Rect(0, d.STRIP_TOP, 1280, 720 - d.STRIP_TOP)
+            self.assertEqual(pygame.image.tobytes(shot.subsurface(strip), "RGB"),
+                             pygame.image.tobytes(gpu.win.subsurface(strip), "RGB"))
+            gpu.art = None   # no art: the logo stands in, moved the same way
+            gpu.art_for = ("b", "")
+            gpu.show_now_playing(bg, True, (300, 20), now, "joy", 3.3, "good", True, "wire")
+            gpu.win.fill((9, 9, 9))
+            gpu.present()   # the slow screens: the whole picture
+            self.assertEqual(gpu.gpu.to_surface().get_at((5, 5))[:3], (9, 9, 9))
+        finally:
+            gpu.gpu = gpu.strip_tex = gpu.art_tex = gpu.bg_tex = gpu.full_tex = None
+            gpu.window.destroy()   # not close(): that would end the display for the other tests
+
+    def test_frame_rate_is_a_fraction_of_the_refresh(self):
+        self.assertEqual(d.frame_rate(0.0), 30)
+        self.assertEqual(d.frame_rate(d.CPU_SHARE / 30), 30)
+        self.assertEqual(d.frame_rate(d.CPU_SHARE / 25), 20)
+        self.assertEqual(d.frame_rate(d.CPU_SHARE / 11), 10)
+        self.assertEqual(d.frame_rate(1.0), d.FPS_MIN)
+        for w in (0.001, 0.02, 0.03, 0.05, 0.08):
+            self.assertIn(60 % d.frame_rate(w), (0,))
+
     def test_no_art_logo_moves_with_the_art(self):
         sc = self.screen
         sc.art = None
@@ -537,7 +583,8 @@ class EmbeddedArt(unittest.TestCase):
         loaded = []
         stub = types.SimpleNamespace(pg=types.SimpleNamespace(
             error=RuntimeError, image=types.SimpleNamespace(load=lambda b, name: loaded.append((b.read(), name)) or
-                                                          types.SimpleNamespace(convert=lambda: "surface"))))
+                                                          types.SimpleNamespace(convert=lambda: "surface"))),
+            opaque=lambda img: img.convert())
         real = d.embedded_art_source
         d.embedded_art_source = lambda uri, mine=(): uri    # the test server is on 127.0.0.1
         try:
