@@ -229,6 +229,8 @@ class Remote(context: Context, private val store: StreamerStore) {
                     else if (name in sawDown) { powerAction.remove(name); sawDown.remove(name) }
                 }
                 val cur = online[name] ?: return@post
+                // Paired over Wi-Fi before this fix: list it under My streamers now.
+                if (code == 200) store.rememberPaired(name)
                 online[name] = when (code) {
                     200 -> cur.copy(paired = true, status = runCatching { JSONObject(body) }.getOrNull())
                     401, -2 -> cur.copy(paired = false)
@@ -325,7 +327,7 @@ class Remote(context: Context, private val store: StreamerStore) {
                     rc == 200 -> "This isn't the streamer you set up"
                     else -> "Couldn't reach $name"
                 })
-                if (ok) refresh(name)
+                if (ok) { store.rememberPaired(name); refresh(name) }
             }
         }
     }

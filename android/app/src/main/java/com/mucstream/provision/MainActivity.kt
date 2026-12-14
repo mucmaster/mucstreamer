@@ -820,7 +820,7 @@ private fun joinOnPhone(ctx: android.content.Context, p: Provisioner, ssid: Stri
     ctx.startActivity(Intent(Settings.Panel.ACTION_WIFI))
 }
 
-/** Streamers set up from this phone that aren't in setup mode right now. */
+/** Streamers set up or paired from this phone that aren't in setup mode right now. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MyStreamers(p: Provisioner) {
