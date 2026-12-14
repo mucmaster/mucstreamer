@@ -64,8 +64,9 @@ val dropboxAppKey = (providers.gradleProperty("dropboxAppKey").orNull
 if (dropboxAppKey.isNotEmpty() && !Regex("[a-z0-9]{10,32}").matches(dropboxAppKey))
     throw GradleException("dropboxAppKey must be a Dropbox App key (lower-case letters and digits)")
 
-// The in-app user guide is docs/user-guide.md itself (one source): the build copies it, and the pictures it
-// shows, into the APK's assets under guide/. A picture the guide names but docs/ lacks stops the build.
+// The in-app user guide is docs/user-guide.md itself (one source): the build copies it, and the app
+// screenshots in docs/assets/app (the guide's pictures and the setup tour's, SetupTour.kt), into the APK's
+// assets under guide/. A picture the guide names but docs/assets/ lacks stops the build.
 abstract class GuideAssets : DefaultTask() {
     @get:InputFile abstract val guide: RegularFileProperty
     @get:InputDirectory abstract val pictures: DirectoryProperty   // docs/assets: the guide's src="assets/..."
@@ -82,6 +83,8 @@ abstract class GuideAssets : DefaultTask() {
             if (!from.isFile) throw GradleException("user-guide.md shows '$src', which docs/assets/ doesn't have")
             from.copyTo(outDir.resolve(src), overwrite = true)
         }
+        pictures.get().asFile.resolve("app").listFiles { f -> f.name.endsWith(".webp") }.orEmpty()
+            .forEach { it.copyTo(outDir.resolve("assets/app/${it.name}"), overwrite = true) }
     }
 }
 val guideAssets = tasks.register<GuideAssets>("guideAssets") {
