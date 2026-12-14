@@ -41,7 +41,8 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     that fetch instead of asking the streamer again.
   * Whole album and artist lists from the streamer: GET /library hands
     the phone a library's full album or artist list from the index the
-    streamer already keeps (sorted, with album art), in one gzip-compressed
+    streamer already keeps (the server's own Album and Artist lists, with
+    album art from the tracks), in one gzip-compressed
     reply, tagged with a version that changes only when the list does.
     The app shows its saved copy at once and downloads the list again only
     when the version changes; until the index is ready it browses the NAS

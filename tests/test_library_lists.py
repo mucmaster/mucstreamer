@@ -35,9 +35,8 @@ class Server:
         if cls == "object.item.audioItem":
             return [track(i, a, ar) for i, (a, ar) in enumerate(self.albums)]
         if cls == "object.container.album.musicAlbum":
-            # The same album appears under several trees.
-            return [container(f"1$7${i}", "1$7", a, cls, ar) for i, (a, ar) in enumerate(self.albums)] + \
-                   [container("1$6$0$0", "1$6$0", self.albums[0][0], cls, self.albums[0][1])]
+            # Search finds albums under each artist (MiniDLNA 1$6$artist$album), not 1$7.
+            return [container(f"1$6${i}$0", f"1$6${i}", a, cls, ar) for i, (a, ar) in enumerate(self.albums)]
         return [container(f"1$6${i}", "1$6", ar, cls) for i, (_, ar) in enumerate(self.albums)]
 
     def __call__(self, url, action, args, timeout=0):
@@ -45,11 +44,17 @@ class Server:
         if action == "GetSystemUpdateID":
             return {"Id": self.update}
         if action == "Browse":
+            alb = "object.container.album.musicAlbum"
             kids = {"0": [container("1", "0", "Music", "object.container")],
                     "1": [container("1$4", "1", "All Music", "object.container"),
                           container("1$6", "1", "Artist", "object.container"),
-                          container("1$7", "1", "Album", "object.container")]}.get(a["ObjectID"], [])
-            return {"Result": HEAD + "".join(kids) + "</DIDL-Lite>", "TotalMatches": str(len(kids))}
+                          container("1$7", "1", "Album", "object.container")],
+                    "1$7": [container(f"1$7${i}", "1$7", t, alb, ar)
+                            for i, (t, ar) in sorted(enumerate(self.albums), key=lambda x: x[1][0].lower())],
+                    "1$6": [container(f"1$6${i}", "1$6", ar, "object.container.person.musicArtist")
+                            for i, (_, ar) in enumerate(self.albums)]}.get(a["ObjectID"], [])
+            s, n = a["StartingIndex"], a["RequestedCount"]
+            return {"Result": HEAD + "".join(kids[s:s + n]) + "</DIDL-Lite>", "TotalMatches": str(len(kids))}
         self.searches += 1
         rows = self.rows(a["SearchCriteria"].split('"')[1])
         s, n = a["StartingIndex"], a["RequestedCount"]
@@ -67,11 +72,14 @@ class LibraryLists(unittest.TestCase):
     def tearDown(self):
         mm.soap = self.saved
 
-    def test_albums_sorted_deduplicated_with_art(self):
+    def test_albums_from_the_album_container_with_art(self):
         self.idx.build()
         out = self.idx.listing("albums")
         self.assertEqual(out["container"], "1$7")
         self.assertEqual([a["title"] for a in out["items"]], ["abbey road", "Blue", "Wish You Were Here"])
+        # Whole albums (1$7$n), not one artist's part of one (1$6$n$0); search finds the same ones.
+        self.assertTrue(all(a["id"].startswith("1$7$") for a in out["items"]))
+        self.assertTrue(all(a["id"].startswith("1$7$") for a in self.idx.search("blue")["albums"]))
         self.assertTrue(all(a["art"].startswith("http://192.0.2.61:8200/AlbumArt/") for a in out["items"]))
         self.assertEqual(self.idx.summary()["lists"]["artists"]["container"], "1$6")
 

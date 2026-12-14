@@ -828,11 +828,20 @@ class LibraryIndex:
         except (OSError, ET.ParseError, ValueError) as e:
             log.info("no album/artist containers on %s: %s", self.location, e)
             containers = {}
+        # Whole lists are the server's own containers, browsed in full: Search finds albums under
+        # each artist (MiniDLNA 1$6$artist$album), which hold only that artist's tracks and repeat
+        # an album once per artist. Music > Album (1$7) has each album once, with all its tracks.
         lists = {}
-        for name, items in (("albums", sorted(dedup.values(), key=lambda a: (fold(a["title"]), fold(a.get("artist"))))),
-                            ("artists", sorted({fold(a["title"]): a for a in artists}.values(), key=lambda a: fold(a["title"])))):
-            if name in containers:
-                lists[name] = {"container": containers[name], "version": list_version(items), "items": items}
+        for name, cid in containers.items():
+            items = [e for e in self.browse_all(url, cid) if e["container"]]
+            for a in items:
+                if name == "albums" and not a.get("art"):
+                    found = art.get((fold(a["title"]), fold(a.get("artist")))) or art.get((fold(a["title"]), ""))
+                    if found:
+                        a["art"] = found
+            lists[name] = {"container": cid, "version": list_version(items), "items": items}
+        if "albums" in lists:  # search finds the same whole albums the list opens
+            dedup = {(fold(a["title"]), fold(a.get("artist"))): a for a in lists["albums"]["items"]}
         with self.lock:
             self.lists = lists
             self.tracks = [(fold(t["title"]) + "\x00" + fold(t.get("artist")), t) for t in tracks]
@@ -841,6 +850,19 @@ class LibraryIndex:
             self.ready, self.built, self.update_id = True, time.time(), uid
         log.info("indexed %s: %d tracks, %d albums, %d artists in %.0f s", self.location,
                  len(tracks), len(dedup), len(artists), time.time() - t0)
+
+    def browse_all(self, url, oid, limit=100_000):
+        """Every child of a container, in the server's order."""
+        out = []
+        while len(out) < limit:
+            r = soap(url, "Browse", [("ObjectID", oid), ("BrowseFlag", "BrowseDirectChildren"), ("Filter", "*"),
+                                     ("StartingIndex", len(out)), ("RequestedCount", self.PAGE),
+                                     ("SortCriteria", "")], timeout=60)
+            page = didl_entries(r.get("Result", ""))
+            out += page
+            if not page or len(out) >= int(r.get("TotalMatches") or 0):
+                break
+        return out
 
     def find_containers(self, url):
         """The server's own "all albums" / "all artists" containers, so the phone knows which
