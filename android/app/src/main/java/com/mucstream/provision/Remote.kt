@@ -499,6 +499,20 @@ class Remote(context: Context, private val store: StreamerStore) {
         }, POWER_POLL_MS)
     }
 
+    /** Paired streamers online now, other than [except], by name. */
+    fun pairedOnline(except: String): List<Online> = online.values
+        .filter { it.name != except && (it.paired == true || (it.paired == null && store.credentials(it.name) != null)) }
+        .sortedBy { it.name }
+
+    /** Whether [name] is signed in to Qobuz (GET /qobuz); null if it couldn't be asked. */
+    suspend fun qobuzSignedIn(name: String): Boolean? {
+        val o = online[name] ?: return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val (rc, body) = call(o, "GET", "/qobuz")
+            if (rc == 200) runCatching { JSONObject(body).optBoolean("signedIn") }.getOrNull() else null
+        }
+    }
+
     /** Where the streamer's player and libraries are (GET /music), or null. */
     suspend fun music(name: String, fresh: Boolean = false): JSONObject? {
         val o = online[name] ?: return null
