@@ -217,11 +217,18 @@ pages.device = async () => {
   const tz = el("select", {}, ...choices.timezones.map((t) => el("option", {value: t}, t.replace(/_/g, " "))));
   tz.value = s.timezone;
   tz.addEventListener("change", async () => { try { await setSetting({timezone: tz.value}, e); } catch {} });
+  const phrases = el("textarea", {rows: 4, spellcheck: "false", maxlength: 2100});
+  phrases.value = (s.phrases || []).join("\n");
+  const savePhrases = el("button", {class: "primary"}, "Save");
+  savePhrases.addEventListener("click", busy(savePhrases, async () => {
+    try { await setSetting({phrases: phrases.value.split("\n")}, e); render(); } catch {}
+  }));
   page("Device", card(
     row("Name", el("span", {class: "inline"}, name, saveName)),
     row("Address", el("span", {class: "mono"}, `${s.name}.local`)),
     row("Wi-Fi country", country),
     row("Time zone", tz),
+    row("Phrases", el("span", {class: "inline phrases"}, phrases, savePhrases)),
   ), e);
 };
 

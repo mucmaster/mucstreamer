@@ -1,7 +1,9 @@
 mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
 
-  * HDMI screen, nothing playing: the MUC logo undulates, with a glint
-    sweeping across it now and then. Below it, live rows read once a
+  * HDMI screen, nothing playing: the MUC logo's line transmits: the
+    phrase's bits stream in from the left and flow into the analogue part,
+    whose ripple runs on under the logo's own envelope; a glint sweeps
+    across the logo now and then. Below it, live rows read once a
     second: system (CPU, temperature with a trend line, memory, uptime,
     power), network (Wi-Fi signal with a trend line, or on a cable how
     busy the link is; link rate, disconnects, traffic), music services
@@ -9,6 +11,10 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     format) and friends: other MUCstreamers on the network, found by one
     mDNS question every 30 s. Through the graphics chip the logo is moved
     each frame and a row is sent again only when what it shows changed.
+  * Web settings, Device: Phrases, the lines the HDMI screen spells in
+    bits (one per line, printable ASCII, up to 20). Saved to
+    /etc/mucstream/phrases; clearing them goes back to the package's. The
+    screen picks up an edit within a second.
   * HDMI screen: smoother, quicker progress wave. The bits cross the bar
     in 6 s instead of about 9, and the burst ripples about half as fast
     again. The strip may now use up to half of one core (it runs at the idle

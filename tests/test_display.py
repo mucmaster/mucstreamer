@@ -202,6 +202,32 @@ class Live(unittest.TestCase):
         self.assertEqual(live.friends(), [])
 
 
+class LogoLine(unittest.TestCase):
+    """The nothing-playing logo's line: the phrase's bits flow into the analogue part, which runs on."""
+
+    def test_phase_keeps_the_logos_crests(self):
+        for i, x in enumerate(d.LOGO_HALVES):
+            self.assertAlmostEqual(d.logo_phase(x), i * 3.141592653589793)
+        xs = range(d.LOGO_BITS[1], d.LOGO_END, 5)
+        self.assertTrue(all(d.logo_phase(a) < d.logo_phase(b) for a, b in zip(xs, xs[1:])))
+
+    def test_bits_stream_into_the_analogue_part(self):
+        sc = d.Screen.__new__(d.Screen)
+        bits = d.phrase_bits("joy")
+        digital, analog = d.Screen.logo_line(sc, bits, 0.0)
+        self.assertEqual(digital[-1], (d.LOGO_BITS[1], d.LOGO_MID))
+        self.assertEqual(analog[0], digital[-1])   # one line: the bits run into the sound
+        self.assertTrue(all(d.LOGO_BITS[0] <= x <= d.LOGO_BITS[1] for x, _ in digital))
+        # The bit nearest the analogue part at t = 0 is the phrase's first; a bit later the next one.
+        self.assertEqual(digital[-2][1] < d.LOGO_MID, bool(bits[0]))
+        later, _ = d.Screen.logo_line(sc, bits, 1.01 / d.BIT_RATE)
+        self.assertEqual(later[-2][1] < d.LOGO_MID, bool(bits[1]))
+        # The analogue part stays inside the logo's envelope and moves with time.
+        self.assertTrue(all(abs(y - d.LOGO_MID) <= max(d.LOGO_ENV) + 1e-6 for _, y in analog))
+        _, moved = d.Screen.logo_line(sc, bits, 0.2)
+        self.assertNotEqual(analog, moved)
+
+
 class Smooth(unittest.TestCase):
     """What keeps the strip from flickering or jumping on a slow Pi."""
 
@@ -595,6 +621,13 @@ class Render(unittest.TestCase):
         sc.show_idle(changed, 3.0, (0, 0))
         self.assertEqual(sc.win.get_at((2, 2))[:3], (0, 0, 0))   # black, like the other screens
         self.save("nothing-playing")
+        # The logo's own brass line is taken out (it is drawn live): no brass left in the red-only logo.
+        px = pygame.PixelArray(sc.logo_red)
+        w, h = sc.logo_red.get_size()
+        brass = sum(1 for x in range(0, w, 2) for y in range(0, h, 2)
+                    if (lambda c: c[3] > 128 and c[1] > 120)(sc.logo_red.unmap_rgb(px[x, y])))
+        del px
+        self.assertEqual(brass, 0)
         # On a cable there is no signal: how busy the link is takes its place.
         eth = sc.idle_parts(dict(v, iface="eth0", signal=None, link=1000, util=0.2, utils=[0.1, 0.2]),
                             "1.29.0", "")
