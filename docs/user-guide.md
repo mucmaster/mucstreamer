@@ -105,6 +105,8 @@ replaced; the one you moved from keeps its queue, stopped. Qobuz tracks play wit
 streamer's own Qobuz sign-in, so a streamer that isn't signed in is greyed out. Not offered while
 Qobuz Connect is playing: use the Qobuz app's own device list for that.
 
+<p><img src="assets/app/15-move-before.webp" width="240" alt="Now playing on one streamer"> <img src="assets/app/16-move-swipe.webp" width="240" alt="Cover swiped aside: the other streamers to move to"></p>
+
 ### Library
 
 <p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
