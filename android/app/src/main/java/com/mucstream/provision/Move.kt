@@ -77,11 +77,9 @@ object Move {
             target.seekId(startId)
             if (!playing) target.pause()
             val seconds = time?.seconds ?: 0
-            if (seconds > 0) {
-                // mpd seeks only once the track is open.
-                waitOpen(target)
-                target.seekSeconds(resumeAt(seconds, if (playing) System.currentTimeMillis() - t0 else 0))
-            }
+            if (seconds > 0) seekWhenReady(target) { resumeAt(seconds, if (playing) System.currentTimeMillis() - t0 else 0) }
+            // A seek that timed out can leave mpd stopped: make sure it plays.
+            if (playing && runCatching { target.transportState() }.getOrDefault("") == "Stopped") runCatching { target.seekId(startId) }
             // Stopped only now: a moment of both rather than a gap.
             if (playing) runCatching { from.stop() }
             withContext(Dispatchers.Main) { started() }
@@ -97,11 +95,29 @@ object Move {
         }
     }
 
-    private suspend fun waitOpen(oh: OpenHome) {
-        repeat(50) {
+    /**
+     * Seeks once mpd has the track open. While mpd is still buffering the new stream, upmpdcli's
+     * call to it times out and the Seek fails (seen on the streamers: "mpd_run_seek_pos failed:
+     * Timeout", action error -911). So wait until the position starts counting, then seek, and
+     * try again if it still times out. A seek that never succeeds doesn't stop the move.
+     */
+    private suspend fun seekWhenReady(oh: OpenHome, at: () -> Int) {
+        // Up to ~20 s for the first second of playback.
+        for (i in 0 until 100) {
+            val t = runCatching { oh.time() }.getOrNull()
             val st = runCatching { oh.transportState() }.getOrDefault("")
-            if (st == "Playing" || st == "Paused") return
-            delay(100)
+            if ((t?.seconds ?: 0) > 0 || st == "Paused") break
+            delay(200)
+        }
+        repeat(SEEK_TRIES) {
+            val target = at()
+            if (runCatching { oh.seekSeconds(target) }.isSuccess) return
+            delay(1500)
+            // The timed-out seek may still have gone through in mpd.
+            val now = runCatching { oh.time()?.seconds }.getOrNull() ?: return@repeat
+            if (kotlin.math.abs(now - at()) <= 2) return
         }
     }
+
+    private const val SEEK_TRIES = 3
 }
