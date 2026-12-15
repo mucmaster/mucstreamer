@@ -261,8 +261,8 @@ A run waits while music is playing (an open playback stream) and tries again lat
 package ships a new one (`--force-confold`). Before installing it finishes any install a power cut broke
 (`dpkg --configure -a`) and backs up the paths in `deploy/muc-state` to `/var/lib/mucstream/update-backup.tgz`
 (mode 600); afterwards it runs `muc-check` and empties apt's download cache. **Update now** (app or web
-settings) runs at once, whatever the mode, window, schedule or playback; it restarts only if auto-restart is on
-and nothing is playing. Settings: `/var/lib/mucstream/updates.json`; the last result:
+settings) means now: it runs at once, whatever the mode, window, schedule or playback, and with auto-restart on it
+restarts straight after an update that needs it, mid-song or not. Settings: `/var/lib/mucstream/updates.json`; the last result:
 `/var/lib/mucstream/update-state.json`; the log: `journalctl -u mucstream-update`.
 
 The app's UPDATES row and the web settings' Updates page colour their dot by what is waiting: green nothing,

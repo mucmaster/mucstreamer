@@ -20,7 +20,8 @@ ships a new one (--force-confold: no prompt can stop an unattended run), backs u
 the app and the web settings in /var/lib/mucstream/update-state.json.
 
     python3 mucstream_update.py run      what the timer runs
-    python3 mucstream_update.py now      the same, ignoring mode, window, schedule and playback
+    python3 mucstream_update.py now      the same, ignoring mode, window, schedule and playback (Update now:
+                                         it installs and, with auto-restart on, restarts even mid-song)
     python3 mucstream_update.py status   prints the status as JSON
 """
 import fcntl
@@ -332,11 +333,11 @@ def _run_locked(forced, now):
 
 
 def _maybe_restart(s, st, forced, now):
-    """Restarts when an update needs it, auto-restart is on, nothing is playing, and it's the window (or Update
-    now was pressed)."""
-    if not os.path.exists(REBOOT_FLAG) or not s["autoRestart"] or playing():
+    """Restarts when an update needs it and auto-restart is on: on a schedule only in the window with nothing
+    playing; after Update now at once, playing or not (Update now means now)."""
+    if not os.path.exists(REBOOT_FLAG) or not s["autoRestart"]:
         return
-    if not forced and not in_window(s["window"], time.localtime(now)):
+    if not forced and (playing() or not in_window(s["window"], time.localtime(now))):
         return
     log("restarting: an update needs it")
     _run(["systemctl", "reboot"], timeout=30)

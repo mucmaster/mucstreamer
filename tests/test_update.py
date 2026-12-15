@@ -192,6 +192,22 @@ class Run(unittest.TestCase):
         self.assertFalse(os.path.exists(up.NOW_FLAG))
         self.assertNotIn(["systemctl", "reboot"], self.calls)   # auto-restart off
 
+    def test_update_now_restarts_even_while_playing(self):
+        with open(up.NOW_FLAG, "w"):
+            pass
+        with mock.patch.object(up, "playing", return_value=True):
+            up.run(now=self.now_at(12))
+        self.assertTrue(self.installed())
+        self.assertIn(["systemctl", "reboot"], self.calls)   # raspi-firmware, auto-restart on
+
+    def test_schedule_never_restarts_while_playing(self):
+        with open(up.REBOOT_FLAG, "w"):
+            pass
+        with mock.patch.object(up, "playing", return_value=True), \
+                mock.patch.object(up, "pending_updates", return_value=([], [])):
+            up.run(now=self.now_at(3))
+        self.assertNotIn(["systemctl", "reboot"], self.calls)
+
     def test_keeps_config_files(self):
         with mock.patch.object(up, "playing", return_value=False):
             up.run(now=self.now_at(3))
