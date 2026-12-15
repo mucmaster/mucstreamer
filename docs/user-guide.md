@@ -22,8 +22,8 @@ each streamer again. The released APK has no Dropbox; for Dropbox, build your ow
 
 <p><img src="assets/app/07-my-streamers.webp" width="240" alt="Start screen with a paired streamer"></p>
 
-- **MY STREAMERS**: streamers set up or paired from this phone. The wave is green and moving when the
-  streamer is online, grey when not; on the right is the Wi-Fi network it is on.
+- **MY STREAMERS**: streamers set up or paired from this phone. Each shows its streamer's note:
+  C♯ for S/PDIF out, C♭ for analog out, red when the streamer is online, grey when not; on the right is the Wi-Fi network it is on.
   - Tap an online streamer to open its player. An unpaired one opens its status page, to pair.
   - Tap an offline one to offer its network to the phone (Android's Wi-Fi panel opens).
   - Long-press to **FORGET**: the streamer drops this phone's key, and the phone deletes its copy.

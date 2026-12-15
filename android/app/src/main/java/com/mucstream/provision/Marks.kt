@@ -92,6 +92,31 @@ internal fun CompanyMark(width: Dp, modifier: Modifier = Modifier, label: String
     }
 }
 
+// One box around all three notes (logo units), so plain, sharp and flat sit alike in a row.
+private const val NOTE_X = 61.5f
+private const val NOTE_Y = 15.2f
+private const val NOTE_W = 12.6f
+private const val NOTE_H = 12.8f
+
+/**
+ * A streamer's note alone (plain, C-sharp or C-flat) for list rows: logo red while the
+ * streamer is reachable, dim when not.
+ */
+@Composable
+internal fun NoteMark(kind: MarkKind, live: Boolean, modifier: Modifier = Modifier, height: Dp = 20.dp) {
+    Canvas(modifier.size(width = height * (NOTE_W / NOTE_H), height = height).semantics {
+        contentDescription = if (live) "Online" else "Offline"
+    }) {
+        val s = size.height / NOTE_H
+        withTransform({
+            translate(-NOTE_X * s, -NOTE_Y * s)
+            scale(s, s, pivot = Offset.Zero)
+        }) {
+            MucShapes.note(kind).forEach { drawPath(it, if (live) LogoRed else LineStrong) }
+        }
+    }
+}
+
 private const val SHORT_FIRST_BIT = 7
 private const val SHORT_END = 60f
 

@@ -858,7 +858,7 @@ private fun MyStreamers(p: Provisioner) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            LiveWave(s.name in online)
+                            NoteMark(markKind(online[s.name]?.status?.optString("output")?.ifEmpty { null } ?: s.output), s.name in online)
                             Text(s.name, style = Body.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium))
                         }
                         Text(online[s.name]?.network?.ifEmpty { null } ?: s.ssid ?: "—", style = Body.copy(color = Muted, fontSize = 13.sp),

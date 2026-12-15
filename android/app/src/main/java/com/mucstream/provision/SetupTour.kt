@@ -60,7 +60,7 @@ internal val SETUP_TOUR = listOf(
     TourStep("assets/app/04-wifi.webp", "Choose your Wi-Fi network…", 0.50f, 0.363f),
     TourStep("assets/app/05-wifi-filled.webp", "…type its password, then tap Connect streamer.", 0.50f, 0.919f),
     TourStep("assets/app/06-connected.webp", "The streamer joins your network, and this phone is paired with it.", 0.50f, 0.92f),
-    TourStep("assets/app/07-my-streamers.webp", "It is now one of My streamers. The wave is green and moving while it is online. Tap it to play.", 0.50f, 0.316f),
+    TourStep("assets/app/07-my-streamers.webp", "It is now one of My streamers. Its mark is red while it is online. Tap it to play.", 0.50f, 0.316f),
 )
 
 /** The setup tour: the screens play by themselves (as on the App page), or step with ‹ ›. */
