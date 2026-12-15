@@ -293,6 +293,65 @@ pages.network = async () => {
   return 10000;
 };
 
+// Software updates (mucstream_update.py). The dot's colour is how much is waiting: green none, grey routine,
+// brass security, red security waiting over 30 days.
+const UPDATE_DOT = {none: " up", routine: " routine", security: " security", overdue: " overdue"};
+const fmtWhen = (t) => t ? new Date(t * 1000).toLocaleString(undefined, {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "–";
+function updateSummary(u) {
+  if (u.running) return "Updating";
+  if (u.waiting === "playing" && u.pending) return `${u.pending} waiting · after playback`;
+  if (u.pending) return `${u.pending} waiting` + (u.securityPending ? ` · ${u.securityPending} security` : "");
+  if (u.result && u.result.includes("failed")) return u.result;
+  return u.lastCheck ? "Up to date" : "Not checked yet";
+}
+
+pages.updates = async () => {
+  const u = await api("/api/updates");
+  const s = u.settings;
+  const e = err();
+  async function save(changes) {
+    e.textContent = "";
+    try { await api("/api/updates", {changes}); } catch (x) { fail(e, x); }
+    render();
+  }
+  const now = el("button", {class: "primary"}, "Update now");
+  now.disabled = u.running;
+  now.addEventListener("click", busy(now, async () => {
+    try { await api("/api/updates/run", {}); } catch (x) { fail(e, x); }
+    render();
+  }));
+  const mode = el("select", {}, ...[["auto", "Automatic"], ["check", "Check only"], ["off", "Off"]]
+    .map(([v, t]) => el("option", {value: v}, t)));
+  mode.value = s.mode;
+  mode.addEventListener("change", () => save({mode: mode.value}));
+  const [from, to] = s.window.split("-");
+  const start = el("input", {type: "time", value: from}), end = el("input", {type: "time", value: to});
+  const setWindow = () => { if (start.value && end.value) save({window: `${start.value}-${end.value}`}); };
+  start.addEventListener("change", setWindow); end.addEventListener("change", setWindow);
+  const every = el("select", {}, el("option", {value: "daily"}, "Daily"), el("option", {value: "weekly"}, "Weekly"));
+  every.value = s.every;
+  every.addEventListener("change", () => save({every: every.value}));
+  page("Updates", rebootBanner(u.restartNeeded),
+    card(
+      el("div", {class: "row"}, el("span", {class: "dot" + (UPDATE_DOT[u.level] || "")}),
+        el("span", {class: "v"}, updateSummary(u)), el("span", {class: "end"}, now)),
+      row("Last check", fmtWhen(u.lastCheck)),
+      row("Last update", fmtWhen(u.lastUpdate)),
+      u.check && u.check !== "ok" ? row("Health check", u.check) : null,
+    ), e,
+    card(
+      row("Updates", mode),
+      s.mode !== "off" ? row("Window", el("span", {class: "inline"}, start, "–", end)) : null,
+      s.mode !== "off" ? row("How often", every) : null,
+      el("div", {class: "row"}, el("span", {class: "k"}, "Restart automatically"),
+        el("span", {class: "end"}, toggle(s.autoRestart, (on) => save({autoRestart: on})))),
+    ),
+    u.changed.length ? h2("Last updated") : null,
+    u.changed.length ? card(...u.changed.slice(0, 50).map((c) =>
+      row(c.name, el("span", {class: "mono"}, `${c.from || "new"} → ${c.to}`)))) : null);
+  return u.running ? 3000 : 15000;
+};
+
 pages.system = async () => {
   const e = err();
   const unit = el("select");

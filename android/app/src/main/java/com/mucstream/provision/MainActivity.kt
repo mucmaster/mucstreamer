@@ -903,7 +903,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
     BackHandler { close() }
 
     androidx.compose.runtime.LaunchedEffect(name, o?.paired) {
-        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadQobuzConnect(name) }
+        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadQobuzConnect(name); r.loadUpdates(name) }
     }
     // Keep the status live while this page is open (e.g. services coming
     // back after a restart).
@@ -914,7 +914,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
             if (r.online[name]?.paired == true) {
                 r.refresh(name)
                 // Sign-ins can change elsewhere (web settings, qobuz-proxy's page): keep both rows current.
-                r.loadQobuz(name); r.loadQobuzConnect(name, reset = false)
+                r.loadQobuz(name); r.loadQobuzConnect(name, reset = false); r.loadUpdates(name, reset = false)
             }
         }
     }
@@ -1111,6 +1111,26 @@ private fun ControlScreen(p: Provisioner, name: String) {
                             Text("SIGN IN", style = Caps.copy(color = Brass), modifier = Modifier.clickable {
                                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.qobuzConnectSignIn))) }
                             })
+                        }
+                    }
+                }
+
+                // Software updates. The dot is how much is waiting: green none, grey routine, brass security,
+                // red security waiting over 30 days. Window, schedule and auto-restart: web settings.
+                r.updates?.let { u ->
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("UPDATES", style = Caps)
+                            if (!u.running) Text("UPDATE NOW", style = Caps.copy(color = Brass),
+                                modifier = Modifier.clickable(enabled = !r.busy) { r.updateNow(name) })
+                        }
+                        Panel { InfoRow(u.summary, "", dot = when (u.level) {
+                            "routine" -> Muted; "security" -> Brass; "overdue" -> LogoRed; else -> Live }) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                            UpdateStatus.MODES.forEach { (mode, label) ->
+                                Text(label.uppercase(), style = if (mode == u.mode) Caps.copy(color = Ink) else Caps,
+                                    modifier = Modifier.clickable(enabled = !r.busy && mode != u.mode) { r.setUpdateMode(name, mode) })
+                            }
                         }
                     }
                 }

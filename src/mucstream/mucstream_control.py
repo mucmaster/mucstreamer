@@ -45,6 +45,11 @@ Endpoints (JSON):
                        and restarts upmpdcli
     GET  /qobuzconnect -> {installed, on, signedIn}: Qobuz Connect (qobuz-proxy)
     POST /qobuzconnect {"on": bool} -> starts or stops it, until the next reboot
+    GET  /updates   -> {settings: {mode, window, every, autoRestart}, level, running, lastCheck,
+                       lastUpdate, result, pending, securityPending, changed, check, waiting,
+                       restartNeeded}: software updates (mucstream_update.py)
+    POST /updates   {mode?, window?, every?, autoRestart?} -> the same
+    POST /updates/run -> starts Update now (202)
     GET  /wifi      -> visible networks
     POST /wifi      {"ssid", "password"} -> switches network (202)
     POST /service/restart {"name"}
@@ -75,6 +80,7 @@ import mucstream_mdnsname
 import mucstream_music
 import mucstream_netmon
 import mucstream_settings
+import mucstream_update
 
 PORT = 47120
 PAIR_FILE = "/run/mucstream/pair-code"   # "<code> <expiry unix time>"
@@ -335,6 +341,22 @@ class Handler(BaseHTTPRequestHandler):
                 log.warning("Qobuz Connect: %s", e)
                 return self.reply(500)
             return self.reply(200, mucstream_settings.qobuz_connect())
+        if route == ("GET", "/updates"):
+            return self.reply(200, mucstream_update.status())
+        if route == ("POST", "/updates"):
+            try:
+                mucstream_update.set_settings(body)
+            except ValueError as e:
+                return self.reply(400, {"error": str(e)})
+            log.info("update settings changed by phone %s: %s", me, body)
+            return self.reply(200, mucstream_update.status())
+        if route == ("POST", "/updates/run"):
+            log.info("update started by phone %s", me)
+            try:
+                mucstream_update.start_now()
+            except ValueError as e:
+                return self.reply(500, {"error": str(e)})
+            return self.reply(202, mucstream_update.status())
         if route == ("GET", "/search"):
             q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
             idx = mucstream_music.INDEXER.get(q.get("udn", ""))

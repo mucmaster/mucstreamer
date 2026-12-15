@@ -1,5 +1,15 @@
 mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
 
+  * Software updates: the streamer keeps the whole system up to date by
+    itself with an unattended apt-get full-upgrade (Debian, Raspberry Pi,
+    upmpdcli, MUCstreamer, qobuz-proxy). mucstream-update.timer every 30
+    minutes; mode Automatic (default), Check only or Off; a window
+    (03:00-05:00), daily or weekly, restart automatically on or off. It
+    waits while music plays, keeps config files (--force-confold), backs up
+    the muc-state paths first and runs muc-check after. App: UPDATES row
+    with UPDATE NOW and the mode; web settings: Updates page. The dot shows
+    what is waiting: green none, grey routine, brass security, red security
+    waiting over 30 days.
   * HDMI screen, nothing playing: the MUC logo's line transmits: the
     phrase's bits stream in from the left and flow into the analogue part,
     whose ripple runs on under the logo's own envelope; a glint sweeps

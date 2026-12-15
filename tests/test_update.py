@@ -1,0 +1,225 @@
+"""Software updates (mucstream_update.py): the schedule, the simulation parser, the importance level and the
+settings file. Needs no Pi and runs no apt."""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(SRC, "src", "mucstream"))
+import mucstream_update as up   # noqa: E402
+
+SIMULATION = """NOTE: This is only a simulation!
+Reading package lists...
+Calculating upgrade...
+The following packages will be upgraded:
+Inst libssl3t64 [3.5.1-1] (3.5.1-1+deb13u1 Debian-Security:13/stable-security [arm64])
+Inst raspi-firmware [1:1.20250430-1] (1:1.20250915-1 Raspberry Pi Foundation:trixie [all])
+Inst mucstreamer [1.31.0] (1.32.0 MUC:trixie [all])
+Inst newdep (2.0 Debian:13.2/stable [arm64])
+Remv oldpkg [1.0]
+Conf libssl3t64 (3.5.1-1+deb13u1 Debian-Security:13/stable-security [arm64])
+Conf mucstreamer (1.32.0 MUC:trixie [all])
+"""
+
+
+def at(hh, mm):
+    return time.struct_time((2026, 12, 15, hh, mm, 0, 1, 349, 0))
+
+
+class Window(unittest.TestCase):
+    def test_plain(self):
+        self.assertTrue(up.in_window("03:00-05:00", at(3, 0)))
+        self.assertTrue(up.in_window("03:00-05:00", at(4, 59)))
+        self.assertFalse(up.in_window("03:00-05:00", at(5, 0)))
+        self.assertFalse(up.in_window("03:00-05:00", at(2, 59)))
+
+    def test_wraps_midnight(self):
+        self.assertTrue(up.in_window("23:30-01:00", at(23, 45)))
+        self.assertTrue(up.in_window("23:30-01:00", at(0, 30)))
+        self.assertFalse(up.in_window("23:30-01:00", at(12, 0)))
+
+
+class Schedule(unittest.TestCase):
+    def test_daily_and_weekly(self):
+        now = 1_000_000_000
+        self.assertTrue(up.due({"every": "daily"}, {}, now))
+        self.assertFalse(up.due({"every": "daily"}, {"lastDone": now - 3600}, now))
+        self.assertTrue(up.due({"every": "daily"}, {"lastDone": now - 86400}, now))
+        self.assertFalse(up.due({"every": "weekly"}, {"lastDone": now - 3 * 86400}, now))
+        self.assertTrue(up.due({"every": "weekly"}, {"lastDone": now - 7 * 86400}, now))
+
+
+class Simulation(unittest.TestCase):
+    def test_parse(self):
+        pending, removed = up.parse_simulation(SIMULATION)
+        self.assertEqual([p["name"] for p in pending], ["libssl3t64", "raspi-firmware", "mucstreamer", "newdep"])
+        self.assertEqual(removed, ["oldpkg"])
+        ssl, fw, muc, new = pending
+        self.assertTrue(ssl["security"])
+        self.assertEqual((ssl["from"], ssl["to"]), ("3.5.1-1", "3.5.1-1+deb13u1"))
+        self.assertEqual(fw["origin"], "Raspberry Pi Foundation:trixie")
+        self.assertFalse(fw["security"] or muc["security"] or new["security"])
+        self.assertEqual((muc["from"], muc["to"], muc["origin"]), ("1.31.0", "1.32.0", "MUC:trixie"))
+        self.assertEqual(new["from"], "")
+
+    def test_reboot_packages(self):
+        self.assertTrue(up.needs_reboot(["raspi-firmware"]) or os.path.exists("/run/reboot-required"))
+        self.assertTrue(up.needs_reboot(["linux-image-6.12.47+rpt-rpi-2712"]))
+        if not os.path.exists("/run/reboot-required"):
+            self.assertFalse(up.needs_reboot(["mucstreamer", "qobuz-proxy", "upmpdcli"]))
+
+
+class Level(unittest.TestCase):
+    def test_levels(self):
+        now = 1_000_000_000
+        self.assertEqual(up.level({}, now), "none")
+        self.assertEqual(up.level({"pending": [{"security": False}]}, now), "routine")
+        st = {"pending": [{"security": False}, {"security": True}], "securitySince": now - 86400}
+        self.assertEqual(up.level(st, now), "security")
+        st["securitySince"] = now - (up.OVERDUE_DAYS + 1) * 86400
+        self.assertEqual(up.level(st, now), "overdue")
+
+
+class Settings(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "updates.json")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_defaults(self):
+        self.assertEqual(up.settings(self.path), up.DEFAULTS)
+        self.assertEqual(up.DEFAULTS["mode"], "auto")
+
+    def test_set_and_keep(self):
+        s = up.set_settings({"mode": "check", "window": "22:00-02:00"}, self.path)
+        self.assertEqual((s["mode"], s["window"], s["every"]), ("check", "22:00-02:00", "daily"))
+        self.assertEqual(up.settings(self.path)["mode"], "check")
+
+    def test_refuses_bad_values(self):
+        for bad in ({"mode": "sometimes"}, {"window": "3-5"}, {"window": "03:00-03:00"}, {"every": "hourly"},
+                    {"autoRestart": "yes"}, {"colour": "red"}, {}, None):
+            with self.assertRaises(ValueError, msg=bad):
+                up.set_settings(bad, self.path)
+        self.assertFalse(os.path.exists(self.path))
+
+    def test_broken_file_means_defaults(self):
+        with open(self.path, "w") as f:
+            json.dump({"mode": "nonsense"}, f)
+        self.assertEqual(up.settings(self.path), up.DEFAULTS)
+
+
+class Run(unittest.TestCase):
+    """The run's decisions, with apt and the clock replaced."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        d = self.tmp.name
+        self.patches = [mock.patch.object(up, name, os.path.join(d, name.lower()))
+                        for name in ("SETTINGS", "STATE", "BACKUP", "NOW_FLAG", "LOCK", "REBOOT_FLAG")]
+        for p in self.patches:
+            p.start()
+        self.calls = []
+
+        def fake_run(args, timeout=600, env=None):
+            self.calls.append(args)
+            if "-s" in args:
+                return 0, SIMULATION, ""
+            return 0, "", ""
+        self.patches.append(mock.patch.object(up, "_run", side_effect=fake_run))
+        self.patches.append(mock.patch.object(up, "backup", return_value=True))
+        for p in self.patches[-2:]:
+            p.start()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+        self.tmp.cleanup()
+
+    def installed(self):
+        return any("full-upgrade" in a and "-y" in a for a in self.calls)
+
+    def state(self):
+        with open(up.STATE) as f:
+            return json.load(f)
+
+    def now_at(self, hh):
+        return time.mktime((2026, 12, 15, hh, 10, 0, 0, 0, -1))
+
+    def test_outside_window_does_nothing(self):
+        up.run(now=self.now_at(12))
+        self.assertEqual(self.calls, [])
+
+    def test_auto_installs_in_window(self):
+        with mock.patch.object(up, "playing", return_value=False):
+            up.run(now=self.now_at(3))
+        self.assertTrue(self.installed())
+        st = self.state()
+        self.assertEqual(st["result"], "updated")
+        self.assertEqual(st["pending"], [])
+        self.assertEqual(len(st["changed"]), 4)
+        self.assertTrue(os.path.exists(up.REBOOT_FLAG))   # raspi-firmware
+        self.assertIn(["systemctl", "reboot"], self.calls)   # auto-restart, in the window, nothing playing
+
+    def test_waits_while_playing(self):
+        with mock.patch.object(up, "playing", return_value=True):
+            up.run(now=self.now_at(3))
+        self.assertFalse(self.installed())
+        st = self.state()
+        self.assertEqual(st["waiting"], "playing")
+        self.assertNotIn("lastDone", st)   # tried again at the next tick in the window
+
+    def test_check_only_reports(self):
+        up.set_settings({"mode": "check"})
+        up.run(now=self.now_at(3))
+        self.assertFalse(self.installed())
+        self.assertEqual(len(self.state()["pending"]), 4)
+
+    def test_off_ignores_schedule_but_not_update_now(self):
+        up.set_settings({"mode": "off", "autoRestart": False})
+        up.run(now=self.now_at(3))
+        self.assertEqual(self.calls, [])
+        with open(up.NOW_FLAG, "w"):
+            pass
+        with mock.patch.object(up, "playing", return_value=True):
+            up.run(now=self.now_at(12))
+        self.assertTrue(self.installed())
+        self.assertFalse(os.path.exists(up.NOW_FLAG))
+        self.assertNotIn(["systemctl", "reboot"], self.calls)   # auto-restart off
+
+    def test_keeps_config_files(self):
+        with mock.patch.object(up, "playing", return_value=False):
+            up.run(now=self.now_at(3))
+        full = next(a for a in self.calls if "full-upgrade" in a and "-y" in a)
+        self.assertIn("Dpkg::Options::=--force-confold", full)
+
+
+class Units(unittest.TestCase):
+    def test_service_never_kills_dpkg(self):
+        with open(os.path.join(SRC, "systemd", "mucstream-update.service"), encoding="utf-8") as f:
+            unit = f.read()
+        self.assertIn("KillMode=process", unit)
+        self.assertIn("Type=oneshot", unit)
+
+    def test_postinst_never_restarts_the_update_service(self):
+        """The upgrade of this package runs inside mucstream-update.service."""
+        with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertNotRegex(text, r"(restart|stop)[^\n]*mucstream-update\.service")
+        self.assertIn("systemctl enable mucstream-update.timer", text)
+
+    def test_installed(self):
+        with open(os.path.join(SRC, "meson.build"), encoding="utf-8") as f:
+            meson = f.read()
+        for name in ("src/mucstream/mucstream_update.py", "systemd/mucstream-update.service",
+                     "systemd/mucstream-update.timer"):
+            self.assertIn(f"'{name}'", meson)
+
+
+if __name__ == "__main__":
+    unittest.main()

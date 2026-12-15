@@ -26,12 +26,13 @@ import time
 import mucstream_ca as ca
 import mucstream_music as music
 import mucstream_settings as settings
+import mucstream_update as update
 import mucstream_webca as webca
 
 SOCKET = os.environ.get("MUCSTREAM_ADMIN_SOCKET", "/run/mucstream-admin/admin.sock")
 WEB_USER = "mucstream-web"
 MAX_REQUEST = 65536
-LOG_UNITS = ["mucstream-control", "mucstream-web", "mucstream-provision", "mucstream-wifiwatch",
+LOG_UNITS = ["mucstream-control", "mucstream-update", "mucstream-web", "mucstream-provision", "mucstream-wifiwatch",
              "mpd", "upmpdcli", "qobuz-proxy", "NetworkManager"]
 log = logging.getLogger("mucstream-admin")
 
@@ -104,6 +105,25 @@ class Ops:
             raise Failure(str(e))
         webca.ensure()   # a new name needs a new server certificate
         return {"settings": new}
+
+    def op_updates(self, a):
+        return update.status()
+
+    def op_updates_set(self, a):
+        try:
+            update.set_settings(a.get("changes"))
+        except ValueError as e:
+            raise Failure(str(e))
+        log.info("update settings changed from the web settings")
+        return update.status()
+
+    def op_updates_run(self, a):
+        log.info("update started from the web settings")
+        try:
+            update.start_now()
+        except ValueError as e:
+            raise Failure(str(e))
+        return update.status()
 
     def op_qobuz(self, a):
         return music.qobuz_status(str(a.get("address", "")))

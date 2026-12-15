@@ -236,8 +236,39 @@ signed by that streamer's CA.
 | `POST /unpair` | remove the calling phone |
 | `POST /pair/code` | one-time code for adding another phone |
 | `GET /wifi`, `POST /wifi` | visible networks; switch network |
+| `GET /updates`, `POST /updates` | software updates: status and settings (`mode`, `window`, `every`, `autoRestart`) |
+| `POST /updates/run` | Update now |
 | `POST /service/restart` | mpd, upmpdcli or qobuz-proxy |
 | `POST /shutdown`, `POST /reboot` | |
+
+## Software updates
+
+A streamer keeps the whole system up to date by itself: Debian (security fixes included), Raspberry Pi
+kernel and firmware, upmpdcli, MUCstreamer and qobuz-proxy, from every apt source it has. `mucstream-update.timer`
+starts `mucstream-update.service` every 30 minutes; the service (`mucstream_update.py`) decides whether to do
+anything:
+
+| Setting | |
+|---|---|
+| Updates | **Automatic** (default): check and install in the window. **Check only**: check and show what's waiting; install on Update now. **Off**: nothing on a schedule |
+| Window | 03:00–05:00 by default, in the streamer's time zone |
+| How often | daily (default) or weekly |
+| Restart automatically | on by default: restarts in the window after an update that needs it (kernel, firmware, C library, systemd) |
+
+A run waits while music is playing (an open playback stream) and tries again later in the window. It runs
+`apt-get update`, then `apt-get full-upgrade` with no prompts, keeping the streamer's config files when a
+package ships a new one (`--force-confold`). Before installing it finishes any install a power cut broke
+(`dpkg --configure -a`) and backs up the paths in `deploy/muc-state` to `/var/lib/mucstream/update-backup.tgz`
+(mode 600); afterwards it runs `muc-check` and empties apt's download cache. **Update now** (app or web
+settings) runs at once, whatever the mode, window, schedule or playback; it restarts only if auto-restart is on
+and nothing is playing. Settings: `/var/lib/mucstream/updates.json`; the last result:
+`/var/lib/mucstream/update-state.json`; the log: `journalctl -u mucstream-update`.
+
+The app's UPDATES row and the web settings' Updates page colour their dot by what is waiting: green nothing,
+grey routine updates, brass security updates, red security updates waiting more than 30 days.
+
+MUCstreamer and qobuz-proxy come through apt only once the streamer has MUC's signed apt repository (planned:
+the `muc-archive-keyring` package); until then a run updates everything else.
 
 ## Build the Android app
 

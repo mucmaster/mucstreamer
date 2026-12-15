@@ -1,0 +1,9 @@
+[Unit]
+Description=Check every 30 minutes whether a MUCstreamer software update is due
+
+[Timer]
+OnCalendar=*:00/30
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
