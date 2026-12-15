@@ -120,6 +120,88 @@ class IdleDrift(unittest.TestCase):
         self.assertGreater(len(set(offs)), 500)   # never still for long
 
 
+class Live(unittest.TestCase):
+    """The nothing-playing screen's live figures."""
+
+    def test_formats(self):
+        self.assertEqual(d.fmt_uptime(None), "–")
+        self.assertEqual(d.fmt_uptime(12 * 60 + 5), "12 m")
+        self.assertEqual(d.fmt_uptime(5 * 3600 + 7 * 60), "5 h 07 m")
+        self.assertEqual(d.fmt_uptime(3 * 86400 + 4 * 3600), "3 d 04 h")
+        self.assertEqual(d.fmt_rate(830), "830 B/s")
+        self.assertEqual(d.fmt_rate(12_400), "12 kB/s")
+        self.assertEqual(d.fmt_rate(1_234_000), "1.2 MB/s")
+        self.assertEqual(d.fmt_use(None), "–")
+        self.assertEqual(d.fmt_use(0.01), "< 0.1 %")
+        self.assertEqual(d.fmt_use(0.25), "0.2 %")
+        self.assertEqual(d.fmt_use(42.4), "42 %")
+
+    def test_link_use(self):
+        self.assertIsNone(d.link_use(None, 1, 100))
+        self.assertIsNone(d.link_use(1, 1, 0))
+        self.assertAlmostEqual(d.link_use(1_250_000, 10, 100), 10.0)   # 10 Mb/s of 100, the busier way
+        self.assertEqual(d.link_use(1e9, 0, 100), 100.0)
+
+    def test_proc_files(self):
+        with tempfile.TemporaryDirectory() as t:
+            stat, mem = os.path.join(t, "stat"), os.path.join(t, "meminfo")
+            with open(stat, "w") as f:
+                f.write("cpu  100 0 100 700 100 0 0 0 0 0\ncpu0 1 2 3\n")
+            a = d.read_cpu(stat)
+            with open(stat, "w") as f:
+                f.write("cpu  150 0 150 750 150 0 0 0 0 0\n")
+            self.assertAlmostEqual(d.cpu_percent(a, d.read_cpu(stat)), 50.0)
+            self.assertIsNone(d.cpu_percent(None, a))
+            with open(mem, "w") as f:
+                f.write("MemTotal:  1000 kB\nMemFree: 100 kB\nMemAvailable:  750 kB\n")
+            self.assertAlmostEqual(d.mem_percent(mem), 25.0)
+            self.assertIsNone(d.mem_percent(os.path.join(t, "missing")))
+
+    def test_sound_card(self):
+        with tempfile.TemporaryDirectory() as t:
+            hat, cards = os.path.join(t, "hat"), os.path.join(t, "cards")
+            with open(cards, "w") as f:
+                f.write(" 0 [sndrpihifiberry]: HifiberryDigi - snd_rpi_hifiberry_digi\n"
+                        "                      snd_rpi_hifiberry_digi\n")
+            self.assertEqual(d.sound_card(hat, cards), "snd_rpi_hifiberry_digi")
+            os.mkdir(hat)
+            for k, v in (("vendor", "HiFiBerry\0"), ("product", "Digi2 Pro\0")):
+                with open(os.path.join(hat, k), "w") as f:
+                    f.write(v)
+            self.assertEqual(d.sound_card(hat, cards), "HiFiBerry Digi2 Pro")
+
+    @staticmethod
+    def answer(names, service="_mucstream._tcp.local"):
+        """An mDNS reply with a PTR answer per name, the later ones naming the service by pointer."""
+        import struct
+        q = d.mdns_query_packet(service)
+        out = bytearray(struct.pack("!6H", 0, 0x8400, 1, len(names), 0, 0)) + q[12:]
+        svc_at = 12
+        for n in names:
+            label = n.encode()
+            rdata = bytes([len(label)]) + label + struct.pack("!H", 0xC000 | svc_at)
+            out += struct.pack("!H", 0xC000 | svc_at) + struct.pack("!HHIH", 12, 1, 120, len(rdata)) + rdata
+        return bytes(out)
+
+    def test_mdns(self):
+        q = d.mdns_query_packet()
+        self.assertIn(b"\x0a_mucstream\x04_tcp\x05local\x00\x00\x0c\x00\x01", q)
+        self.assertEqual(d.mdns_instances(self.answer(["duet", "triad"])), ["duet", "triad"])
+        self.assertEqual(d.mdns_instances(self.answer(["x"], "_other._tcp.local")), [])
+        self.assertEqual(d.mdns_instances(b"\x00" * 5), [])
+        self.assertEqual(d.mdns_instances(self.answer(["duet"])[:-3]), [])   # cut short: nothing, no error
+
+    def test_friends_expire_and_skip_this_streamer(self):
+        now = [1000.0]
+        live = d.LiveStats(clock=lambda: now[0], friends=lambda: set())
+        live.thread = object()   # don't start looking
+        import socket
+        live.seen = {"duet": 1000.0, socket.gethostname(): 1000.0, "old": 1000.0 - d.FRIEND_TTL - 1}
+        self.assertEqual(live.friends(), ["duet"])
+        now[0] += d.FRIEND_TTL
+        self.assertEqual(live.friends(), [])
+
+
 class Smooth(unittest.TestCase):
     """What keeps the strip from flickering or jumping on a slow Pi."""
 
@@ -499,10 +581,25 @@ class Render(unittest.TestCase):
 
     def test_idle_and_saver(self):
         sc = self.screen
-        bg = sc.idle_background(sc.health.figures, "1.29.0", "24 / 192")
-        self.assertEqual(bg.get_at((2, 2))[:3], (0, 0, 0))   # black, like the other screens
-        sc.win.blit(bg, (0, 0))
+        v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "wlan0",
+             "signal": -41, "link": 433, "disconnects": 0, "address": "192.0.2.70", "band": "5 GHz",
+             "rx": 184000, "tx": 2100, "services": {"mpd": "active", "upmpdcli": "failed"},
+             "output": "spdif", "card": "HiFiBerry Digi2 Pro", "friends": ["duet"],
+             "temps": [48, 48.5, 49], "signals": [-41, -42, -40]}
+        parts = sc.idle_parts(v, "1.29.0", "24 / 192")
+        self.assertEqual({p[0] for p in parts}, {"host", "version", "row0", "row1", "row2", "row3", "row4"})
+        again = sc.idle_parts(v, "1.29.0", "24 / 192")   # nothing changed: nothing drawn again
+        self.assertTrue(all(a[2] is b[2] for a, b in zip(parts, again)))
+        changed = sc.idle_parts(dict(v, cpu=8.0), "1.29.0", "24 / 192")
+        self.assertEqual([a[0] for a, b in zip(parts, changed) if a[2] is not b[2]], ["row0"])
+        sc.show_idle(changed, 3.0, (0, 0))
+        self.assertEqual(sc.win.get_at((2, 2))[:3], (0, 0, 0))   # black, like the other screens
         self.save("nothing-playing")
+        # On a cable there is no signal: how busy the link is takes its place.
+        eth = sc.idle_parts(dict(v, iface="eth0", signal=None, link=1000, util=0.2, utils=[0.1, 0.2]),
+                            "1.29.0", "")
+        sc.show_idle(eth, 3.0, (0, 0))
+        self.save("nothing-playing-ethernet")
         sc.saver({"name": "kitchen", "address": "192.0.2.70", "software": "1.29.0",
                   "services": {"mpd": True, "qobuz-proxy": False}}, 700, "")
         self.save("screen-saver")

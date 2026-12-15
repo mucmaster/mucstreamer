@@ -1,5 +1,14 @@
 mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
 
+  * HDMI screen, nothing playing: the MUC logo undulates, with a glint
+    sweeping across it now and then. Below it, live rows read once a
+    second: system (CPU, temperature with a trend line, memory, uptime,
+    power), network (Wi-Fi signal with a trend line, or on a cable how
+    busy the link is; link rate, disconnects, traffic), music services
+    (mpd, upmpdcli, Qobuz Connect), audio path (output, sound card, last
+    format) and friends: other MUCstreamers on the network, found by one
+    mDNS question every 30 s. Through the graphics chip the logo is moved
+    each frame and a row is sent again only when what it shows changed.
   * HDMI screen: smoother, quicker progress wave. The bits cross the bar
     in 6 s instead of about 9, and the burst ripples about half as fast
     again. The strip may now use up to half of one core (it runs at the idle

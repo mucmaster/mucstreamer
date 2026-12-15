@@ -24,8 +24,12 @@ Screens:
   jitters when at risk and breaks into gaps when impacted. The art drifts across the screen and
   wraps round (half off one side, it comes in on the other), so nothing stays lit in one place.
   With no album art the logo floats on black in the art's place, moving as the art would.
-- Nothing playing: black, the MUCstreamer logo (with this model's note), host and address, five network figures;
-  the whole screen wanders slowly a few dozen pixels (burn-in).
+- Nothing playing: black, the MUCstreamer logo (with this model's note) undulating with a glint
+  sweeping across it now and then, host and address, then live rows read once a second (LiveStats):
+  system (CPU, temperature, memory, uptime, power), network (Wi-Fi signal, or on a cable how busy
+  the link is; link rate, disconnects, traffic), music services, audio path, and friends: other
+  MUCstreamers answering on the network (one mDNS question every FRIENDS_EVERY seconds). The whole
+  screen wanders slowly a few dozen pixels (burn-in).
 - Screen saver (after SAVER_MINUTES with nothing playing): black, with the logo and
   dimmed stats drifting slowly together (no progress line: nothing is playing).
 
@@ -50,6 +54,7 @@ import os
 import random
 import re
 import socket
+import struct
 import subprocess
 import threading
 import time
@@ -69,6 +74,16 @@ FONTS = os.path.join(WWW, "fonts")
 # The MUCstreamer logo (MUC, the bits-to-sound line and the model's note), flattened PNGs, by output_kind().
 LOGOS = {"spdif": "logo-c-sharp.png", "analog": "logo-c-flat.png", "": "logo.png"}
 LOGO_BOX = (380, 181)          # the logo's size on the nothing-playing screen (design px)
+# The nothing-playing screen: the logo, the streamer's name and address, then rows of live figures.
+IDLE_LOGO_Y, IDLE_HOST_Y = 118, 222
+IDLE_ROWS_TOP, IDLE_ROW_H = 262, 76
+IDLE_X0, IDLE_X1, IDLE_CELL_X, IDLE_CELL_W = 110, 1210, 230, 188
+# The logo undulates: a slow wave runs through it, lifting thin upright strips of it ...
+LOGO_STRIP = 3                 # design px wide
+LOGO_WAVE_AMP, LOGO_WAVE_LEN, LOGO_WAVE_SPEED = 3.0, 260.0, 0.3   # design px, design px, waves a second
+# ... and now and then a glint sweeps across it.
+SHIMMER_EVERY, SHIMMER_CROSS, SHIMMER_WIDTH, SHIMMER_ALPHA = 7.0, 2.2, 45, 110
+IDLE_FPS_MAX = 20
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
@@ -334,6 +349,294 @@ def system_stats():
             services[name] = run("systemctl", "is-active", name).strip() == "active"
     st["services"] = services
     return st
+
+
+# ------------------------------------------------------------------ live figures (nothing playing)
+
+LIVE_HISTORY = 300             # seconds of temperature and signal kept for the little trend lines
+FRIENDS_EVERY = 30             # seconds between looks for other streamers nearby
+FRIEND_TTL = 95                # a streamer counts as nearby this long after it last answered
+MDNS = ("224.0.0.251", 5353)
+
+
+def read_cpu(path="/proc/stat"):
+    """(busy, total) jiffies of all CPUs since boot."""
+    try:
+        with open(path) as f:
+            v = [int(x) for x in f.readline().split()[1:]]
+    except (OSError, ValueError):
+        return None
+    idle = v[3] + (v[4] if len(v) > 4 else 0)
+    return sum(v) - idle, sum(v)
+
+
+def cpu_percent(a, b):
+    """Share of the CPUs busy between two read_cpu() readings, 0..100 (None if unknown)."""
+    if not a or not b or b[1] <= a[1]:
+        return None
+    return max(0.0, min(100.0, 100.0 * (b[0] - a[0]) / (b[1] - a[1])))
+
+
+def mem_percent(path="/proc/meminfo"):
+    """Share of memory in use (not counting what the kernel can give back), 0..100."""
+    m = {}
+    try:
+        with open(path) as f:
+            for line in f:
+                k, _, v = line.partition(":")
+                m[k] = int(v.split()[0])
+        return 100.0 * (m["MemTotal"] - m["MemAvailable"]) / m["MemTotal"]
+    except (OSError, ValueError, KeyError, IndexError, ZeroDivisionError):
+        return None
+
+
+def read_uptime(path="/proc/uptime"):
+    try:
+        with open(path) as f:
+            return float(f.read().split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def fmt_uptime(s):
+    """3 d 04 h, 5 h 07 m, 12 m."""
+    if s is None:
+        return "–"
+    m = int(s // 60)
+    d, h, m = m // 1440, m // 60 % 24, m % 60
+    return f"{d} d {h:02d} h" if d else f"{h} h {m:02d} m" if h else f"{m} m"
+
+
+def fmt_rate(bps):
+    """Bytes a second, short: 0 B/s, 830 B/s, 12 kB/s, 1.2 MB/s."""
+    if bps is None:
+        return "–"
+    for unit, size in (("MB/s", 1e6), ("kB/s", 1e3)):
+        if bps >= size:
+            v = bps / size
+            return f"{v:.1f} {unit}" if v < 10 else f"{v:.0f} {unit}"
+    return f"{bps:.0f} B/s"
+
+
+def link_use(rx, tx, link_mbps):
+    """How busy the link is, 0..100 %: the busier direction against the link rate (a wired link is
+    full duplex, so each way has the whole rate)."""
+    if rx is None or tx is None or not link_mbps:
+        return None
+    return min(100.0, 100.0 * max(rx, tx) * 8 / (link_mbps * 1e6))
+
+
+def fmt_use(p):
+    if p is None:
+        return "–"
+    return f"{p:.0f} %" if p >= 10 else f"{p:.1f} %" if p >= 0.1 else "< 0.1 %"
+
+
+def net_bytes(iface, root="/sys/class/net"):
+    """(received, sent) bytes on [iface] since it came up."""
+    try:
+        out = []
+        for k in ("rx_bytes", "tx_bytes"):
+            with open(os.path.join(root, iface, "statistics", k)) as f:
+                out.append(int(f.read()))
+        return tuple(out)
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def sound_card(hat_dir="/proc/device-tree/hat", cards="/proc/asound/cards"):
+    """The sound card's name: the board's ID chip ("HiFiBerry Digi2 Pro") if the firmware read one,
+    else ALSA's first card ("snd_rpi_hifiberry_digi")."""
+    try:
+        with open(os.path.join(hat_dir, "vendor")) as f:
+            vendor = f.read().strip("\0 \n")
+        with open(os.path.join(hat_dir, "product")) as f:
+            product = f.read().strip("\0 \n")
+        if product:
+            v = "HiFiBerry" if "hifiberry" in vendor.lower() else vendor
+            return f"{v} {product}".strip()
+    except OSError:
+        pass
+    try:
+        with open(cards) as f:
+            lines = f.read().splitlines()
+        for i, line in enumerate(lines):
+            if re.match(r"\s*\d+\s+\[", line) and i + 1 < len(lines):
+                return lines[i + 1].strip() or line.split(":", 1)[-1].strip()
+    except OSError:
+        pass
+    return ""
+
+
+def services_state(names):
+    """{name: "active" | "inactive" | "failed" | ...} from one systemctl call."""
+    out = run("systemctl", "is-active", *names).split()
+    return {n: (out[i] if i < len(out) else "unknown") for i, n in enumerate(names)}
+
+
+def dns_name(data, i):
+    """A (possibly compressed) DNS name at [i]: (labels, offset after it)."""
+    labels, end, hops = [], None, 0
+    while i < len(data):
+        n = data[i]
+        if n & 0xC0 == 0xC0:
+            if end is None:
+                end = i + 2
+            i = ((n & 0x3F) << 8) | data[i + 1]
+            hops += 1
+            if hops > 20:
+                raise ValueError("name loop")
+            continue
+        if n == 0:
+            return labels, (end if end is not None else i + 1)
+        labels.append(data[i + 1:i + 1 + n].decode("utf-8", "replace"))
+        i += 1 + n
+    raise ValueError("name runs off the end")
+
+
+def mdns_query_packet(service="_mucstream._tcp.local"):
+    q = b"".join(bytes([len(p)]) + p.encode() for p in service.split(".")) + b"\0"
+    return struct.pack("!6H", 0, 0, 1, 0, 0, 0) + q + struct.pack("!2H", 12, 1)   # PTR, IN
+
+
+def mdns_instances(packet, service="_mucstream._tcp.local"):
+    """The instance names (first labels) in the PTR answers for [service] in an mDNS reply."""
+    want = service.lower().split(".")
+    try:
+        _, flags, qd, an, ns, ar = struct.unpack("!6H", packet[:12])
+        i = 12
+        for _ in range(qd):
+            _, i = dns_name(packet, i)
+            i += 4
+        found = []
+        for _ in range(an + ns + ar):
+            name, i = dns_name(packet, i)
+            rtype, _, _, rdlen = struct.unpack("!HHIH", packet[i:i + 10])
+            i += 10
+            if rtype == 12 and [x.lower() for x in name] == want:
+                target, _ = dns_name(packet, i)
+                if target:
+                    found.append(target[0])
+            i += rdlen
+        return found
+    except (ValueError, struct.error, IndexError):
+        return []
+
+
+def find_friends(timeout=1.5, service="_mucstream._tcp.local"):
+    """Other MUCstreamers answering on the local network: one mDNS question, sent from an ordinary
+    port, so avahi on each streamer answers straight back to us ("legacy unicast")."""
+    found = set()
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
+            s.settimeout(0.3)
+            s.sendto(mdns_query_packet(service), MDNS)
+            end = time.monotonic() + timeout
+            while time.monotonic() < end:
+                try:
+                    data, _ = s.recvfrom(9000)
+                except socket.timeout:
+                    continue
+                found.update(mdns_instances(data, service))
+    except OSError as e:
+        log.info("looking for other streamers: %s", e)
+    return found
+
+
+class LiveStats:
+    """The nothing-playing screen's figures, read once a second while it shows. Slow or costly ones
+    (processes, the network) are read less often; other streamers are looked for in the background."""
+
+    def __init__(self, clock=time.monotonic, friends=find_friends):
+        self.clock = clock
+        self.find = friends
+        self.cpu_prev = read_cpu()
+        self.net_prev = None   # (iface, bytes, at)
+        self.temps = collections.deque(maxlen=LIVE_HISTORY)
+        self.signals = collections.deque(maxlen=LIVE_HISTORY)
+        self.utils = collections.deque(maxlen=LIVE_HISTORY)
+        self.slow = {}         # name: (at, value)
+        self.seen = {}         # friend: last answered (clock)
+        self.wanted = 0.0
+        self.lock = threading.Lock()
+        self.thread = None
+        self.v = {}
+
+    def every(self, name, seconds, fn):
+        at, value = self.slow.get(name, (None, None))
+        if at is None or self.clock() - at >= seconds:
+            value = fn()
+            self.slow[name] = (self.clock(), value)
+        return value
+
+    def friends(self):
+        """Names of the other streamers heard from lately (starts looking on first call)."""
+        self.wanted = self.clock()
+        if self.thread is None:
+            self.thread = threading.Thread(target=self.look, daemon=True, name="friends")
+            self.thread.start()
+        me = socket.gethostname().lower()
+        with self.lock:
+            return sorted(n for n, at in self.seen.items() if self.clock() - at < FRIEND_TTL and n.lower() != me)
+
+    def look(self):
+        while True:
+            if self.clock() - self.wanted < 2 * FRIENDS_EVERY:   # only while the screen shows them
+                names = self.find()
+                with self.lock:
+                    for n in names:
+                        self.seen[n] = self.clock()
+            time.sleep(FRIENDS_EVERY)
+
+    def sample(self, fig):
+        """Reads everything due; returns the figures as a dict."""
+        cpu = read_cpu()
+        v = {"cpu": cpu_percent(self.cpu_prev, cpu)}
+        self.cpu_prev = cpu
+        try:
+            with open("/sys/class/thermal/thermal_zone0/temp") as f:
+                v["temp"] = int(f.read()) / 1000
+        except (OSError, ValueError):
+            v["temp"] = None
+        if v["temp"] is not None:
+            self.temps.append(v["temp"])
+        v["mem"] = mem_percent()
+        v["uptime"] = read_uptime()
+
+        def power():
+            out = run("vcgencmd", "get_throttled")
+            if "=" not in out:
+                return None
+            return "Undervoltage" if int(out.split("=")[1], 16) & 0x10001 else "OK"
+        v["power"] = self.every("power", 10, power)
+
+        iface = fig.get("iface") or ""
+        v["iface"] = iface
+        v["signal"] = fig.get("signal")
+        if v["signal"] is not None:
+            self.signals.append(v["signal"])
+        v["link"] = fig.get("link")
+        v["disconnects"] = fig.get("disconnects", 0)
+        v["address"] = self.every("address:" + iface, 10, lambda: address(iface) if iface else "")
+        v["band"] = self.every("band:" + iface, 30, lambda: wifi_band(iface) if iface.startswith("wl") else "")
+        now, b = self.clock(), net_bytes(iface) if iface else None
+        v["rx"] = v["tx"] = None
+        if b and self.net_prev and self.net_prev[0] == iface and now > self.net_prev[2]:
+            dt = now - self.net_prev[2]
+            v["rx"], v["tx"] = (max(0, b[0] - self.net_prev[1][0]) / dt, max(0, b[1] - self.net_prev[1][1]) / dt)
+        self.net_prev = (iface, b, now) if b else None
+        v["util"] = link_use(v["rx"], v["tx"], v["link"])
+        if v["util"] is not None:
+            self.utils.append(v["util"])
+
+        v["services"] = self.every("services", 5, lambda: services_state(["mpd", "upmpdcli", "qobuz-proxy"]))
+        v["output"] = self.every("output", 300, music.output_kind)
+        v["card"] = self.every("card", 300, sound_card)
+        v["friends"] = self.friends()
+        v["temps"], v["signals"], v["utils"] = list(self.temps), list(self.signals), list(self.utils)
+        self.v = v
+        return v
 
 
 # ------------------------------------------------------------------ what is playing
@@ -831,6 +1134,8 @@ class Screen:
         self.art_for, self.art = None, None
         self.static_key = None
         self.full_tex = self.bg_tex = self.strip_tex = None
+        self.logo_tex = self.glint_tex = None
+        self.idle_cache = {}   # part name: (what it shows, position, surface, texture)
         self.art_tex, self.art_tex_for = None, False
         self.colour = HEALTH_COLOURS["good"]
         self.text_cache = {}
@@ -861,6 +1166,8 @@ class Screen:
     def close(self):
         if self.gpu:
             self.full_tex = self.bg_tex = self.strip_tex = self.art_tex = None
+            self.logo_tex = self.glint_tex = None
+            self.idle_cache = {}
             self.gpu = None
             self.window.destroy()
         self.pg.display.quit()
@@ -1085,35 +1392,184 @@ class Screen:
             self.text(surf, "MUC", (cx, cy), name="inter_600.ttf", size=int(64 * scale), colour=LOGO_RED,
                       anchor="center")
 
-    def idle_background(self, fig, version, fmt):
-        surf = self.canvas()
-        surf.fill((0, 0, 0))   # black, like the other screens
-        self.draw_logo(surf, (W / 2, 225))
-        host = socket.gethostname()
-        iface = fig.get("iface", "")
-        addr = address(iface) if iface else ""
-        self.text(surf, f"{host}.local · {addr}" if addr else f"{host}.local", (W / 2, 368), size=15,
-                  anchor="midtop")
-        sig, link = fig.get("signal"), fig.get("link")
-        net = "Not connected" if not iface else "Ethernet" if iface.startswith("eth") else \
-            ("Wi-Fi " + wifi_band(iface)).strip()
-        cells = [("Network", net, "inter_500.ttf"),
-                 ("Signal", f"−{abs(sig)} dBm" if sig is not None else "–", "jetbrains_mono_500.ttf"),
-                 ("Link", f"{link} Mb/s" if link else "–", "jetbrains_mono_500.ttf"),
-                 ("Disconnects", str(fig.get("disconnects", 0)), "jetbrains_mono_500.ttf"),
-                 ("Last format", fmt or "–", "jetbrains_mono_500.ttf")]
-        x0, cw, top = 120, 208, 410
-        self.pg.draw.line(surf, LINE, (self.s(x0), self.s(top)), (self.s(x0 + 5 * cw), self.s(top)))
-        self.pg.draw.line(surf, LINE, (self.s(x0), self.s(top + 92)), (self.s(x0 + 5 * cw), self.s(top + 92)))
-        for i, (label, value, font) in enumerate(cells):
-            x = x0 + i * cw
-            if i:
-                self.pg.draw.line(surf, LINE, (self.s(x), self.s(top)), (self.s(x), self.s(top + 92)))
-            self.text(surf, label.upper(), (x + 24, top + 22), name="inter_600.ttf", size=11)
-            self.text(surf, value, (x + 24, top + 44), name=font, size=22, colour=INK)
-        self.text(surf, version, (W - 36, 28), name="jetbrains_mono_500.ttf", size=12, colour=DIM,
-                  anchor="topright")
+    # --- nothing playing
+    def logo_strips(self, t):
+        """The logo as thin upright strips, each lifted by a slow wave running through it, with a
+        glint that sweeps across now and then: [(x, width, dy, glint 0..1)] in screen px."""
+        if not self.logo:
+            return []
+        lw = self.logo.get_width()
+        sw = max(2, int(round(self.s(LOGO_STRIP))))
+        cycle = t % SHIMMER_EVERY
+        sweep = cycle / SHIMMER_CROSS if cycle < SHIMMER_CROSS else None   # 0..1 while the glint crosses
+        gw = self.s(SHIMMER_WIDTH)
+        gx = -gw + sweep * (lw + 2 * gw) if sweep is not None else None
+        out = []
+        for x in range(0, lw, sw):
+            u = (x + sw / 2) / self.k   # design px along the logo
+            dy = self.s(LOGO_WAVE_AMP) * math.sin(2 * math.pi * (u / LOGO_WAVE_LEN - LOGO_WAVE_SPEED * t))
+            g = math.exp(-((x + sw / 2 - gx) / gw) ** 2) if gx is not None else 0.0
+            out.append((x, min(sw, lw - x), dy, g))
+        return out
+
+    def draw_logo_wave(self, centre, t):
+        """The logo, undulating and shimmering, centred on [centre] (design px)."""
+        if not self.logo:
+            self.text(self.win, "MUC", centre, name="inter_600.ttf", size=64, colour=LOGO_RED, anchor="center")
+            return
+        lw, lh = self.logo.get_size()
+        x0, y0 = self.s(centre[0]) - lw / 2, self.s(centre[1]) - lh / 2
+        strips = self.logo_strips(t)
+        if self.gpu:
+            if self.logo_tex is None:
+                self.logo_tex = self.Texture.from_surface(self.gpu, self.logo)
+                self.glint_tex = self.Texture.from_surface(self.gpu, self.logo)
+                self.glint_tex.blend_mode = 2   # SDL_BLENDMODE_ADD: the glint brightens what is there
+            for x, w, dy, g in strips:
+                dst = (int(x0 + x), int(round(y0 + dy)), w, lh)
+                self.logo_tex.draw(srcrect=(x, 0, w, lh), dstrect=dst)
+                if g > 0.03:
+                    self.glint_tex.alpha = int(SHIMMER_ALPHA * g)
+                    self.glint_tex.draw(srcrect=(x, 0, w, lh), dstrect=dst)
+        else:
+            for x, w, dy, g in strips:
+                self.win.blit(self.logo, (int(x0 + x), int(round(y0 + dy))), self.pg.Rect(x, 0, w, lh))
+
+    def spark(self, surf, values, x, y, w, h, span):
+        """A thin trend line of [values] in a w x h box at (x, y), at least [span] tall in units."""
+        if len(values) < 2:
+            return
+        lo, hi = min(values), max(values)
+        if hi - lo < span:
+            mid = (hi + lo) / 2
+            lo, hi = mid - span / 2, mid + span / 2
+        n = len(values)
+        pts = [(x + w * i / (LIVE_HISTORY - 1) + w * (1 - (n - 1) / (LIVE_HISTORY - 1)),
+                y + h - h * (v - lo) / (hi - lo)) for i, v in enumerate(values)]
+        self.lines(surf, mix(GROUND, BRASS, 0.7), pts, 1.0)
+
+    def idle_row(self, label, cells):
+        """One row of the nothing-playing screen: its label, then up to five cells, each a small
+        caption over a value, maybe a coloured dot before it and a trend line under it."""
+        w, h = IDLE_X1 - IDLE_X0, IDLE_ROW_H
+        surf = self.pg.Surface((int(self.s(w)), int(self.s(h))), 0, 32)
+        surf.fill((0, 0, 0))
+        self.pg.draw.line(surf, LINE, (0, 0), (self.s(w), 0))
+        self.text(surf, label.upper(), (0, 30), name="inter_600.ttf", size=11, colour=MUTED)
+        for i, c in enumerate(cells):
+            x = IDLE_CELL_X - IDLE_X0 + i * IDLE_CELL_W
+            if c.get("caption"):
+                self.text(surf, c["caption"].upper(), (x, 13), name="inter_600.ttf", size=9, colour=DIM)
+            vx = x
+            if c.get("dot"):
+                self.dot(surf, c["dot"], (x + 4, 41), 3.5)
+                vx += 14
+            self.text(surf, c.get("value", ""), (vx, 30), name=c.get("font", "jetbrains_mono_500.ttf"),
+                      size=17, colour=c.get("colour", INK))
+            if c.get("spark"):
+                self.spark(surf, c["spark"], x, 56, IDLE_CELL_W - 44, 9, c.get("span", 1))
         return surf
+
+    def idle_parts(self, v, version, fmt):
+        """The nothing-playing screen apart from the logo: [(name, (x, y) design px, surface)]. A part is
+        drawn again only when what it shows changed."""
+        host = socket.gethostname()
+        addr = v.get("address") or ""
+        iface = v.get("iface") or ""
+        net = "Not connected" if not iface else "Ethernet" if iface.startswith("eth") else \
+            ("Wi-Fi " + (v.get("band") or "")).strip()
+        sig = v.get("signal")
+        temp = v.get("temp")
+        good, off, bad = HEALTH_COLOURS["good"], DIM, LOGO_RED
+        svc = v.get("services") or {}
+
+        def state(name, on="Running", stopped="Stopped"):
+            st = svc.get(name, "unknown")
+            if st == "active":
+                return {"value": on, "dot": good}
+            if st == "failed":
+                return {"value": "Failed", "dot": bad}
+            return {"value": stopped, "dot": off, "colour": MUTED}
+
+        def pct(x):
+            return f"{x:.0f} %" if x is not None else "–"
+        inter = "inter_500.ttf"
+        rows = [
+            ("System", [{"caption": "CPU", "value": pct(v.get("cpu"))},
+                        {"caption": "Temperature", "value": f"{temp:.0f} °C" if temp is not None else "–",
+                         "spark": v.get("temps"), "span": 4},
+                        {"caption": "Memory", "value": pct(v.get("mem"))},
+                        {"caption": "Uptime", "value": fmt_uptime(v.get("uptime"))},
+                        {"caption": "Power", "value": v.get("power") or "–", "font": inter,
+                         "colour": bad if v.get("power") == "Undervoltage" else INK}]),
+            ("Network", [{"caption": "Network", "value": net, "font": inter},
+                         # Wi-Fi: the signal; on a cable (no signal): how busy the link is.
+                         {"caption": "Signal", "value": f"−{abs(sig)} dBm",
+                          "spark": v.get("signals"), "span": 6} if sig is not None else
+                         {"caption": "Utilization", "value": fmt_use(v.get("util")),
+                          "spark": v.get("utils"), "span": 1},
+                         {"caption": "Link", "value": f"{v['link']} Mb/s" if v.get("link") else "–"},
+                         {"caption": "Disconnects", "value": str(v.get("disconnects", 0))},
+                         # last, as it runs wider than a cell
+                         {"caption": "Traffic", "value": f"↓ {fmt_rate(v.get('rx'))}   ↑ {fmt_rate(v.get('tx'))}"
+                          if v.get("rx") is not None else "–", "font": inter}]),
+            ("Music", [dict(state("mpd"), caption="mpd"),
+                       dict(state("upmpdcli"), caption="upmpdcli"),
+                       dict(state("qobuz-proxy", "On", "Off"), caption="Qobuz Connect")]),
+            ("Audio", [{"caption": "Output", "font": inter,
+                        "value": {"spdif": "S/PDIF", "analog": "Analogue"}.get(v.get("output") or "", "–")},
+                       {"caption": "Sound card", "value": v.get("card") or "–", "font": inter},
+                       {"caption": "", "value": ""},
+                       {"caption": "Last format", "value": fmt or "–"}]),
+            ("Friends", [{"caption": "", "value": n, "dot": good, "font": inter} for n in v.get("friends", [])[:5]]
+             or [{"caption": "", "value": "None nearby", "font": inter, "colour": MUTED}]),
+        ]
+        wanted = [("host", (W / 2, IDLE_HOST_Y), ("host", host, addr)),
+                  ("version", (W - 36, 28), ("version", version))]
+        wanted += [(f"row{i}", (IDLE_X0, IDLE_ROWS_TOP + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
+        parts = []
+        for name, pos, content in wanted:
+            key = repr(content)
+            have = self.idle_cache.get(name)
+            if have is None or have[0] != key:
+                if name == "host":
+                    img = self.font("inter_500.ttf", 15).render(f"{host}.local · {addr}" if addr else
+                                                                f"{host}.local", True, MUTED)
+                    pos = (pos[0] - img.get_width() / self.k / 2, pos[1])
+                elif name == "version":
+                    img = self.font("jetbrains_mono_500.ttf", 12).render(version, True, DIM)
+                    pos = (pos[0] - img.get_width() / self.k, pos[1])
+                else:
+                    img = self.idle_row(*content)
+                have = self.idle_cache[name] = (key, pos, img, None)
+            parts.append((name, have[1], have[2]))
+        return parts
+
+    def show_idle(self, parts, t, off):
+        """One frame of the nothing-playing screen, moved by [off] (design px, burn-in). Returns the
+        seconds it took, not counting the wait for the screen's refresh."""
+        t0 = time.monotonic()
+        ox, oy = off
+        if self.gpu:
+            g = self.gpu
+            g.draw_color = (0, 0, 0, 255)
+            g.clear()
+            for name, (x, y), surf in parts:
+                key, pos, img, tex = self.idle_cache[name]
+                if tex is None:
+                    tex = self.Texture.from_surface(g, img)
+                    self.idle_cache[name] = (key, pos, img, tex)
+                tex.draw(dstrect=(int(self.s(x + ox)), int(self.s(y + oy)), img.get_width(), img.get_height()))
+            self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t)
+            spent = time.monotonic() - t0
+            g.present()
+            return spent
+        self.win.fill((0, 0, 0))
+        for name, (x, y), surf in parts:
+            self.win.blit(surf, (int(self.s(x + ox)), int(self.s(y + oy))))
+        self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t)
+        self.pg.display.flip()
+        return time.monotonic() - t0
 
     def bits(self, phrase):
         if phrase not in self.bits_cache:
@@ -1191,6 +1647,7 @@ class App:
         self.polled_at = time.monotonic()
         self.shown_el = 0.0
         self.shown_at = None
+        self.live = LiveStats()
 
     def elapsed(self, now, playing, clock=time.monotonic):
         """The track position to draw. The player is read every half second, and each reading lands a
@@ -1238,7 +1695,6 @@ class App:
     def loop(self, screen):
         pg = screen.pg
         started = time.monotonic()
-        shown_off = None
         idle_since = time.monotonic()
         key, phrase = None, self.phrases[0]
         track_t0 = 0.0
@@ -1248,10 +1704,11 @@ class App:
         stats, stats_at = {}, -1e9
         checked = time.monotonic()
         clock = pg.time.Clock()
-        built = -1e9
         work = 0.0   # seconds a strip frame takes to draw (moving average)
         fps_at, frames = time.monotonic(), 0
         fps, fps_set = FPS_MAX, -1e9
+        sampled, parts, idle_work = -1e9, [], 0.0
+        idle_fps = IDLE_FPS_MAX if screen.gpu else 2
         while True:
             t = time.monotonic() - started
             for ev in pg.event.get():
@@ -1306,21 +1763,18 @@ class App:
                              work * 1000)
                     fps_at, frames = time.monotonic(), 0
             elif idle < self.settings["saver_minutes"] * 60:
-                key = None
-                fig = self.health.figures
-                want = ("idle", fig.get("iface"), fig.get("signal"), fig.get("link"),
-                        fig.get("disconnects"), self.last_format)
-                fresh = want != bg_key and (bg_key is None or bg_key[0] != "idle" or time.monotonic() - built > 10)
-                if fresh:
-                    built = time.monotonic()
-                    bg_key, bg = want, screen.idle_background(fig, self.version, self.last_format)
-                off = idle_offset(t)
-                if fresh or off != shown_off:   # the whole screen drifts a little (burn-in)
-                    shown_off = off
-                    screen.win.fill((0, 0, 0))
-                    screen.win.blit(bg, (screen.s(off[0]), screen.s(off[1])))
-                    screen.present()
-                clock.tick(1)
+                key, bg_key = None, None
+                if time.monotonic() - sampled >= 1:   # the figures, once a second
+                    sampled = time.monotonic()
+                    parts = screen.idle_parts(self.live.sample(self.health.figures), self.version,
+                                              self.last_format)
+                # The logo moves every frame (it undulates); the whole screen drifts a little (burn-in).
+                spent = screen.show_idle(parts, t, idle_offset(t))
+                idle_work = 0.9 * idle_work + 0.1 * spent
+                if time.monotonic() - fps_set >= FPS_HOLD:
+                    fps_set = time.monotonic()
+                    idle_fps = min(IDLE_FPS_MAX, frame_rate(idle_work)) if screen.gpu else 2
+                clock.tick(idle_fps * (1.1 if screen.gpu else 1))
             else:
                 key, bg_key = None, None
                 if time.monotonic() - stats_at > 30:
