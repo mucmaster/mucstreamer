@@ -63,6 +63,10 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     replaced; the donor keeps its own, stopped. Qobuz links are pointed at
     the receiver's own Qobuz server. Not offered during Qobuz Connect.
 
+  * App: moving playback no longer gives up when the receiver's seek times
+    out (mpd still buffering the new stream). It waits for playback to
+    start, seeks, retries up to three times, and makes sure the receiver
+    is playing before the donor stops and the rest of the queue moves.
  -- MUCstreamer <faqenright@gmail.com>  Sun, 13 Dec 2026 12:20:00 -0800
 
 mucstreamer (1.31.0-1) trixie; urgency=medium
