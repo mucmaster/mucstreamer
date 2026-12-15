@@ -92,5 +92,5 @@ jobs:
           fi
           cd "$RUNNER_TEMP"
           gh release create "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" \
-            --title "MUCstreamer $VERSION" --notes "Android app $VERSION, built by CI from $TAG ($GITHUB_SHA)." \
+            --title "MUCstreamer $VERSION" --notes "MUCstreamer $VERSION, built by CI from $TAG ($GITHUB_SHA). Streamers install MUCstreamer from the MUC apt repository, not from this page. This release holds the source tarball (it builds without git: BUILDING.md) and the Android app, signed with the public CI key: it will not install over an app signed with another key; uninstall that one first." \
             || gh release upload "$TAG" "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --clobber

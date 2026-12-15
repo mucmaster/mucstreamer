@@ -2,10 +2,11 @@ name: Build Pi package (.deb)
 
 # Every push and pull request builds the mucstreamer .deb (Architecture: all) on Debian 13 "trixie",
 # the streamer's OS, and keeps it as a run artifact for 7 days.
-# A push of a release tag vX.Y.Z also attaches mucstreamer_X.Y.Z_all.deb, the source tarball
-# mucstreamer-X.Y.Z-source.tar.gz (the tagged tree plus the BUILD-INFO this build wrote, so it builds
-# without git: scripts/build-deb.sh) and their .sha256 files to the GitHub Release, next to the Android
-# APK (the release is created here or by the Android workflow, whichever finishes first).
+# A push of a release tag vX.Y.Z also attaches the source tarball mucstreamer-X.Y.Z-source.tar.gz (the
+# tagged tree plus the BUILD-INFO this build wrote, so it builds without git: scripts/build-deb.sh) and its
+# .sha256 to the GitHub Release, next to the Android APK (the release is created here or by the Android
+# workflow, whichever finishes first). The .deb is NOT attached: streamers install the one MUCbuilder builds,
+# from the MUC apt repository; a second file with the same name and version would be one no streamer runs.
 
 on:
   push:
@@ -57,13 +58,12 @@ jobs:
           name: mucstreamer-deb-${{ steps.deb.outputs.version }}
           path: ${{ runner.temp }}/out/*
           retention-days: 7
-      - name: Attach the .deb to the release
+      - name: Attach the source tarball to the release
         if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.deb.outputs.version }}
-          DEB: ${{ steps.deb.outputs.deb }}
           SRC: ${{ steps.deb.outputs.src }}
         run: |
           # Only a build exactly on an annotated tag is published (no +gitN suffix).
@@ -73,6 +73,6 @@ jobs:
           fi
           apt-get install -y -q --no-install-recommends gh
           cd "$RUNNER_TEMP/out"
-          gh release create "$TAG" "$DEB" "$DEB.sha256" "$SRC" "$SRC.sha256" --repo "$GITHUB_REPOSITORY" \
-            --title "MUCstreamer $VERSION" --notes "Release $VERSION, built by CI from $TAG ($GITHUB_SHA)." \
-            || gh release upload "$TAG" "$DEB" "$DEB.sha256" "$SRC" "$SRC.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release create "$TAG" "$SRC" "$SRC.sha256" --repo "$GITHUB_REPOSITORY" \
+            --title "MUCstreamer $VERSION" --notes "MUCstreamer $VERSION, built by CI from $TAG ($GITHUB_SHA). Streamers install MUCstreamer from the MUC apt repository, not from this page. This release holds the source tarball (it builds without git: BUILDING.md) and the Android app, signed with the public CI key: it will not install over an app signed with another key; uninstall that one first." \
+            || gh release upload "$TAG" "$SRC" "$SRC.sha256" --repo "$GITHUB_REPOSITORY" --clobber

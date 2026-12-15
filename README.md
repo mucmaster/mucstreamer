@@ -11,12 +11,13 @@ and its Android app.
 
 ## Quick install
 
-No building needed: the [latest release](https://github.com/mucmaster/mucstreamer/releases/latest) has the Pi
-package (`mucstreamer_<version>_all.deb`) and the app (`mucstreamer-<version>.apk`), each with a `.sha256`.
+The Pi package comes from MUC's signed apt repository, which is being set up; until it is, build the package
+([BUILDING.md](BUILDING.md)). The [latest release](https://github.com/mucmaster/mucstreamer/releases/latest) has
+the app (`mucstreamer-<version>.apk`) and the source tarball, each with a `.sha256`; it has no .deb.
 
 1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
 2. Add the upmpdcli apt repository ([BUILDING.md](BUILDING.md), "Apt repositories").
-3. Copy the .deb to the Pi and run `sudo apt install ./mucstreamer_*_all.deb`.
+3. Copy the .deb you built to the Pi and run `sudo apt install ./mucstreamer_*_all.deb`.
 4. Reboot once.
 
 Qobuz Connect (optional) needs qobuz-proxy, built separately: BUILDING.md, "qobuz-proxy".
