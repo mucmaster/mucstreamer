@@ -54,12 +54,14 @@ button:hover, .btn:hover { border-color: var(--brass); color: var(--brass); text
 button.primary { border-color: var(--brass); color: var(--brass); }
 button.danger:hover, button.confirm { border-color: var(--red); color: #E0707B; }
 button:disabled { opacity: .45; cursor: default; }
-input, select {
+input, select, textarea {
   font: 15px Inter, sans-serif; color: var(--ink); background: var(--ground); border: 1px solid var(--line-strong);
   border-radius: 6px; padding: 8px 10px; min-width: 0; width: 100%;
 }
-input:focus, select:focus, button:focus-visible { outline: none; border-color: var(--brass); }
+input:focus, select:focus, textarea:focus, button:focus-visible { outline: none; border-color: var(--brass); }
 .inline { display: flex; gap: 8px; align-items: center; flex: 1; }
+.inline.phrases { align-items: flex-end; }
+textarea { resize: vertical; line-height: 1.5; }
 label.choice { display: flex; gap: 12px; align-items: center; cursor: pointer; flex: 1; }
 input[type=radio] { width: 16px; height: 16px; accent-color: var(--brass); flex: none; }
 .switch { position: relative; width: 40px; height: 22px; flex: none; }

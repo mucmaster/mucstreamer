@@ -5,6 +5,7 @@ straight to it. Runs as root (inside mucstream-control).
     country      Wi-Fi regulatory country (cmdline.txt + `iw reg set`)
     timezone     system time zone
     qobuzConnect qobuz-proxy on/off (cast from the Qobuz app): stays as last set, reboots included
+    phrases      what the HDMI screen's lines spell in bits (/etc/mucstream/phrases; [] = the package's)
 
 Audio output settings are not here on purpose: the format is passed through
 unchanged, so there is nothing to choose. The HiFiBerry board is detected from
@@ -28,6 +29,9 @@ TOGGLES = {"qobuzConnect": "qobuz-proxy"}
 # drop-in, ConditionPathExists), and the control service starts it once per boot when it does.
 QOBUZ_CONNECT_FLAG = "/var/lib/mucstream/qobuz-connect"
 QOBUZ_CONNECT_BOOTED = "/run/mucstream/qobuz-connect-booted"
+PHRASES_FILE = "/etc/mucstream/phrases"
+PHRASES_DEFAULT = "/usr/share/mucstream/phrases"
+MAX_PHRASES, MAX_PHRASE_LEN = 20, 100
 _HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
@@ -214,6 +218,45 @@ def qobuz_connect():
             "signedIn": os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json"), "port": qobuz_proxy_port()}
 
 
+# ------------------------------------------------------------------- phrases
+
+def _phrase_lines(text):
+    return [l.strip() for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]
+
+
+def phrases():
+    """The phrases the screen uses: the streamer's own, else the package's."""
+    return _phrase_lines(_read(PHRASES_FILE)) or _phrase_lines(_read(PHRASES_DEFAULT))
+
+
+def set_phrases(value, path=None):
+    """Saves the streamer's own phrases; an empty list goes back to the package's. Printable ASCII only:
+    the screen spells each character as 8 bits."""
+    path = path or PHRASES_FILE
+    if not isinstance(value, list) or not all(isinstance(p, str) for p in value):
+        raise ValueError("phrases: a list of text")
+    lines = [" ".join(p.split()) for p in value]
+    lines = [p for p in lines if p]
+    if len(lines) > MAX_PHRASES:
+        raise ValueError(f"at most {MAX_PHRASES} phrases")
+    for p in lines:
+        if len(p) > MAX_PHRASE_LEN:
+            raise ValueError(f"a phrase is at most {MAX_PHRASE_LEN} characters")
+        if not all(32 <= ord(c) < 127 for c in p):
+            raise ValueError("phrases: letters, digits, spaces and punctuation only (no accents)")
+    if not lines:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        return
+    tmp = path + ".new"
+    with open(tmp, "w", encoding="ascii") as f:
+        f.write("# Set from the web settings page. One phrase per line.\n" + "\n".join(lines) + "\n")
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
 # ------------------------------------------------------------------- all
 
 def get():
@@ -223,6 +266,7 @@ def get():
         out[key] = _on(key) if _installed(unit) else None
     out["qobuzConnectPort"] = qobuz_proxy_port()
     out["qobuzConnectSignedIn"] = os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json")
+    out["phrases"] = phrases()
     return out
 
 
@@ -241,6 +285,8 @@ def apply(changes):
             set_country(str(value))
         elif key == "timezone":
             set_timezone(str(value))
+        elif key == "phrases":
+            set_phrases(value)
         elif key in TOGGLES:
             if not isinstance(value, bool):
                 raise ValueError("on or off")

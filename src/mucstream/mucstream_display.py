@@ -24,8 +24,9 @@ Screens:
   jitters when at risk and breaks into gaps when impacted. The art drifts across the screen and
   wraps round (half off one side, it comes in on the other), so nothing stays lit in one place.
   With no album art the logo floats on black in the art's place, moving as the art would.
-- Nothing playing: black, the MUCstreamer logo (with this model's note) undulating with a glint
-  sweeping across it now and then, host and address, then live rows read once a second (LiveStats):
+- Nothing playing: black, the MUCstreamer logo (with this model's note) with its line transmitting:
+  the phrase's bits stream in from the left and flow into the analogue part, whose ripple runs on
+  under the logo's own envelope; a glint sweeps across it now and then. Then host and address, then live rows read once a second (LiveStats):
   system (CPU, temperature, memory, uptime, power), network (Wi-Fi signal, or on a cable how busy
   the link is; link rate, disconnects, traffic), music services, audio path, and friends: other
   MUCstreamers answering on the network (one mDNS question every FRIENDS_EVERY seconds). The whole
@@ -78,11 +79,25 @@ LOGO_BOX = (380, 181)          # the logo's size on the nothing-playing screen (
 IDLE_LOGO_Y, IDLE_HOST_Y = 118, 222
 IDLE_ROWS_TOP, IDLE_ROW_H = 262, 76
 IDLE_X0, IDLE_X1, IDLE_CELL_X, IDLE_CELL_W = 110, 1210, 230, 188
-# The logo undulates: a slow wave runs through it, lifting thin upright strips of it ...
-LOGO_STRIP = 3                 # design px wide
-LOGO_WAVE_AMP, LOGO_WAVE_LEN, LOGO_WAVE_SPEED = 3.0, 260.0, 0.3   # design px, design px, waves a second
-# ... and now and then a glint sweeps across it.
+# On the nothing-playing screen the logo's wave transmits: the phrase's bits stream in from the left
+# and flow into the analogue part, whose ripple runs on to the right under the logo's own envelope.
+# The logo's line, measured from its PNG (1280 px wide): bits from LOGO_BITS[0] to LOGO_BITS[1],
+# LOGO_BIT_W wide, LOGO_BIT_AMP either side of the baseline LOGO_MID; then the analogue part, its
+# height every 20 px from LOGO_BITS[1] (LOGO_ENV) and where its crests and troughs fall (LOGO_HALVES);
+# the stroke is LOGO_STROKE wide. The PNG's own (still) line is taken out and this one drawn instead.
+LOGO_MID, LOGO_BITS, LOGO_BIT_W, LOGO_BIT_AMP, LOGO_STROKE = 470.5, (10, 286), 27.6, 41, 8
+LOGO_ENV = (6, 25, 32, 38, 47, 61, 71, 90, 122, 128, 129, 129, 78, 77, 45, 30, 25, 19, 26, 48, 51, 91, 100,
+            121, 121, 113, 96, 65, 56, 48, 40, 35, 25, 20, 14, 10, 6, 5, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+LOGO_HALVES = (306, 326, 345, 366, 388, 412, 436, 463, 490, 520, 552, 586, 622, 658, 693, 726, 757, 786, 816,
+               844, 871, 896, 920)
+LOGO_END = 1268
+LOGO_WAVE_TOP, LOGO_WAVE_BOTTOM = 330, 610   # the PNG rows the line lives in
+LOGO_BRASS = (202, 165, 93)
+BIT_RATE = 2.0                 # bits a second into the analogue part
+CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
+# Now and then a glint sweeps across the logo.
 SHIMMER_EVERY, SHIMMER_CROSS, SHIMMER_WIDTH, SHIMMER_ALPHA = 7.0, 2.2, 45, 110
+GLINT_STRIP = 4                # design px
 IDLE_FPS_MAX = 20
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
@@ -158,6 +173,18 @@ def load_phrases(paths=PHRASE_FILES):
         if lines:
             return lines
     return ["music"]
+
+
+def phrases_stamp(paths=PHRASE_FILES):
+    """What changes when the phrases are edited (the web settings page writes /etc/mucstream/phrases)."""
+    out = []
+    for p in paths:
+        try:
+            st = os.stat(p)
+            out.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            out.append(None)
+    return tuple(out)
 
 
 def read_settings(path=SETTINGS_FILE):
@@ -1044,6 +1071,18 @@ def wire_points(bits, el, dur, t, x0, x1, mid, amp=1.0, health="good", noise_see
     return ahead, segments, noise
 
 
+def logo_phase(x):
+    """The logo's analogue ripple's phase at PNG x: half a turn between each of its crests and
+    troughs (LOGO_HALVES), so the ripple keeps the logo's own spacing as it runs."""
+    h = LOGO_HALVES
+    if x <= h[0]:
+        return math.pi * (x - h[0]) / (h[1] - h[0])
+    for i in range(len(h) - 1):
+        if x <= h[i + 1]:
+            return math.pi * (i + (x - h[i]) / (h[i + 1] - h[i]))
+    return math.pi * (len(h) - 1 + (x - h[-1]) / (h[-1] - h[-2]))
+
+
 def frame_rate(work):
     """Frames a second for a strip frame that takes [work] seconds: within CPU_SHARE of one core, and
     a whole fraction of a 60 Hz refresh (30, 20, 15, 12, 10) so every frame stays up equally long."""
@@ -1127,6 +1166,8 @@ class Screen:
         self.frame = None   # draw_strip's off-screen surface
         self.bits_cache = {}
         self.logo = self.load_logo()
+        self.logo_red, self.logo_png_w = self.load_logo_red()
+        self.logo_wave_surf = None
         self.saver_logo = self.load_logo(SAVER_LOGO)
         self.art_logo = self.load_logo(0.6)   # stands in for missing album art
         if self.saver_logo:
@@ -1134,7 +1175,7 @@ class Screen:
         self.art_for, self.art = None, None
         self.static_key = None
         self.full_tex = self.bg_tex = self.strip_tex = None
-        self.logo_tex = self.glint_tex = None
+        self.logo_tex = self.wave_tex = None
         self.idle_cache = {}   # part name: (what it shows, position, surface, texture)
         self.art_tex, self.art_tex_for = None, False
         self.colour = HEALTH_COLOURS["good"]
@@ -1166,7 +1207,7 @@ class Screen:
     def close(self):
         if self.gpu:
             self.full_tex = self.bg_tex = self.strip_tex = self.art_tex = None
-            self.logo_tex = self.glint_tex = None
+            self.logo_tex = self.wave_tex = None
             self.idle_cache = {}
             self.gpu = None
             self.window.destroy()
@@ -1264,6 +1305,27 @@ class Screen:
         r = img.get_rect(**{anchor: (self.s(pos[0]), self.s(pos[1]))})
         surf.blit(img, r)
         return r
+
+    def load_logo_red(self):
+        """The nothing-playing screen's logo without its brass line (drawn live instead), and the
+        PNG's width, so the line can be laid on it to scale."""
+        try:
+            kind = music.output_kind()
+        except Exception:   # noqa: BLE001 - the plain logo will do
+            kind = ""
+        try:
+            img = self.pg.image.load(os.path.join(WWW, LOGOS.get(kind, LOGOS[""])))
+            if not self.gpu:
+                img = img.convert_alpha()
+            brass = self.pg.mask.from_threshold(img, LOGO_BRASS + (128,), (60, 60, 60, 255))
+            brass.to_surface(surface=img, setcolor=(0, 0, 0, 0), unsetcolor=None)
+            w, h = int(self.s(LOGO_BOX[0])), int(self.s(LOGO_BOX[1]))
+            iw, ih = img.get_size()
+            f = min(w / iw, h / ih)
+            return self.pg.transform.smoothscale(img, (max(1, round(iw * f)), max(1, round(ih * f)))), iw
+        except (OSError, self.pg.error, ValueError) as e:
+            log.info("logo: %s; using text", e)
+            return None, 1
 
     def load_logo(self, scale=1.0):
         try:
@@ -1393,47 +1455,88 @@ class Screen:
                       anchor="center")
 
     # --- nothing playing
-    def logo_strips(self, t):
-        """The logo as thin upright strips, each lifted by a slow wave running through it, with a
-        glint that sweeps across now and then: [(x, width, dy, glint 0..1)] in screen px."""
-        if not self.logo:
-            return []
-        lw = self.logo.get_width()
-        sw = max(2, int(round(self.s(LOGO_STRIP))))
+    def glint(self, width, t):
+        """The glint's strips across something [width] screen px wide: [(x, w, strength 0..1)],
+        only where it shows; [] between sweeps."""
         cycle = t % SHIMMER_EVERY
-        sweep = cycle / SHIMMER_CROSS if cycle < SHIMMER_CROSS else None   # 0..1 while the glint crosses
+        if cycle >= SHIMMER_CROSS:
+            return []
         gw = self.s(SHIMMER_WIDTH)
-        gx = -gw + sweep * (lw + 2 * gw) if sweep is not None else None
+        gx = -gw + cycle / SHIMMER_CROSS * (width + 2 * gw)
+        sw = max(2, int(round(self.s(GLINT_STRIP))))
         out = []
-        for x in range(0, lw, sw):
-            u = (x + sw / 2) / self.k   # design px along the logo
-            dy = self.s(LOGO_WAVE_AMP) * math.sin(2 * math.pi * (u / LOGO_WAVE_LEN - LOGO_WAVE_SPEED * t))
-            g = math.exp(-((x + sw / 2 - gx) / gw) ** 2) if gx is not None else 0.0
-            out.append((x, min(sw, lw - x), dy, g))
+        for x in range(max(0, int(gx - 2 * gw) // sw * sw), min(width, int(gx + 2 * gw)), sw):
+            g = math.exp(-((x + sw / 2 - gx) / gw) ** 2)
+            if g > 0.03:
+                out.append((x, min(sw, width - x), g))
         return out
 
-    def draw_logo_wave(self, centre, t):
-        """The logo, undulating and shimmering, centred on [centre] (design px)."""
-        if not self.logo:
+    def logo_line(self, bits, t):
+        """The logo's line at [t], in the logo PNG's own pixels: the bits polyline (the phrase streaming
+        right at BIT_RATE) and the analogue polyline (a ripple running right under LOGO_ENV)."""
+        b0, b1 = LOGO_BITS
+        n = max(1, len(bits))
+        sent = t * BIT_RATE   # bits that have gone into the analogue part
+        pts = []
+        j = int(math.floor(sent))
+        while True:   # bit j's right edge is at b1 - (j - sent) * LOGO_BIT_W, right to left
+            xr = b1 - (j - sent) * LOGO_BIT_W
+            if xr <= b0:
+                break
+            xl = max(b0, xr - LOGO_BIT_W)
+            y = LOGO_MID - LOGO_BIT_AMP if bits[j % n] else LOGO_MID + LOGO_BIT_AMP
+            pts += [(min(xr, b1), y), (xl, y)]
+            j += 1
+        pts.reverse()
+        digital = pts + [(b1, LOGO_MID)]
+        analog = [(b1, LOGO_MID)]
+        ph = 2 * math.pi * CARRIER_HZ * t
+        for x in range(b1 + 2, LOGO_END + 1, 3):
+            k = (x - b1) / 20
+            i = min(int(k), len(LOGO_ENV) - 2)
+            env = LOGO_ENV[i] + (LOGO_ENV[i + 1] - LOGO_ENV[i]) * min(1.0, k - i)
+            analog.append((x, LOGO_MID - env * math.sin(logo_phase(x) - ph)))
+        return digital, analog
+
+    def draw_logo_wave(self, centre, t, bits):
+        """The logo centred on [centre] (design px): its red parts as they are, its line transmitting
+        [bits] (see logo_line), and the glint sweeping across now and then (graphics chip only)."""
+        if not self.logo_red:
             self.text(self.win, "MUC", centre, name="inter_600.ttf", size=64, colour=LOGO_RED, anchor="center")
             return
-        lw, lh = self.logo.get_size()
+        lw, lh = self.logo_red.get_size()
+        f = lw / self.logo_png_w                   # screen px per PNG px
         x0, y0 = self.s(centre[0]) - lw / 2, self.s(centre[1]) - lh / 2
-        strips = self.logo_strips(t)
+        top = int(LOGO_WAVE_TOP * f)
+        wave = self.logo_wave_surf
+        if wave is None or wave.get_size() != (lw, int(LOGO_WAVE_BOTTOM * f) - top):
+            wave = self.logo_wave_surf = self.pg.Surface((lw, int(LOGO_WAVE_BOTTOM * f) - top), 0, 32)
+        wave.fill((0, 0, 0))
+        width = LOGO_STROKE * f / self.k            # design px, for lines()
+        for line in self.logo_line(bits, t):
+            self.lines(wave, LOGO_BRASS, [(x * f / self.k, (y * f - top) / self.k) for x, y in line], width)
         if self.gpu:
             if self.logo_tex is None:
-                self.logo_tex = self.Texture.from_surface(self.gpu, self.logo)
-                self.glint_tex = self.Texture.from_surface(self.gpu, self.logo)
-                self.glint_tex.blend_mode = 2   # SDL_BLENDMODE_ADD: the glint brightens what is there
-            for x, w, dy, g in strips:
-                dst = (int(x0 + x), int(round(y0 + dy)), w, lh)
-                self.logo_tex.draw(srcrect=(x, 0, w, lh), dstrect=dst)
-                if g > 0.03:
-                    self.glint_tex.alpha = int(SHIMMER_ALPHA * g)
-                    self.glint_tex.draw(srcrect=(x, 0, w, lh), dstrect=dst)
+                self.logo_tex = self.Texture.from_surface(self.gpu, self.logo_red)
+                self.wave_tex = self.Texture(self.gpu, wave.get_size(), streaming=True)
+            self.wave_tex.update(wave)
+            ww, wh = wave.get_size()
+            self.wave_tex.blend_mode = 0
+            self.wave_tex.draw(dstrect=(int(x0), int(y0) + top, ww, wh))
+            self.logo_tex.blend_mode = 1
+            self.logo_tex.alpha = 255
+            self.logo_tex.draw(dstrect=(int(x0), int(y0), lw, lh))
+            strips = self.glint(lw, t)
+            if strips:   # SDL_BLENDMODE_ADD: the glint brightens what is there
+                for tex, h, dy in ((self.logo_tex, lh, 0), (self.wave_tex, wh, top)):
+                    tex.blend_mode = 2
+                    for x, w, g in strips:
+                        tex.alpha = int(SHIMMER_ALPHA * g)
+                        tex.draw(srcrect=(x, 0, w, h), dstrect=(int(x0) + x, int(y0) + dy, w, h))
+                    tex.alpha, tex.blend_mode = 255, (1 if tex is self.logo_tex else 0)
         else:
-            for x, w, dy, g in strips:
-                self.win.blit(self.logo, (int(x0 + x), int(round(y0 + dy))), self.pg.Rect(x, 0, w, lh))
+            self.win.blit(wave, (int(x0), int(y0) + top))
+            self.win.blit(self.logo_red, (int(x0), int(y0)))
 
     def spark(self, surf, values, x, y, w, h, span):
         """A thin trend line of [values] in a w x h box at (x, y), at least [span] tall in units."""
@@ -1545,7 +1648,7 @@ class Screen:
             parts.append((name, have[1], have[2]))
         return parts
 
-    def show_idle(self, parts, t, off):
+    def show_idle(self, parts, t, off, bits=(0, 1)):
         """One frame of the nothing-playing screen, moved by [off] (design px, burn-in). Returns the
         seconds it took, not counting the wait for the screen's refresh."""
         t0 = time.monotonic()
@@ -1560,14 +1663,14 @@ class Screen:
                     tex = self.Texture.from_surface(g, img)
                     self.idle_cache[name] = (key, pos, img, tex)
                 tex.draw(dstrect=(int(self.s(x + ox)), int(self.s(y + oy)), img.get_width(), img.get_height()))
-            self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t)
+            self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t, bits)
             spent = time.monotonic() - t0
             g.present()
             return spent
         self.win.fill((0, 0, 0))
         for name, (x, y), surf in parts:
             self.win.blit(surf, (int(self.s(x + ox)), int(self.s(y + oy))))
-        self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t)
+        self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t, bits)
         self.pg.display.flip()
         return time.monotonic() - t0
 
@@ -1639,6 +1742,7 @@ class App:
     def __init__(self):
         self.settings = read_settings()
         self.phrases = load_phrases()
+        self.phrases_seen = phrases_stamp()
         self.phrase_i = -1
         self.player = Player()
         self.health = None
@@ -1677,7 +1781,7 @@ class App:
                 time.sleep(CHECK_SCREEN)
                 continue
             self.settings = read_settings()
-            self.phrases = load_phrases()
+            self.phrases, self.phrases_seen = load_phrases(), phrases_stamp()
             self.health = StreamHealth()
             self.health.start()
             screen = None
@@ -1721,6 +1825,11 @@ class App:
                     return
             if time.monotonic() - polled >= 0.5:
                 polled = time.monotonic()
+                stamp = phrases_stamp()
+                if stamp != self.phrases_seen:   # edited on the web settings page: use them at once
+                    self.phrases_seen, self.phrases = stamp, load_phrases()
+                    self.phrase_i = max(0, self.phrase_i) % len(self.phrases)
+                    phrase = self.phrases[self.phrase_i]
                 now = self.player.poll()
                 self.polled_at = polled
                 if now.get("format"):
@@ -1768,8 +1877,9 @@ class App:
                     sampled = time.monotonic()
                     parts = screen.idle_parts(self.live.sample(self.health.figures), self.version,
                                               self.last_format)
-                # The logo moves every frame (it undulates); the whole screen drifts a little (burn-in).
-                spent = screen.show_idle(parts, t, idle_offset(t))
+                # The logo's line moves every frame (it transmits the phrase); the whole screen drifts a
+                # little (burn-in).
+                spent = screen.show_idle(parts, t, idle_offset(t), screen.bits(phrase))
                 idle_work = 0.9 * idle_work + 0.1 * spent
                 if time.monotonic() - fps_set >= FPS_HOLD:
                     fps_set = time.monotonic()
