@@ -13,7 +13,7 @@ and its Android app.
 
 The Pi package comes from MUC's signed apt repository, which is being set up; until it is, build the package
 ([BUILDING.md](BUILDING.md)). The [latest release](https://github.com/mucmaster/mucstreamer/releases/latest) has
-the app (`mucstreamer-<version>.apk`) and the source tarball, each with a `.sha256`; it has no .deb.
+the source tarball with its `.sha256`; build the app too ([BUILDING.md](BUILDING.md), "Android app").
 
 1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
 2. Add the upmpdcli apt repository ([BUILDING.md](BUILDING.md), "Apt repositories").

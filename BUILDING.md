@@ -194,16 +194,6 @@ Spotify gives unofficial Connect clients no audio.
 
 ### CI
 
-`.github/workflows/android.yml` builds and tests the app on every push and pull request and uploads
-`mucstreamer-<version>.apk` with its `.sha256` as the run's artifact, kept for 7 days. A push of a release tag also publishes
-them as a GitHub Release, but only when the APK's version equals the tag and it was signed with the release
-key. A manual run (`workflow_dispatch`) can build any commit, branch or tag given in its `commit` input; it
-never publishes a Release.
-
-| Repository setting | Kind | Meaning |
-| --- | --- | --- |
-| `SIGNING_KEYSTORE_B64` | secret | the release keystore, base64 |
-| `SIGNING_PASSWORD` | secret | its password (store and key) |
-
-Pull requests are built with a throwaway debug key and never see the secrets.
-CI passes no Dropbox key, so the published APKs have no Dropbox entry; build your own with your key for it.
+`.github/workflows/android.yml` is a check only: when a push or pull request touches `android/`, it compiles
+the app and runs its unit tests. It signs nothing, keeps no APK and publishes nothing; build the app you
+install yourself, as above, with your own key (and your Dropbox key, if you use Dropbox).
