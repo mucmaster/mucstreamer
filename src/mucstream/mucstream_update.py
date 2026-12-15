@@ -53,6 +53,30 @@ REBOOT_PACKAGES = re.compile(r"^(linux-image-.*|raspi-firmware|raspberrypi-kerne
 _WINDOW_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)-([01]\d|2[0-3]):([0-5]\d)$")
 APT_ENV = {"DEBIAN_FRONTEND": "noninteractive", "APT_LISTCHANGES_FRONTEND": "none", "NEEDRESTART_MODE": "a"}
 DPKG_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold"]
+# A /deploy install may hold apt's locks: wait for them up to 10 minutes, then try again later in the window.
+LOCK_WAIT = ["-o", "DPkg::Lock::Timeout=600"]
+DPKG_FRONTEND_LOCK = "/var/lib/dpkg/lock-frontend"
+
+
+def _lock_failure(text):
+    return "Could not get lock" in text or "Unable to acquire the dpkg frontend lock" in text or \
+        "Unable to lock directory" in text
+
+
+def apt_busy():
+    """Is another apt or dpkg running (holding dpkg's frontend lock)? apt takes it with fcntl locks."""
+    try:
+        fd = os.open(DPKG_FRONTEND_LOCK, os.O_RDWR)
+    except OSError:
+        return False
+    try:
+        fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.lockf(fd, fcntl.LOCK_UN)
+        return False
+    except OSError:
+        return True
+    finally:
+        os.close(fd)
 
 
 def log(msg):
@@ -262,10 +286,15 @@ def run(forced=False, now=None):
 def _run_locked(forced, now):
     s, st = settings(), _load(STATE, {})
     if not forced:
-        if s["mode"] == "off" or not in_window(s["window"], time.localtime(now)) or not due(s, st, now):
+        if s["mode"] == "off" or not in_window(s["window"], time.localtime(now)):
+            return 0
+        if not due(s, st, now):
+            _maybe_restart(s, st, forced, now)   # a restart put off earlier (music, another apt) happens now
             return 0
     st["lastCheck"] = now
-    rc, out, err = _run(["apt-get", "update"], timeout=900, env=APT_ENV)
+    rc, out, err = _run(["apt-get", *LOCK_WAIT, "update"], timeout=1500, env=APT_ENV)
+    if rc != 0 and _lock_failure(out + err):
+        return _apt_busy(st)
     if rc != 0:
         st["result"] = "check failed: " + ((err or out).strip().splitlines() or ["apt-get update"])[-1]
         log(st["result"])
@@ -303,10 +332,12 @@ def _run_locked(forced, now):
 
     _run(["dpkg", "--configure", "-a"], timeout=1800, env=APT_ENV)   # finishes an install a power cut broke
     backup()
-    rc, out, err = _run(["apt-get", "-y", *DPKG_OPTS, "full-upgrade"], timeout=7200, env=APT_ENV)
+    rc, out, err = _run(["apt-get", "-y", *LOCK_WAIT, *DPKG_OPTS, "full-upgrade"], timeout=7800, env=APT_ENV)
     for line in (out + err).strip().splitlines()[-40:]:
         log(line)
     names = [p["name"] for p in pending]
+    if rc != 0 and _lock_failure(out + err):
+        return _apt_busy(st)
     if rc != 0:
         st.update(result="update failed: " + (err.strip().splitlines() or ["apt-get full-upgrade"])[-1],
                   lastDone=now)
@@ -332,12 +363,23 @@ def _run_locked(forced, now):
     return 0
 
 
+def _apt_busy(st):
+    """Another apt or dpkg (a /deploy install) held the lock past the wait: try again later in the window."""
+    st["waiting"] = "apt"
+    log("another apt or dpkg is running: trying again later in the window")
+    _save(STATE, st)
+    return 0
+
+
 def _maybe_restart(s, st, forced, now):
     """Restarts when an update needs it and auto-restart is on: on a schedule only in the window with nothing
     playing; after Update now at once, playing or not (Update now means now)."""
     if not os.path.exists(REBOOT_FLAG) or not s["autoRestart"]:
         return
     if not forced and (playing() or not in_window(s["window"], time.localtime(now))):
+        return
+    if apt_busy():   # e.g. a /deploy install that was waiting for our lock: never restart under dpkg
+        log("restart put off: another apt or dpkg is running")
         return
     log("restarting: an update needs it")
     _run(["systemctl", "reboot"], timeout=30)

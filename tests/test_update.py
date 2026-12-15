@@ -30,6 +30,28 @@ def at(hh, mm):
     return time.struct_time((2026, 12, 15, hh, mm, 0, 1, 349, 0))
 
 
+class AptBusy(unittest.TestCase):
+    def test_detects_a_held_frontend_lock(self):
+        import fcntl
+        with tempfile.TemporaryDirectory() as d:
+            lock = os.path.join(d, "lock-frontend")
+            open(lock, "w").close()
+            with mock.patch.object(up, "DPKG_FRONTEND_LOCK", lock):
+                self.assertFalse(up.apt_busy())
+                pid = os.fork()
+                if pid == 0:   # another process holds it, as apt would
+                    fd = os.open(lock, os.O_RDWR)
+                    fcntl.lockf(fd, fcntl.LOCK_EX)
+                    time.sleep(2)
+                    os._exit(0)
+                time.sleep(0.5)
+                try:
+                    self.assertTrue(up.apt_busy())
+                finally:
+                    os.waitpid(pid, 0)
+                self.assertFalse(up.apt_busy())
+
+
 class Window(unittest.TestCase):
     def test_plain(self):
         self.assertTrue(up.in_window("03:00-05:00", at(3, 0)))
@@ -133,7 +155,8 @@ class Run(unittest.TestCase):
             return 0, "", ""
         self.patches.append(mock.patch.object(up, "_run", side_effect=fake_run))
         self.patches.append(mock.patch.object(up, "backup", return_value=True))
-        for p in self.patches[-2:]:
+        self.patches.append(mock.patch.object(up, "apt_busy", return_value=False))
+        for p in self.patches[-3:]:
             p.start()
 
     def tearDown(self):
@@ -207,6 +230,40 @@ class Run(unittest.TestCase):
                 mock.patch.object(up, "pending_updates", return_value=([], [])):
             up.run(now=self.now_at(3))
         self.assertNotIn(["systemctl", "reboot"], self.calls)
+
+    def test_lock_held_by_a_deploy_means_try_later(self):
+        def locked(args, timeout=600, env=None):
+            self.calls.append(args)
+            if "-s" in args:
+                return 0, SIMULATION, ""
+            if "full-upgrade" in args:
+                return 100, "", "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 42 (apt-get)"
+            return 0, "", ""
+        with mock.patch.object(up, "_run", side_effect=locked), mock.patch.object(up, "playing", return_value=False):
+            up.run(now=self.now_at(3))
+        st = self.state()
+        self.assertEqual(st["waiting"], "apt")
+        self.assertNotIn("lastDone", st)   # retried at the next tick in the window
+        full = next(a for a in self.calls if "full-upgrade" in a and "-y" in a)
+        self.assertIn("DPkg::Lock::Timeout=600", full)
+
+    def test_never_restarts_under_another_dpkg(self):
+        with open(up.REBOOT_FLAG, "w"):
+            pass
+        with mock.patch.object(up, "apt_busy", return_value=True), mock.patch.object(up, "playing", return_value=False), \
+                mock.patch.object(up, "pending_updates", return_value=([], [])):
+            up.run(now=self.now_at(3))
+        self.assertNotIn(["systemctl", "reboot"], self.calls)
+
+    def test_put_off_restart_happens_later_in_the_window(self):
+        with open(up.STATE, "w") as f:
+            json.dump({"lastDone": self.now_at(3) - 600}, f)   # already ran tonight
+        with open(up.REBOOT_FLAG, "w"):
+            pass
+        with mock.patch.object(up, "playing", return_value=False):
+            up.run(now=self.now_at(3))
+        self.assertIn(["systemctl", "reboot"], self.calls)
+        self.assertFalse(any("update" in a for a in self.calls if a[0] == "apt-get"))
 
     def test_keeps_config_files(self):
         with mock.patch.object(up, "playing", return_value=False):
