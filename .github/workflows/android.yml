@@ -1,14 +1,11 @@
 name: Check Android app
 
-# A check only: compiles the app and runs its unit tests when a push or pull request touches android/.
-# Nothing is signed, kept or published: the app people install is built locally with the owner's key
-# (BUILDING.md, "Android app"). The version still comes from the release tags (build.gradle.kts).
+# Runs only when started by hand (Actions > Check Android app > Run workflow, or the API): a compile and
+# unit-test check, for example after changing app code. It never runs on commits, signs nothing, keeps
+# no APK and publishes nothing. The app people install is built locally by MUCbuilder with the owner's key
+# (mucbuild-apk-local; BUILDING.md, "Android app"). The version still comes from the release tags.
 
 on:
-  push:
-    paths: ["android/**", ".github/workflows/android.yml"]
-  pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 
 permissions:

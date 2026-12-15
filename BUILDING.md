@@ -194,6 +194,7 @@ Spotify gives unofficial Connect clients no audio.
 
 ### CI
 
-`.github/workflows/android.yml` is a check only: when a push or pull request touches `android/`, it compiles
-the app and runs its unit tests. It signs nothing, keeps no APK and publishes nothing; build the app you
-install yourself, as above, with your own key (and your Dropbox key, if you use Dropbox).
+`.github/workflows/android.yml` runs only when started by hand (Actions, "Check Android app", Run workflow):
+it compiles the app and runs its unit tests. It never runs on commits, signs nothing, keeps no APK and
+publishes nothing; build the app you install yourself, as above, with your own key (and your Dropbox key,
+if you use Dropbox).
