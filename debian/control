@@ -29,8 +29,9 @@ Depends: ${misc:Depends},
  alsa-utils,
  mpd,
  upmpdcli,
- upmpdcli-qobuz
-Recommends: qobuz-proxy
+ upmpdcli-qobuz,
+ qobuz-proxy,
+ muc-archive-keyring
 Description: Raspberry Pi music streamer (MUCstreamer)
  Wi-Fi setup over Bluetooth LE, the control service the Android app talks to,
  the HTTPS settings page, the Wi-Fi watchdog, the HDMI now-playing screen, and

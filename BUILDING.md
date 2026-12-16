@@ -104,16 +104,33 @@ sudo apt-get update
 gpg --show-keys /usr/share/keyrings/lesbonscomptes.gpg   # compare with the fingerprint in README.md
 ```
 
-## Install on the Pi
-
-Start from Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2), with SSH. Copy the packages over, then:
+MUCstreamer and qobuz-proxy come from the MUC apt repository (https://apt.mucbits.ca/, signed). Add it once;
+after that the `muc-archive-keyring` package keeps the key and the source up to date:
 
 ```sh
-sudo apt install ./mucstreamer_*_all.deb ./qobuz-proxy_*_all.deb   # qobuz-proxy is optional
-sudo reboot                                                           # once, after the first install
+sudo curl -fsSL https://apt.mucbits.ca/muc-archive-keyring.pgp -o /usr/share/keyrings/muc-archive-keyring.pgp
+gpg --show-keys /usr/share/keyrings/muc-archive-keyring.pgp   # compare with the fingerprints in README.md
+sudo tee /etc/apt/sources.list.d/muc.sources >/dev/null <<'SRC'
+Types: deb
+URIs: https://apt.mucbits.ca/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/muc-archive-keyring.pgp
+SRC
+sudo apt-get update
 ```
 
-Upgrading is the same `apt install` with newer files. `sudo apt remove mucstreamer` removes it; settings in
+## Install on the Pi
+
+Start from Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2), with SSH, and both repositories above. Then:
+
+```sh
+sudo apt install mucstreamer   # pulls in qobuz-proxy and muc-archive-keyring
+sudo reboot                    # once, after the first install
+```
+
+A package you built yourself installs the same way: `sudo apt install ./mucstreamer_*_all.deb`. After that the
+streamer keeps itself up to date (README.md, "Software updates"). `sudo apt remove mucstreamer` removes it; settings in
 `/etc/mucstream` and pairings in `/var/lib/mucstream` are kept. README.md, "A new Pi", covers
 HiFiBerry boards, Qobuz sign-in, and pairing the app.
 

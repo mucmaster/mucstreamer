@@ -87,6 +87,10 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     current track continues from the same second. The receiver's queue is
     replaced; the donor keeps its own, stopped. Qobuz links are pointed at
     the receiver's own Qobuz server. Not offered during Qobuz Connect.
+  * Depends on muc-archive-keyring and qobuz-proxy (was Recommends): both
+    come from the MUC apt repository, https://apt.mucbits.ca/, so
+    `apt install mucstreamer` on a Pi with that source set up brings
+    everything. Docs and the Download page give the steps.
 
   * App: moving playback no longer gives up when the receiver's seek times
     out (mpd still buffering the new stream). It waits for playback to

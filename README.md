@@ -11,16 +11,14 @@ and its Android app.
 
 ## Quick install
 
-The Pi package comes from MUC's signed apt repository, which is being set up; until it is, build the package
-([BUILDING.md](BUILDING.md)). The [latest release](https://github.com/mucmaster/mucstreamer/releases/latest) has
-the source tarball with its `.sha256`; build the app too ([BUILDING.md](BUILDING.md), "Android app").
+The Pi package comes from MUC's signed apt repository, https://apt.mucbits.ca/. Build the app yourself
+([BUILDING.md](BUILDING.md), "Android app"); the [latest release](https://github.com/mucmaster/mucstreamer/releases/latest)
+has the source tarball with its `.sha256`.
 
 1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
-2. Add the upmpdcli apt repository ([BUILDING.md](BUILDING.md), "Apt repositories").
-3. Copy the .deb you built to the Pi and run `sudo apt install ./mucstreamer_*_all.deb`.
+2. Add the upmpdcli and MUC apt repositories ([BUILDING.md](BUILDING.md), "Apt repositories").
+3. Run `sudo apt install mucstreamer` (it brings qobuz-proxy for Qobuz Connect).
 4. Reboot once.
-
-Qobuz Connect (optional) needs qobuz-proxy, built separately: BUILDING.md, "qobuz-proxy".
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
 
@@ -129,18 +127,20 @@ work than the default, which draws sharp at the display's own resolution). Resta
 
 ## Install on the Pi
 
-Install the package from the latest release (Quick install, above), or build it as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
+Install the package from the MUC apt repository (Quick install, above), or build it as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
 upmpdcli and the rest; updating works the same way. Settings in `/etc/mucstream` and pairings in
 `/var/lib/mucstream` are kept across upgrades.
 
 ### A new Pi (Raspberry Pi OS 13 "trixie", 64-bit)
 
-upmpdcli comes from its own apt repository. Add it once, before the first install
-(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check the key's fingerprint:
+upmpdcli and MUCstreamer come from two apt repositories. Add them once, before the first install
+(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check the keys' fingerprints:
 
 | Source | Key | Fingerprint | Where the publisher shows it |
 | --- | --- | --- | --- |
 | upmpdcli (lesbonscomptes) | Jean-Francois Dockes, rsa4096, 2016-02-21, expires 2028-11-02 | `F8E3 3472 5692 2A8A E767 605B 7808 CE96 D38B 9201` | [lesbonscomptes.com signatures page](https://www.lesbonscomptes.com/pages/signatures.html), and the same value on the author's second site, [recoll.org](http://www.recoll.org/pages/dockes-key.html) |
+| MUC (working key, signs the repository) | ed25519, 2026-12-16, expires 2029-12-15 | `575D B492 3D28 159B 53D6  5153 7EB9 3101 9B5B 0423` | this README |
+| MUC (backup key) | ed25519, 2026-12-16, expires 2029-12-15 | `D608 6791 8020 5D1D 2D7F  E283 8FD9 7E22 73EA 14B8` | this README |
 
 Checked December 2026. To check a keyring on the Pi: `gpg --show-keys /usr/share/keyrings/<file>`.
 
@@ -268,8 +268,8 @@ restarts straight after an update that needs it, mid-song or not. Settings: `/va
 The app's UPDATES row and the web settings' Updates page colour their dot by what is waiting: green nothing,
 grey routine updates, brass security updates, red security updates waiting more than 30 days.
 
-MUCstreamer and qobuz-proxy come through apt only once the streamer has MUC's signed apt repository (planned:
-the `muc-archive-keyring` package); until then a run updates everything else.
+MUCstreamer and qobuz-proxy come through the same run from MUC's signed apt repository; the
+`muc-archive-keyring` package keeps its key and source on the streamer.
 
 ## Build the Android app
 
