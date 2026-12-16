@@ -238,8 +238,10 @@ class Remote(context: Context, private val store: StreamerStore) {
                 val cur = online[name] ?: return@post
                 // Paired over Wi-Fi before this fix: list it under My streamers now.
                 if (code == 200) store.rememberPaired(name)
+                val status = if (code == 200) runCatching { JSONObject(body) }.getOrNull() else null
+                status?.let { store.rememberOutput(name, it.optString("output")) }
                 online[name] = when (code) {
-                    200 -> cur.copy(paired = true, status = runCatching { JSONObject(body) }.getOrNull())
+                    200 -> cur.copy(paired = true, status = status)
                     401, -2 -> cur.copy(paired = false)
                     else -> cur
                 }

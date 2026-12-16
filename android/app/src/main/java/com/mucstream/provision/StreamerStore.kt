@@ -13,8 +13,11 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-/** A streamer this phone has set up. */
-data class Streamer(val address: String, val name: String, val ssid: String?, val updated: Long)
+/**
+ * A streamer this phone has set up. [output] is its last reported GET /status "output"
+ * ("spdif" or "analog"), kept so its row shows the right mark while it is offline.
+ */
+data class Streamer(val address: String, val name: String, val ssid: String?, val updated: Long, val output: String? = null)
 
 /**
  * Remembers the streamers this phone has talked to (by Bluetooth address)
@@ -36,6 +39,7 @@ class StreamerStore(context: Context) {
             name ?: old?.name ?: "mucstream",
             ssid ?: old?.ssid,
             System.currentTimeMillis(),
+            old?.output,
         )
         streamers.removeAll { it.address == address }
         streamers.add(0, s)
@@ -53,6 +57,15 @@ class StreamerStore(context: Context) {
         save()
     }
 
+    /** Keeps the streamer's output type ("spdif"/"analog") for its mark; ignores blanks and unknown names. */
+    fun rememberOutput(name: String, output: String?) {
+        if (output.isNullOrEmpty()) return
+        val i = streamers.indexOfFirst { it.name == name }
+        if (i < 0 || streamers[i].output == output) return
+        streamers[i] = streamers[i].copy(output = output)
+        save()
+    }
+
     fun forget(address: String) {
         get(address)?.let {
             forgetCredentials(it.name)
@@ -67,7 +80,8 @@ class StreamerStore(context: Context) {
         List(arr.length()) {
             val o = arr.getJSONObject(it)
             Streamer(o.getString("address"), o.getString("name"),
-                o.optString("ssid").ifEmpty { null }, o.optLong("updated"))
+                o.optString("ssid").ifEmpty { null }, o.optLong("updated"),
+                o.optString("output").ifEmpty { null })
         }
     }.getOrDefault(emptyList())
 
@@ -75,7 +89,7 @@ class StreamerStore(context: Context) {
         val arr = JSONArray()
         streamers.forEach {
             arr.put(JSONObject().put("address", it.address).put("name", it.name)
-                .put("ssid", it.ssid ?: "").put("updated", it.updated))
+                .put("ssid", it.ssid ?: "").put("updated", it.updated).put("output", it.output ?: ""))
         }
         prefs.edit().putString("list", arr.toString()).apply()
     }
