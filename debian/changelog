@@ -1,5 +1,9 @@
 mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
 
+  * HDMI screen: a track with no cover now shows the MUC album in the
+    art's place: the logo and the System, Network, Music and Audio rows
+    from the nothing-playing screen, live (read once a second, redrawn only
+    when a figure changes), moving across the screen as a cover would.
   * HDMI screen, nothing playing: the MUC logo's line transmits: the
     phrase's bits stream in from the left and flow into the analogue part,
     whose ripple runs on under the logo's own envelope; a glint sweeps

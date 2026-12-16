@@ -554,6 +554,31 @@ class Render(unittest.TestCase):
         for w in (0.001, 0.02, 0.03, 0.05, 0.08):
             self.assertIn(60 % d.frame_rate(w), (0,))
 
+    def test_no_cover_shows_the_live_rows(self):
+        """With no cover, the art's square is the MUC album: the logo and the System, Network, Music and
+        Audio rows, redrawn only when a figure changes."""
+        sc = self.screen
+        art, art_for = sc.art, sc.art_for
+        try:
+            sc.art, sc.art_for, sc.card, sc.card_key = None, ("none", ""), None, None
+            v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "eth0",
+                 "signal": None, "link": 1000, "util": 0.2, "rx": 184000, "tx": 2100,
+                 "services": {"mpd": "active"}, "output": "analog", "card": "HiFiBerry DAC+", "friends": ["x"]}
+            rows = sc.live_rows(v, "16 / 44.1")[:4]
+            self.assertEqual([r[0] for r in rows], ["System", "Network", "Music", "Audio"])
+            self.assertTrue(sc.set_card(rows))
+            self.assertFalse(sc.set_card(rows))   # nothing changed: nothing drawn
+            img = sc.art_image()
+            self.assertEqual(img.get_size(), (int(sc.s(d.ART)),) * 2)
+            lit = pygame.mask.from_threshold(img, (236, 232, 225, 255), (40, 40, 40, 255))
+            self.assertGreater(lit.count(), 500)   # the figures' text is there
+            self.assertTrue(sc.set_card(sc.live_rows(dict(v, cpu=9.0), "16 / 44.1")[:4]))
+            bg = sc.now_playing_background("", (300, 20))
+            sc.win.blit(bg, (0, 0))
+            self.save("now-playing-no-cover")
+        finally:
+            sc.art, sc.art_for, sc.card, sc.card_key = art, art_for, None, None
+
     def test_no_art_logo_moves_with_the_art(self):
         sc = self.screen
         sc.art = None

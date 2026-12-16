@@ -99,6 +99,8 @@ CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a 
 SHIMMER_EVERY, SHIMMER_CROSS, SHIMMER_WIDTH, SHIMMER_ALPHA = 7.0, 2.2, 45, 110
 GLINT_STRIP = 4                # design px
 IDLE_FPS_MAX = 20
+# The MUC album, in the art's square when a track has no cover: the logo, then the live rows.
+CARD_LOGO_Y, CARD_TOP, CARD_X, CARD_COLS, CARD_LINE = 78, 160, 40, 3, 46
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
@@ -616,8 +618,8 @@ class LiveStats:
                         self.seen[n] = self.clock()
             time.sleep(FRIENDS_EVERY)
 
-    def sample(self, fig):
-        """Reads everything due; returns the figures as a dict."""
+    def sample(self, fig, friends=True):
+        """Reads everything due; returns the figures as a dict. [friends]: look for other streamers too."""
         cpu = read_cpu()
         v = {"cpu": cpu_percent(self.cpu_prev, cpu)}
         self.cpu_prev = cpu
@@ -660,7 +662,7 @@ class LiveStats:
         v["services"] = self.every("services", 5, lambda: services_state(["mpd", "upmpdcli", "qobuz-proxy"]))
         v["output"] = self.every("output", 300, music.output_kind)
         v["card"] = self.every("card", 300, sound_card)
-        v["friends"] = self.friends()
+        v["friends"] = self.friends() if friends else []
         v["temps"], v["signals"], v["utils"] = list(self.temps), list(self.signals), list(self.utils)
         self.v = v
         return v
@@ -1178,6 +1180,7 @@ class Screen:
         self.logo_tex = self.wave_tex = None
         self.idle_cache = {}   # part name: (what it shows, position, surface, texture)
         self.art_tex, self.art_tex_for = None, False
+        self.card, self.card_key = None, None   # the MUC album shown when a track has no cover
         self.colour = HEALTH_COLOURS["good"]
         self.text_cache = {}
 
@@ -1254,8 +1257,9 @@ class Screen:
             return time.monotonic() - t0
         if whole or self.bg_tex is None:
             self.bg_tex = self.Texture.from_surface(self.gpu, bg)
-        if self.art_tex_for != self.art_for or self.art_tex is None:
-            self.art_tex_for, self.art_tex = self.art_for, self.Texture.from_surface(self.gpu, self.art_image())
+        showing = (self.art_for, None if self.art else self.card_key)
+        if self.art_tex_for != showing or self.art_tex is None:
+            self.art_tex_for, self.art_tex = showing, self.Texture.from_surface(self.gpu, self.art_image())
         rect = self.draw_strip(self.win, bg, now, phrase, t, health, playing, style)
         if self.strip_tex is None or self.strip_tex.get_rect().size != rect.size:
             self.strip_tex = self.Texture(self.gpu, rect.size, streaming=True)
@@ -1277,12 +1281,51 @@ class Screen:
         return spent
 
     def art_image(self):
-        """The album art, or the logo floating on black in its square when there is none."""
+        """The album art; when there is none, the MUC album: the logo and the live rows (set_card)."""
         if self.art:
             return self.art
+        if self.card is None:
+            self.card = self.card_image([])
+        return self.card
+
+    def set_card(self, rows):
+        """The figures for the MUC album shown when a track has no cover. Returns True if it changed."""
+        key = repr(rows)
+        if key == self.card_key:
+            return False
+        self.card_key, self.card = key, self.card_image(rows)
+        return True
+
+    def card_image(self, rows):
+        """The MUC album: the logo at the top of the art's square, then each row's label and its cells,
+        CARD_COLS to a line."""
         side = int(self.s(ART))
-        surf = self.pg.Surface((side, side), self.pg.SRCALPHA, 32)
-        self.draw_logo(surf, (ART / 2, ART / 2), 0.6, logo=self.art_logo)
+        surf = self.pg.Surface((side, side), 0, 32)
+        surf.fill((0, 0, 0))
+        if not rows:   # no figures yet: just the logo, in the middle as before
+            self.draw_logo(surf, (ART / 2, ART / 2), 0.6, logo=self.art_logo)
+            return surf
+        self.draw_logo(surf, (ART / 2, CARD_LOGO_Y), 0.6, logo=self.art_logo)
+        y = CARD_TOP
+        cw = (ART - 2 * CARD_X) / CARD_COLS
+        for label, cells in rows:
+            cells = [c for c in cells if c.get("caption") or c.get("value")]
+            self.pg.draw.line(surf, LINE, (self.s(CARD_X), self.s(y)), (self.s(ART - CARD_X), self.s(y)))
+            self.text(surf, label.upper(), (CARD_X, y + 8), name="inter_600.ttf", size=10, colour=MUTED)
+            y += 26
+            for i, c in enumerate(cells):
+                x = CARD_X + (i % CARD_COLS) * cw
+                cy = y + (i // CARD_COLS) * CARD_LINE
+                self.text(surf, c.get("caption", "").upper(), (x, cy), name="inter_600.ttf", size=8, colour=DIM)
+                vx = x
+                if c.get("dot"):
+                    self.dot(surf, c["dot"], (x + 3, cy + 22), 3)
+                    vx += 11
+                self.text(surf, c.get("value", ""), (vx, cy + 13), name=c.get("font", "jetbrains_mono_500.ttf"),
+                          size=14, colour=c.get("colour", INK))
+                if c.get("spark"):
+                    self.spark(surf, c["spark"], x, cy + 34, cw - 40, 5, c.get("span", 1))
+            y += ((len(cells) + CARD_COLS - 1) // CARD_COLS) * CARD_LINE + 8
         return surf
 
     def font(self, name, size):
@@ -1438,8 +1481,8 @@ class Screen:
                 side = self.s(ART)
                 surf.blit(self.art, (self.s(x) + (side - aw) / 2, self.s(y) + (side - ah) / 2))
             else:
-                # No art: the logo floats on the black in its place, and moves as the art would.
-                self.draw_logo(surf, (x + ART / 2, y + ART / 2), 0.6, logo=self.art_logo)
+                # No art: the MUC album (logo and live rows) in its place, moving as the art would.
+                surf.blit(self.art_image(), (self.s(x), self.s(y)))
         if title:
             self.text(surf, title, (W / 2, 630), size=13, colour=MUTED, anchor="midtop")
         return surf
@@ -1573,11 +1616,9 @@ class Screen:
                 self.spark(surf, c["spark"], x, 56, IDLE_CELL_W - 44, 9, c.get("span", 1))
         return surf
 
-    def idle_parts(self, v, version, fmt):
-        """The nothing-playing screen apart from the logo: [(name, (x, y) design px, surface)]. A part is
-        drawn again only when what it shows changed."""
-        host = socket.gethostname()
-        addr = v.get("address") or ""
+    def live_rows(self, v, fmt):
+        """The live figures as rows: [(label, [cell])], a cell being a dict with caption, value and maybe
+        font, colour, a dot before it, and a trend line (spark, span) under it."""
         iface = v.get("iface") or ""
         net = "Not connected" if not iface else "Ethernet" if iface.startswith("eth") else \
             ("Wi-Fi " + (v.get("band") or "")).strip()
@@ -1627,6 +1668,14 @@ class Screen:
             ("Friends", [{"caption": "", "value": n, "dot": good, "font": inter} for n in v.get("friends", [])[:5]]
              or [{"caption": "", "value": "None nearby", "font": inter, "colour": MUTED}]),
         ]
+        return rows
+
+    def idle_parts(self, v, version, fmt):
+        """The nothing-playing screen apart from the logo: [(name, (x, y) design px, surface)]. A part is
+        drawn again only when what it shows changed."""
+        host = socket.gethostname()
+        addr = v.get("address") or ""
+        rows = self.live_rows(v, fmt)
         wanted = [("host", (W / 2, IDLE_HOST_Y), ("host", host, addr)),
                   ("version", (W - 36, 28), ("version", version))]
         wanted += [(f"row{i}", (IDLE_X0, IDLE_ROWS_TOP + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
@@ -1851,7 +1900,12 @@ class App:
                 title = " · ".join(x for x in (now.get("artist"), now.get("title")) if x) \
                     if self.settings["title"] else ""
                 # The graphics chip moves the art itself: the background then changes only with the title.
-                want = ("np", screen.art_for, None if screen.gpu else pos, title)
+                if screen.art is None and time.monotonic() - sampled >= 1:   # the MUC album's figures
+                    sampled = time.monotonic()
+                    screen.set_card(screen.live_rows(self.live.sample(self.health.figures, friends=False),
+                                                     self.last_format)[:4])
+                want = ("np", screen.art_for, None if screen.gpu else pos, title,
+                        None if screen.gpu or screen.art else screen.card_key)
                 el = self.elapsed(now, playing)
                 shown = dict(now, elapsed=el)
                 whole = want != bg_key
