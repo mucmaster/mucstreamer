@@ -228,6 +228,19 @@ class LogoLine(unittest.TestCase):
         self.assertNotEqual(analog, moved)
 
 
+class BurstDirection(unittest.TestCase):
+    def test_wire_sound_runs_into_the_bits(self):
+        """On the wire line the bits come in from the right; the burst's ripple runs left to right,
+        towards the playhead, into them."""
+        def crest(t):   # x of the burst's highest point (y smallest), well inside its envelope
+            _, burst, _ = d.wire_points([1, 0], 50, 100, t, 100, 1100, 50)
+            pts = [pt for seg in burst for pt in seg if 600 - 40 < pt[0] < 600 - 8]
+            return min(pts, key=lambda q: q[1])[0]
+        dt = 0.02   # a small step: the crest moves well under half a ripple
+        moves = [crest(t + dt) - crest(t) for t in (1.0, 1.3, 1.7)]
+        self.assertTrue(sum(1 for m in moves if m > 0) >= 2, moves)
+
+
 class Smooth(unittest.TestCase):
     """What keeps the strip from flickering or jumping on a slow Pi."""
 
