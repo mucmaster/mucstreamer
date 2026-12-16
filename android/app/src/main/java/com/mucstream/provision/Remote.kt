@@ -702,11 +702,18 @@ data class UpdateStatus(
 ) {
     val summary: String get() = when {
         running -> "Updating"
+        "failed" in result -> result.replaceFirstChar { it.uppercase() }
         pending > 0 && waiting == "playing" -> "$pending waiting · after playback"
         pending > 0 -> "$pending waiting" + if (securityPending > 0) " · $securityPending security" else ""
-        "failed" in result -> result.replaceFirstChar { it.uppercase() }
         checked -> "Up to date"
         else -> "Not checked yet"
+    }
+
+    /** The dot: "updating" (brass, blinking) while a run is going, "failed" (red) after a failed run, else [level]. */
+    val dot: String get() = when {
+        running -> "updating"
+        "failed" in result -> "failed"
+        else -> level
     }
 
     companion object {

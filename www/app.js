@@ -293,15 +293,17 @@ pages.network = async () => {
   return 10000;
 };
 
-// Software updates (mucstream_update.py). The dot's colour is how much is waiting: green none, grey routine,
-// brass security, red security waiting over 30 days.
+// Software updates (mucstream_update.py). The dot blinks brass while updating and is red after a failed run;
+// otherwise its colour is how much is waiting: green none, grey routine, brass security, red security waiting
+// over 30 days.
 const UPDATE_DOT = {none: " up", routine: " routine", security: " security", overdue: " overdue"};
+const updateDot = (u) => u.running ? " updating" : (u.result || "").includes("failed") ? "" : (UPDATE_DOT[u.level] || "");
 const fmtWhen = (t) => t ? new Date(t * 1000).toLocaleString(undefined, {month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"}) : "–";
 function updateSummary(u) {
   if (u.running) return "Updating";
+  if (u.result && u.result.includes("failed")) return u.result;
   if (u.waiting === "playing" && u.pending) return `${u.pending} waiting · after playback`;
   if (u.pending) return `${u.pending} waiting` + (u.securityPending ? ` · ${u.securityPending} security` : "");
-  if (u.result && u.result.includes("failed")) return u.result;
   return u.lastCheck ? "Up to date" : "Not checked yet";
 }
 
@@ -333,7 +335,7 @@ pages.updates = async () => {
   every.addEventListener("change", () => save({every: every.value}));
   page("Updates", rebootBanner(u.restartNeeded),
     card(
-      el("div", {class: "row"}, el("span", {class: "dot" + (UPDATE_DOT[u.level] || "")}),
+      el("div", {class: "row"}, el("span", {class: "dot" + updateDot(u)}),
         el("span", {class: "v"}, updateSummary(u)), el("span", {class: "end"}, now)),
       row("Last check", fmtWhen(u.lastCheck)),
       row("Last update", fmtWhen(u.lastUpdate)),

@@ -41,6 +41,18 @@ class UpdateStatusTest {
         assertEquals("Update failed: E: x", parse("""{"lastCheck":1,"result":"update failed: E: x"}""").summary)
     }
 
+    @Test fun failureShownOverWaiting() {
+        val u = parse("""{"lastCheck":1,"level":"routine","pending":3,"result":"update failed: E: x"}""")
+        assertEquals("Update failed: E: x", u.summary)
+        assertEquals("failed", u.dot)
+    }
+
+    @Test fun dotBlinksWhileUpdatingThenFollowsLevel() {
+        assertEquals("updating", parse("""{"running":true,"level":"routine","pending":3,"lastCheck":1}""").dot)
+        assertEquals("none", parse("""{"level":"none","lastCheck":1,"result":"updated"}""").dot)
+        assertEquals("security", parse("""{"level":"security","pending":2,"lastCheck":1}""").dot)
+    }
+
     @Test fun modesInOrder() {
         assertEquals(listOf("auto", "check", "off"), UpdateStatus.MODES.keys.toList())
     }

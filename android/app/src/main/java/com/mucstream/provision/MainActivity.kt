@@ -1115,8 +1115,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
                     }
                 }
 
-                // Software updates. The dot is how much is waiting: green none, grey routine, brass security,
-                // red security waiting over 30 days. Window, schedule and auto-restart: web settings.
+                // Software updates. The dot blinks brass while updating and is red after a failed run; otherwise it is
+                // how much is waiting: green none, grey routine, brass security, red security waiting over 30 days. Window, schedule and auto-restart: web settings.
                 r.updates?.let { u ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -1124,8 +1124,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
                             if (!u.running) Text("UPDATE NOW", style = Caps.copy(color = Brass),
                                 modifier = Modifier.clickable(enabled = !r.busy) { r.updateNow(name) })
                         }
-                        Panel { InfoRow(u.summary, "", dot = when (u.level) {
-                            "routine" -> Muted; "security" -> Brass; "overdue" -> LogoRed; else -> Live }) }
+                        Panel { InfoRow(u.summary, "", blink = u.dot == "updating", dot = when (u.dot) {
+                            "updating", "security" -> Brass; "routine" -> Muted; "failed", "overdue" -> LogoRed; else -> Live }) }
                         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                             UpdateStatus.MODES.forEach { (mode, label) ->
                                 Text(label.uppercase(), style = if (mode == u.mode) Caps.copy(color = Ink) else Caps,
@@ -1230,13 +1230,15 @@ internal fun olderVersion(a: String, b: String): Boolean {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, dot: Color? = null, mono: Boolean = false, warn: Boolean = false) {
+private fun InfoRow(label: String, value: String, dot: Color? = null, mono: Boolean = false, warn: Boolean = false, blink: Boolean = false) {
+    val fade = if (blink) rememberInfiniteTransition(label = "blink").animateFloat(1f, 0.15f,
+        infiniteRepeatable(tween(600, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "blink").value else 1f
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape))
+            if (dot != null) Box(Modifier.size(8.dp).background(dot.copy(alpha = dot.alpha * fade), CircleShape))
             Text(label, style = Body.copy(fontSize = 14.sp, fontWeight = if (dot != null) FontWeight.Medium else FontWeight.Normal,
                 color = if (dot != null) Ink else Muted))
         }

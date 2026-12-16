@@ -10,6 +10,9 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     with UPDATE NOW and the mode; web settings: Updates page. The dot shows
     what is waiting: green none, grey routine, brass security, red security
     waiting over 30 days.
+  * Updates dot: blinks brass while an update runs, then green when done
+    (nothing waiting) or red if it failed; a failed run's message now shows
+    before the waiting count. App and web settings.
   * HDMI screen, nothing playing: the MUC logo's line transmits: the
     phrase's bits stream in from the left and flow into the analogue part,
     whose ripple runs on under the logo's own envelope; a glint sweeps
