@@ -981,12 +981,13 @@ def faint_noise(x, t):
     return _NOISE[(int(x) // 3 + 131 * int(t * 4)) % len(_NOISE)]
 
 
-def burst_line(p, way, t, end, mid, amp=1.0, health="good", noise_seed=0):
+def burst_line(p, way, t, end, mid, amp=1.0, health="good", noise_seed=0, inward=False):
     """The burst of "music" at the playhead [p], running [way] (1 right, -1 left) as far as [end]:
-    a ripple that travels under a fixed envelope (burst_envelope), plus a little jitter on its quiet
-    end (more, and all along, when the stream is at risk), broken into dashes when it is impacted.
-    Returns its polylines. The shape is worked out once (_BURST); a frame only turns the phase."""
-    ph = -way * t * BURST_SPEED
+    a ripple that travels under a fixed envelope (burst_envelope), away from the playhead, or towards
+    it when [inward], plus a little jitter on its quiet end (more, and all along, when the stream is
+    at risk), broken into dashes when it is impacted. Returns its polylines. The shape is worked out
+    once (_BURST); a frame only turns the phase."""
+    ph = (1 if inward else -1) * way * t * BURST_SPEED
     s1, c1 = math.sin(ph), math.cos(ph)
     jit = 0.6 if health == "good" else 3.2
     k = int(t * 30) * 97 + noise_seed * 131      # the jitter changes every frame at 30 frames a second
@@ -1062,7 +1063,8 @@ def wire_points(bits, el, dur, t, x0, x1, mid, amp=1.0, health="good", noise_see
             y = mid - WIRE_BITS_AMP * amp if bits[k] else mid + WIRE_BITS_AMP * amp
             ahead += [(x, y), (nxt, y)]
             x = nxt
-    segments = burst_line(p, -1, t, x0, mid, amp, health, noise_seed)
+    # The sound runs left to right, headlong into the bits coming the other way.
+    segments = burst_line(p, -1, t, x0, mid, amp, health, noise_seed, inward=True)
     noise = []
     x = x0
     while x < p - BURST_LEN:

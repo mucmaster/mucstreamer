@@ -1,3 +1,11 @@
+mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
+
+  * HDMI screen: on the wire progress line the burst's ripple now runs
+    left to right, towards the playhead, headlong into the bits streaming
+    in from the right (it ran away from them, leftwards).
+
+ -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:55:00 -0800
+
 mucstreamer (1.32.0-1) trixie; urgency=medium
 
   * Software updates: the streamer keeps the whole system up to date by
