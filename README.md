@@ -11,15 +11,14 @@ and its Android app.
 
 ## Quick install
 
-No building needed: the [latest release](https://github.com/mucmaster/mucstreamer/releases/latest) has the Pi
-package (`mucstreamer_<version>_all.deb`) and the app (`mucstreamer-<version>.apk`), each with a `.sha256`.
+The Pi package comes from MUC's signed apt repository, https://apt.mucbits.ca/. Build the app yourself
+([BUILDING.md](BUILDING.md), "Android app"); the [latest release](https://github.com/mucmaster/mucstreamer/releases/latest)
+has the source tarball with its `.sha256`.
 
 1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
-2. Add the upmpdcli apt repository ([BUILDING.md](BUILDING.md), "Apt repositories").
-3. Copy the .deb to the Pi and run `sudo apt install ./mucstreamer_*_all.deb`.
+2. Add the upmpdcli and MUC apt repositories ([BUILDING.md](BUILDING.md), "Apt repositories").
+3. Run `sudo apt install mucstreamer` (it brings qobuz-proxy for Qobuz Connect).
 4. Reboot once.
-
-Qobuz Connect (optional) needs qobuz-proxy, built separately: BUILDING.md, "qobuz-proxy".
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
 
@@ -128,18 +127,20 @@ work than the default, which draws sharp at the display's own resolution). Resta
 
 ## Install on the Pi
 
-Install the package from the latest release (Quick install, above), or build it as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
+Install the package from the MUC apt repository (Quick install, above), or build it as described in [BUILDING.md](BUILDING.md). Installing pulls in mpd,
 upmpdcli and the rest; updating works the same way. Settings in `/etc/mucstream` and pairings in
 `/var/lib/mucstream` are kept across upgrades.
 
 ### A new Pi (Raspberry Pi OS 13 "trixie", 64-bit)
 
-upmpdcli comes from its own apt repository. Add it once, before the first install
-(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check the key's fingerprint:
+upmpdcli and MUCstreamer come from two apt repositories. Add them once, before the first install
+(the commands are in [BUILDING.md](BUILDING.md), "Apt repositories"), and check the keys' fingerprints:
 
 | Source | Key | Fingerprint | Where the publisher shows it |
 | --- | --- | --- | --- |
 | upmpdcli (lesbonscomptes) | Jean-Francois Dockes, rsa4096, 2016-02-21, expires 2028-11-02 | `F8E3 3472 5692 2A8A E767 605B 7808 CE96 D38B 9201` | [lesbonscomptes.com signatures page](https://www.lesbonscomptes.com/pages/signatures.html), and the same value on the author's second site, [recoll.org](http://www.recoll.org/pages/dockes-key.html) |
+| MUC (working key, signs the repository) | ed25519, 2026-12-16, expires 2029-12-15 | `575D B492 3D28 159B 53D6  5153 7EB9 3101 9B5B 0423` | this README |
+| MUC (backup key) | ed25519, 2026-12-16, expires 2029-12-15 | `D608 6791 8020 5D1D 2D7F  E283 8FD9 7E22 73EA 14B8` | this README |
 
 Checked December 2026. To check a keyring on the Pi: `gpg --show-keys /usr/share/keyrings/<file>`.
 
@@ -236,8 +237,39 @@ signed by that streamer's CA.
 | `POST /unpair` | remove the calling phone |
 | `POST /pair/code` | one-time code for adding another phone |
 | `GET /wifi`, `POST /wifi` | visible networks; switch network |
+| `GET /updates`, `POST /updates` | software updates: status and settings (`mode`, `window`, `every`, `autoRestart`) |
+| `POST /updates/run` | Update now |
 | `POST /service/restart` | mpd, upmpdcli or qobuz-proxy |
 | `POST /shutdown`, `POST /reboot` | |
+
+## Software updates
+
+A streamer keeps the whole system up to date by itself: Debian (security fixes included), Raspberry Pi
+kernel and firmware, upmpdcli, MUCstreamer and qobuz-proxy, from every apt source it has. `mucstream-update.timer`
+starts `mucstream-update.service` every 30 minutes; the service (`mucstream_update.py`) decides whether to do
+anything:
+
+| Setting | |
+|---|---|
+| Updates | **Automatic** (default): check and install in the window. **Check only**: check and show what's waiting; install on Update now. **Off**: nothing on a schedule |
+| Window | 03:00–05:00 by default, in the streamer's time zone |
+| How often | daily (default) or weekly |
+| Restart automatically | on by default: restarts in the window after an update that needs it (kernel, firmware, C library, systemd) |
+
+A run waits while music is playing (an open playback stream) and tries again later in the window. It runs
+`apt-get update`, then `apt-get full-upgrade` with no prompts, keeping the streamer's config files when a
+package ships a new one (`--force-confold`). Before installing it finishes any install a power cut broke
+(`dpkg --configure -a`) and backs up the paths in `deploy/muc-state` to `/var/lib/mucstream/update-backup.tgz`
+(mode 600); afterwards it runs `muc-check` and empties apt's download cache. **Update now** (app or web
+settings) means now: it runs at once, whatever the mode, window, schedule or playback, and with auto-restart on it
+restarts straight after an update that needs it, mid-song or not. Settings: `/var/lib/mucstream/updates.json`; the last result:
+`/var/lib/mucstream/update-state.json`; the log: `journalctl -u mucstream-update`.
+
+The app's UPDATES row and the web settings' Updates page colour their dot by what is waiting: green nothing,
+grey routine updates, brass security updates, red security updates waiting more than 30 days.
+
+MUCstreamer and qobuz-proxy come through the same run from MUC's signed apt repository; the
+`muc-archive-keyring` package keeps its key and source on the streamer.
 
 ## Build the Android app
 

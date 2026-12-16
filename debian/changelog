@@ -1,5 +1,18 @@
-mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
+mucstreamer (1.32.0-1) trixie; urgency=medium
 
+  * Software updates: the streamer keeps the whole system up to date by
+    itself with an unattended apt-get full-upgrade (Debian, Raspberry Pi,
+    upmpdcli, MUCstreamer, qobuz-proxy). mucstream-update.timer every 30
+    minutes; mode Automatic (default), Check only or Off; a window
+    (03:00-05:00), daily or weekly, restart automatically on or off. It
+    waits while music plays, keeps config files (--force-confold), backs up
+    the muc-state paths first and runs muc-check after. App: UPDATES row
+    with UPDATE NOW and the mode; web settings: Updates page. The dot shows
+    what is waiting: green none, grey routine, brass security, red security
+    waiting over 30 days.
+  * Updates dot: blinks brass while an update runs, then green when done
+    (nothing waiting) or red if it failed; a failed run's message now shows
+    before the waiting count. App and web settings.
   * HDMI screen: a track with no cover now shows the MUC album in the
     art's place: the logo and the System, Network, Music and Audio rows
     from the nothing-playing screen, live (read once a second, redrawn only
@@ -81,12 +94,16 @@ mucstreamer (1.31.1-1) UNRELEASED; urgency=medium
     current track continues from the same second. The receiver's queue is
     replaced; the donor keeps its own, stopped. Qobuz links are pointed at
     the receiver's own Qobuz server. Not offered during Qobuz Connect.
+  * Depends on muc-archive-keyring and qobuz-proxy (was Recommends): both
+    come from the MUC apt repository, https://apt.mucbits.ca/, so
+    `apt install mucstreamer` on a Pi with that source set up brings
+    everything. Docs and the Download page give the steps.
 
   * App: moving playback no longer gives up when the receiver's seek times
     out (mpd still buffering the new stream). It waits for playback to
     start, seeks, retries up to three times, and makes sure the receiver
     is playing before the donor stops and the rest of the queue moves.
- -- MUCstreamer <faqenright@gmail.com>  Sun, 13 Dec 2026 12:20:00 -0800
+ -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:50:00 -0800
 
 mucstreamer (1.31.0-1) trixie; urgency=medium
 

@@ -104,16 +104,33 @@ sudo apt-get update
 gpg --show-keys /usr/share/keyrings/lesbonscomptes.gpg   # compare with the fingerprint in README.md
 ```
 
-## Install on the Pi
-
-Start from Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2), with SSH. Copy the packages over, then:
+MUCstreamer and qobuz-proxy come from the MUC apt repository (https://apt.mucbits.ca/, signed). Add it once;
+after that the `muc-archive-keyring` package keeps the key and the source up to date:
 
 ```sh
-sudo apt install ./mucstreamer_*_all.deb ./qobuz-proxy_*_all.deb   # qobuz-proxy is optional
-sudo reboot                                                           # once, after the first install
+sudo curl -fsSL https://apt.mucbits.ca/muc-archive-keyring.pgp -o /usr/share/keyrings/muc-archive-keyring.pgp
+gpg --show-keys /usr/share/keyrings/muc-archive-keyring.pgp   # compare with the fingerprints in README.md
+sudo tee /etc/apt/sources.list.d/muc.sources >/dev/null <<'SRC'
+Types: deb
+URIs: https://apt.mucbits.ca/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/muc-archive-keyring.pgp
+SRC
+sudo apt-get update
 ```
 
-Upgrading is the same `apt install` with newer files. `sudo apt remove mucstreamer` removes it; settings in
+## Install on the Pi
+
+Start from Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2), with SSH, and both repositories above. Then:
+
+```sh
+sudo apt install mucstreamer   # pulls in qobuz-proxy and muc-archive-keyring
+sudo reboot                    # once, after the first install
+```
+
+A package you built yourself installs the same way: `sudo apt install ./mucstreamer_*_all.deb`. After that the
+streamer keeps itself up to date (README.md, "Software updates"). `sudo apt remove mucstreamer` removes it; settings in
 `/etc/mucstream` and pairings in `/var/lib/mucstream` are kept. README.md, "A new Pi", covers
 HiFiBerry boards, Qobuz sign-in, and pairing the app.
 
@@ -194,16 +211,7 @@ Spotify gives unofficial Connect clients no audio.
 
 ### CI
 
-`.github/workflows/android.yml` builds and tests the app on every push and pull request and uploads
-`mucstreamer-<version>.apk` with its `.sha256` as the run's artifact, kept for 7 days. A push of a release tag also publishes
-them as a GitHub Release, but only when the APK's version equals the tag and it was signed with the release
-key. A manual run (`workflow_dispatch`) can build any commit, branch or tag given in its `commit` input; it
-never publishes a Release.
-
-| Repository setting | Kind | Meaning |
-| --- | --- | --- |
-| `SIGNING_KEYSTORE_B64` | secret | the release keystore, base64 |
-| `SIGNING_PASSWORD` | secret | its password (store and key) |
-
-Pull requests are built with a throwaway debug key and never see the secrets.
-CI passes no Dropbox key, so the published APKs have no Dropbox entry; build your own with your key for it.
+`.github/workflows/android.yml` runs only when started by hand (Actions, "Check Android app", Run workflow):
+it compiles the app and runs its unit tests. It never runs on commits, signs nothing, keeps no APK and
+publishes nothing; build the app you install yourself, as above, with your own key (and your Dropbox key,
+if you use Dropbox).

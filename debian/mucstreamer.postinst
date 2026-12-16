@@ -67,6 +67,10 @@ fi
 rm -f /etc/mucstream/raspotify.env
 systemctl enable mucstream-provision.service mucstream-control.service \
   mucstream-wifiwatch.service mucstream-web.service mucstream-display.service
+# Software updates: the timer runs every 30 minutes and the service decides (mode, window, schedule).
+# The service itself is never restarted here: this script may be running inside it (an update of this package).
+systemctl enable mucstream-update.timer
+systemctl start mucstream-update.timer || true
 # mpd and upmpdcli read MUCstreamer's own files in /etc/mucstream (the package's drop-ins), so
 # they must exist before those services start again: a failure here fails the install. The distributions'
 # own files are never edited; settings.json is created once and never rewritten.

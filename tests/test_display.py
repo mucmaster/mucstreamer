@@ -433,11 +433,15 @@ class Packaging(unittest.TestCase):
     def test_every_unit_is_installed_enabled_and_removed(self):
         meson, postinst, prerm = read("meson.build"), read("debian", "mucstreamer.postinst"), \
             read("debian", "mucstreamer.prerm")
-        for f in os.listdir(os.path.join(SRC, "systemd")):
-            if f.endswith(".service"):
+        units = os.listdir(os.path.join(SRC, "systemd"))
+        for f in units:
+            if f.endswith((".service", ".timer")):
                 self.assertIn(f"systemd/{f}", meson)
-                self.assertIn(f, postinst)
-                self.assertIn(f, prerm)
+                # A service its timer starts is enabled and removed through the timer.
+                timer = f[:-len(".service")] + ".timer"
+                name = timer if f.endswith(".service") and timer in units else f
+                self.assertIn(name, postinst)
+                self.assertIn(name, prerm)
 
     def test_display_user_and_groups(self):
         users = read("systemd", "mucstream.sysusers")

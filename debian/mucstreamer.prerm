@@ -3,7 +3,8 @@
 set -e
 if [ "$1" = remove ]; then
   systemctl disable --now mucstream-provision.service mucstream-control.service \
-    mucstream-wifiwatch.service mucstream-web.service mucstream-display.service 2>/dev/null || true
+    mucstream-wifiwatch.service mucstream-web.service mucstream-display.service \
+    mucstream-update.timer 2>/dev/null || true
 fi
 #DEBHELPER#
 exit 0

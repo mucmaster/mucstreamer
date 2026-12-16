@@ -17,6 +17,7 @@ modules = files(
   'src/mucstream/mucstream_control.py', 'src/mucstream/mucstream_display.py', 'src/mucstream/mucstream_music.py',
   'src/mucstream/mucstream_mdnsname.py', 'src/mucstream/mucstream_netmon.py',
   'src/mucstream/mucstream_settings.py', 'src/mucstream/mucstream_svcconf.py',
+  'src/mucstream/mucstream_update.py',
   'src/mucstream/mucstream_web.py', 'src/mucstream/mucstream_webca.py',
   'src/mucstream/mucstream_wifiwatch.py')
 install_data(modules, install_dir : libdir)
@@ -37,7 +38,8 @@ install_data('data/phrases', install_dir : get_option('datadir') / 'mucstream')
 install_data(
   ['systemd/mucstream-provision.service', 'systemd/mucstream-control.service',
    'systemd/mucstream-wifiwatch.service', 'systemd/mucstream-web.service',
-   'systemd/mucstream-display.service'],
+   'systemd/mucstream-display.service', 'systemd/mucstream-update.service',
+   'systemd/mucstream-update.timer'],
   install_dir : unitdir)
 install_data('systemd/mpd.service.d/mucstream.conf', install_dir : unitdir / 'mpd.service.d')
 # upmpdcli reads MUCstreamer's own file in /etc/mucstream (mucstream_svcconf.py).

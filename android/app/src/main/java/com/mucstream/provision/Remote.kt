@@ -454,6 +454,27 @@ class Remote(context: Context, private val store: StreamerStore) {
     fun setQobuzConnect(name: String, on: Boolean) =
         post(name, "/qobuzconnect", JSONObject().put("on", on)) { loadQobuzConnect(name) }
 
+    /** Software updates on the selected streamer, or null when it predates them (no row then). */
+    var updates by mutableStateOf<UpdateStatus?>(null); private set
+
+    /** Silent like [loadQobuzConnect]: an older streamer answers 404 and gets no row. */
+    fun loadUpdates(name: String, reset: Boolean = true) {
+        if (reset) updates = null
+        val o = online[name] ?: return
+        io.execute {
+            val (rc, body) = call(o, "GET", "/updates")
+            val u = if (rc == 200) runCatching { UpdateStatus.parse(JSONObject(body)) }.getOrNull() else null
+            main.post { if (rc == 200 || rc == 404 || reset) updates = u }
+        }
+    }
+
+    /** "auto", "check" or "off"; the window, schedule and auto-restart are set in the web settings. */
+    fun setUpdateMode(name: String, mode: String) =
+        post(name, "/updates", JSONObject().put("mode", mode)) { loadUpdates(name, reset = false) }
+
+    /** Update now: the streamer updates whatever the mode, window or schedule (it restarts if needed and allowed). */
+    fun updateNow(name: String) = post(name, "/updates/run", JSONObject()) { loadUpdates(name, reset = false) }
+
     /** Forgets the streamer's Qobuz login; it restarts upmpdcli. */
     fun signOutQobuz(name: String) = post(name, "/qobuz", JSONObject().put("signOut", true)) {
         qobuzSignedIn = false
@@ -668,5 +689,42 @@ class Remote(context: Context, private val store: StreamerStore) {
         fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
         private fun parse(der: ByteArray) =
             CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate
+    }
+}
+
+/**
+ * A streamer's software updates (GET /updates, mucstream_update.py). [level] is how much is waiting:
+ * none, routine, security, or overdue (security updates waiting over 30 days); the app colours its dot by it.
+ */
+data class UpdateStatus(
+    val mode: String, val level: String, val running: Boolean, val pending: Int, val securityPending: Int,
+    val waiting: String, val result: String, val checked: Boolean,
+) {
+    val summary: String get() = when {
+        running -> "Updating"
+        "failed" in result -> result.replaceFirstChar { it.uppercase() }
+        pending > 0 && waiting == "playing" -> "$pending waiting · after playback"
+        pending > 0 -> "$pending waiting" + if (securityPending > 0) " · $securityPending security" else ""
+        checked -> "Up to date"
+        else -> "Not checked yet"
+    }
+
+    /** The dot: "updating" (brass, blinking) while a run is going, "failed" (red) after a failed run, else [level]. */
+    val dot: String get() = when {
+        running -> "updating"
+        "failed" in result -> "failed"
+        else -> level
+    }
+
+    companion object {
+        val MODES = linkedMapOf("auto" to "Automatic", "check" to "Check only", "off" to "Off")
+
+        fun parse(j: JSONObject) = UpdateStatus(
+            mode = j.optJSONObject("settings")?.optString("mode").orEmpty().ifEmpty { "auto" },
+            level = j.optString("level", "none"), running = j.optBoolean("running"),
+            pending = j.optInt("pending"), securityPending = j.optInt("securityPending"),
+            waiting = j.optString("waiting"), result = j.optString("result"),
+            checked = !j.isNull("lastCheck"),
+        )
     }
 }

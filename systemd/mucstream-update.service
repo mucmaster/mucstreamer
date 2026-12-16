@@ -1,0 +1,15 @@
+[Unit]
+Description=MUCstreamer software update (apt-get full-upgrade of the whole streamer)
+Documentation=file:///usr/lib/mucstream/mucstream_update.py
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Decides for itself whether to run: mode, window and schedule in /var/lib/mucstream/updates.json.
+ExecStart=/usr/bin/python3 /usr/lib/mucstream/mucstream_update.py run
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h
+# A stop must never kill dpkg half way (as Debian's apt-daily-upgrade.service).
+KillMode=process
