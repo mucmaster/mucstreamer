@@ -3,6 +3,10 @@ package com.mucstream.provision
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -276,7 +280,8 @@ private fun Cover(art: String?, move: MoveView?, arrived: Int = 0) {
                         MucMark(t.kind, width = 56.dp, moving = chosen, label = "")
                         Spacer(Modifier.width(16.dp))
                         Text(t.name, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (chosen) Chase()
                     }
                 }
             }
@@ -299,6 +304,21 @@ private fun Cover(art: String?, move: MoveView?, arrived: Int = 0) {
                 .then(if (open && moving == null) Modifier.clickable { close() } else Modifier)
         ) {
             Art(art, Modifier.fillMaxSize().border(1.dp, Line, Shape), Shape, px = 1024)
+        }
+    }
+}
+
+/** Gold lights that come on one after another, round and round: the move is under way. */
+@Composable
+private fun Chase(count: Int = 5) {
+    val step = rememberInfiniteTransition(label = "chase").animateFloat(0f, count.toFloat(),
+        infiniteRepeatable(tween(count * 160, easing = LinearEasing)), label = "step").value
+    Row(Modifier.padding(start = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        repeat(count) { i ->
+            // The lit one is brightest; the two behind it fade out.
+            val behind = ((step.toInt() - i) % count + count) % count
+            val a = when (behind) { 0 -> 1f; 1 -> 0.55f; 2 -> 0.25f; else -> 0.1f }
+            Box(Modifier.size(6.dp).background(Brass.copy(alpha = a), CircleShape))
         }
     }
 }
