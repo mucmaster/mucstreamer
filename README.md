@@ -216,14 +216,29 @@ signed by that streamer's CA.
    in and tap Pair. Once a phone is paired this window stays shut, so a
    restart doesn't let other devices on the network pair.
 
-`sudo mucstream-reset` makes a new CA and forgets every phone.
+`sudo mucstream-reset` makes a new CA and forgets every phone and browser.
+
+### Web settings sign-in
+
+The web settings (`mucstream_web.py`, HTTPS on port 443) use no client
+certificates. A browser without the `muc` cookie gets the sign-in page;
+**Request access** makes a request with a random 6-digit PIN good for
+2 minutes (`mucstream_browsers.py`; waiting requests in
+`/run/mucstream/browser-requests.json`, at most 3, one per address). Paired
+phones get the PIN in `GET /status` (`signin`) and the app shows it on the
+streamer's page; `sudo mucstream-pair --browser` prints it. The right PIN
+sets a random token as an HttpOnly, Secure, SameSite=Strict cookie; the
+streamer keeps only its SHA-256, in `/var/lib/mucstream/browsers.json`. Five
+wrong PINs cancel a request. A browser unused for 30 days is dropped. The
+page's own certificate comes from the streamer (`mucstream_webca.py`):
+browsers warn until its root is trusted, which is optional.
 
 ### Unpairing
 
 - Forgetting a streamer in the app (long-press) tells it to drop this
   phone's certificate, then clears the phone's copy.
-- `sudo mucstream-pair --list` shows paired phones; `--revoke ID` (a prefix
-  is enough) or `--revoke all` removes them.
+- `sudo mucstream-pair --list` shows paired phones and signed-in browsers;
+  `--revoke ID` (a prefix is enough) or `--revoke all` removes them.
 - A phone unused for 60 days is dropped automatically, which covers phones
   that were uninstalled or lost.
 - The app's data is excluded from Android backup and device transfer, and
@@ -237,10 +252,10 @@ signed by that streamer's CA.
 | `GET /search?udn&q` | instant search in the streamer's index of a library |
 | `GET /output` | rate, bits and format the sound card is being sent now (`{}` when idle) |
 | `GET /qobuz`, `POST /qobuz` | Qobuz sign-in state and link; `{"signOut": true}` |
-| `GET /status` | name, network, addresses, uptime, temperature, undervoltage, disk, music services |
+| `GET /status` | name, network, addresses, uptime, temperature, undervoltage, disk, music services; `signin`: browsers waiting with their PIN |
 | `POST /net/start`, `POST /net/stop` | start or stop network sampling for this phone; it also stops 15 s after the phone's last `GET /net`, so nothing runs unless the status page (or a plugged-in HDMI screen) is watching |
 | `GET /net?after=N` | 1-second samples up to 5 minutes while sampling: per interface (eth0, wlan0) bytes in/out, drops and errors, two unused slots (were the router ping; always null and 0), link up, Wi-Fi signal, link rate in Mb/s; `_mpd` is [playing, stream kbps, playback kept time]; `_music` is [bytes in per second, out-of-order packets] on the connection bringing the music in, while something plays; `audio` is mpd's format; `other` names a non-mpd player using the sound card |
-| `GET /phones`, `POST /phones/remove` | paired phones |
+| `GET /phones`, `POST /phones/remove` | paired phones and signed-in browsers (`kind`) |
 | `POST /unpair` | remove the calling phone |
 | `POST /pair/code` | one-time code for adding another phone |
 | `GET /wifi`, `POST /wifi` | visible networks; switch network |

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUCstreamer</title>
+<link rel="icon" type="image/png" href="/static/favicon.png">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/signin.js" defer></script>
+</head>
+<body>
+<div class="signin">
+  <img class="logo" src="/static/logo.png" alt="MUC">
+  <div class="card" id="ask">
+    <div class="actions"><button class="primary" type="button" id="request">Request access</button></div>
+  </div>
+  <form class="card" id="form" autocomplete="off" hidden>
+    <div class="row"><span class="k">PIN</span><span class="v"><input id="pin" class="pin" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></span></div>
+    <div class="row"><span class="v muted" id="where"></span><span class="end"><button class="primary" type="submit" id="go">Sign in</button></span></div>
+  </form>
+  <div class="error" id="err"></div>
+  <a class="root muted" href="/root.crt">Root certificate</a>
+</div>
+</body>
+</html>

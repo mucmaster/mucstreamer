@@ -7,11 +7,10 @@ and that user's group can open. Each request is one JSON line
 {"ok": false, "error": "..."}. Only the operations below exist, so a fault
 in the web server can't do more than the settings page itself can.
 
-The web server checks the browser's certificate in TLS (it must come from this
-streamer's CA) and then asks `auth` whether that certificate is still paired,
-because revocation and the 60-day expiry live here.
+The web server asks `auth` whether a browser's cookie belongs to a signed-in
+browser (mucstream_browsers.py), because sign-in, removal and the 30-day
+expiry live here.
 """
-import base64
 import grp
 import json
 import logging
@@ -23,6 +22,7 @@ import struct
 import threading
 import time
 
+import mucstream_browsers as browsers
 import mucstream_ca as ca
 import mucstream_music as music
 import mucstream_settings as settings
@@ -41,10 +41,19 @@ class Failure(Exception):
     pass
 
 
-def _phone_list(me=None):
-    return [{"id": k, "name": v.get("name", ""), "kind": v.get("kind", "phone"),
-             "added": v.get("added", 0), "seen": v.get("seen", 0), "you": k == me}
-            for k, v in sorted(ca.phones().items(), key=lambda kv: kv[1].get("added", 0))]
+def device_list(me=None):
+    """Paired phones, then signed-in browsers: [{id, name, kind, added, seen, you}]."""
+    out = []
+    for kind, items in (("phone", ca.phones()), ("browser", browsers.browsers())):
+        out += [{"id": k, "name": v.get("name", ""), "kind": kind,
+                 "added": v.get("added", 0), "seen": v.get("seen", 0), "you": k == me}
+                for k, v in sorted(items.items(), key=lambda kv: kv[1].get("added", 0))]
+    return out
+
+
+def remove_device(did):
+    """Removes a paired phone or a signed-in browser by id."""
+    return ca.remove_phone(did) or browsers.remove(did)
 
 
 def _output():
@@ -62,20 +71,23 @@ class Ops:
 
     # ---- who is asking
     def op_auth(self, a):
-        serial = str(a.get("serial", ""))
-        info = ca.phones().get(serial)
-        if not info or not ca.check_phone(serial):
-            return {"paired": False}
-        return {"paired": True, "name": info.get("name", ""), "kind": info.get("kind", "phone")}
+        sid, info = browsers.check(str(a.get("token", "")))
+        if not sid:
+            return {"signedIn": False}
+        return {"signedIn": True, "id": sid, "name": info.get("name", "")}
 
-    def op_enrol(self, a):
-        code = str(a.get("code", "")).replace(" ", "")
-        name = str(a.get("name", "")).strip()[:64] or "browser"
-        if not (code.isdigit() and len(code) == 6) or not self.ctl.take_pair_code(code):
-            raise Failure("wrong or expired code")
-        p12, serial = ca.issue_browser(name, code)
-        log.info("browser %r enrolled (%s)", name, serial[:12])
-        return {"p12": base64.b64encode(p12).decode(), "id": serial}
+    def op_signin_request(self, a):
+        rid, expires = browsers.request(str(a.get("name", "")), str(a.get("address", "")))
+        log.info("browser sign-in requested from %s", a.get("address", "?"))
+        return {"request": rid, "expires": expires}
+
+    def op_signin_confirm(self, a):
+        res = browsers.confirm(str(a.get("request", "")), str(a.get("pin", "")).replace(" ", ""))
+        if not res:
+            raise Failure("wrong or expired PIN")
+        token, sid = res
+        log.info("browser signed in (%s)", sid)
+        return {"token": token, "id": sid}
 
     def op_root(self, a):
         which = "next" if a.get("which") == "next" else "current"
@@ -173,11 +185,11 @@ class Ops:
         return {"wifi": wifi, "addresses": c.addresses()}
 
     def op_access(self, a):
-        return {"devices": _phone_list(str(a.get("me", ""))), "certs": webca.info(),
-                "expireDays": ca.EXPIRE_SECONDS // 86400}
+        return {"devices": device_list(str(a.get("me", ""))), "certs": webca.info(),
+                "expireDays": ca.EXPIRE_SECONDS // 86400, "browserExpireDays": browsers.EXPIRE_SECONDS // 86400}
 
     def op_access_remove(self, a):
-        if not ca.remove_phone(str(a.get("id", ""))):
+        if not remove_device(str(a.get("id", ""))):
             raise Failure("no such device")
         return {}
 
@@ -277,18 +289,19 @@ def start(ctl):
         os.chmod(SOCKET, 0o600)   # no web user: root only
     threading.Thread(target=server.serve_forever, name="admin", daemon=True).start()
 
+    try:   # browsers no longer use client certificates (up to 1.32 they did)
+        dropped = ca.drop_browser_certs()
+        if dropped:
+            log.info("forgot %d browser certificate(s); browsers now sign in with a PIN", dropped)
+        os.remove(os.path.join(webca.WEB_DIR, "client-ca.pem"))
+    except FileNotFoundError:
+        pass
+    except Exception:
+        log.exception("browser certificates")
+
     def keep_certs():
         while True:
             try:
-                client_ca = os.path.join(webca.WEB_DIR, "client-ca.pem")
-                pem = ca.ca_pem()
-                try:
-                    with open(client_ca, "rb") as f:
-                        same = f.read() == pem
-                except OSError:
-                    same = False
-                if not same:   # the web server checks browser certificates against this (public)
-                    webca._write(client_ca, pem, 0o644)
                 if webca.ensure():
                     log.info("web server certificate issued for %s", ", ".join(webca.info()["server"]["names"]))
             except Exception:

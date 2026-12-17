@@ -59,7 +59,23 @@ data class NetPoint(
     val link: Int? = null,
 )
 
-data class Phone(val id: String, val name: String, val you: Boolean)
+data class Phone(val id: String, val name: String, val you: Boolean, val browser: Boolean = false)
+
+/** A browser waiting to sign in to the streamer's web settings: the person types [pin] there. */
+data class SignIn(val pin: String, val browser: String, val address: String, val expires: Long) {
+    companion object {
+        /** From GET /status's "signin" (absent on older streamers). */
+        fun parse(status: JSONObject?): List<SignIn> {
+            val arr = status?.optJSONArray("signin") ?: return emptyList()
+            return (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val pin = o.optString("pin")
+                if (pin.length != 6) null
+                else SignIn(pin, o.optString("name").ifEmpty { "Browser" }, o.optString("address"), o.optLong("expires"))
+            }
+        }
+    }
+}
 
 /**
  * Finds streamers on the local network (mDNS `_mucstream._tcp`) and talks to
@@ -346,7 +362,7 @@ class Remote(context: Context, private val store: StreamerStore) {
         phones.clear()
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            phones += Phone(o.getString("id"), o.optString("name"), o.optBoolean("you"))
+            phones += Phone(o.getString("id"), o.optString("name"), o.optBoolean("you"), o.optString("kind") == "browser")
         }
     }
 

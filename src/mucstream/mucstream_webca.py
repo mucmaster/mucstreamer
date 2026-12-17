@@ -28,8 +28,9 @@ the web service's user reads):
     server.key, server.pem  the current server certificate (+ delegate)
     next/                   a renewed root + delegate, until `switch`
 
-Browser *client* certificates are a separate matter: the streamer's own CA
-(mucstream_ca.py), the one that certifies phones, issues them.
+Installing the root is optional: without it browsers warn about the page and
+the person continues past the warning. Browsers prove who they are with a PIN
+from the app and a cookie (mucstream_browsers.py), not certificates.
 
 Works with python3-cryptography 38 (Debian 12).
 """
