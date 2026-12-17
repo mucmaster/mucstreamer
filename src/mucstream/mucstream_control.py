@@ -19,13 +19,16 @@ Endpoints (JSON):
                     another phone ("Add a phone" in the app)
     GET  /status    -> name, ssid, addresses, uptime, temperature, power,
                        disk, services, version, output ("spdif", "analog" or
-                       "": the sound card's output, for the app's model mark)
+                       "": the sound card's output, for the app's model mark),
+                       signin: [{pin, name, address, expires}] browsers waiting
+                       to sign in to the web settings (mucstream_browsers.py)
     POST /net/start, POST /net/stop  start or stop network sampling for this
                        phone (it also stops 15 s after the phone's last GET /net)
     GET  /net?after=N -> {seq, interval, samples}: 1 s network samples, up to
                        5 minutes (see mucstream_netmon.py)
-    GET  /phones    -> [{id, name, added, seen, you}]
-    POST /phones/remove {"id"}
+    GET  /phones    -> [{id, name, kind, added, seen, you}]: paired phones, then
+                       signed-in browsers (kind "browser")
+    POST /phones/remove {"id"}  a phone or a browser
     POST /unpair    removes the calling phone (the app's Forget)
     GET  /music?fresh=1 -> {renderer: {name, location, udn} | null,
                        libraries: [{name, location, udn, local}]}: this
@@ -74,6 +77,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import serialization
 
 import mucstream_admin
+import mucstream_browsers as browsers
 import mucstream_buildinfo
 import mucstream_ca as ca
 import mucstream_mdnsname
@@ -314,7 +318,7 @@ class Handler(BaseHTTPRequestHandler):
                 "name": socket.gethostname(), "ssid": current_ssid(), "addresses": addresses(),
                 "uptime": uptime(), "temperature": temperature(), "power": power(),
                 "disk": disk(), "services": services(), "version": bundle_version(), "build": build_info(),
-                "output": mucstream_music.output_kind(),
+                "output": mucstream_music.output_kind(), "signin": browsers.pending(),
             })
         if route == ("GET", "/output"):
             return self.reply(200, mucstream_music.card_output())
@@ -388,9 +392,7 @@ class Handler(BaseHTTPRequestHandler):
             NET.unwatch(me)
             return self.reply(200, {"ok": True})
         if route == ("GET", "/phones"):
-            return self.reply(200, [{"id": k, "name": v.get("name", ""), "added": v.get("added", 0),
-                                     "seen": v.get("seen", 0), "you": k == me, "kind": v.get("kind", "phone")}
-                                    for k, v in ca.phones().items()])
+            return self.reply(200, mucstream_admin.device_list(me))
         if route == ("POST", "/pair/code"):
             code, expires = new_pair_code()
             log.info("phone %s made a pairing code", me)
@@ -400,7 +402,7 @@ class Handler(BaseHTTPRequestHandler):
             log.info("phone %s unpaired itself", me)
             return self.reply(200, {"ok": True})
         if route == ("POST", "/phones/remove"):
-            ok = ca.remove_phone(str(body.get("id", "")))
+            ok = mucstream_admin.remove_device(str(body.get("id", "")))
             return self.reply(200 if ok else 404)
         if route == ("GET", "/wifi"):
             return self.reply(200, {"current": current_ssid(), "networks": visible_networks()})
@@ -524,52 +526,54 @@ def pair_main():
 
 
 def browser_main():
-    """`mucstream-pair --browser`: a one-time code for adding a web browser, and the root
-    to compare against what the browser shows."""
-    import mucstream_webca as webca
-    webca.ensure()
-    code, _ = new_pair_code()
-    host = socket.gethostname()
-    root = webca.info()["root"]
-    print(f"Browser code: {code}  (valid for 5 minutes)")
-    print(f"Open https://{host}.local/enrol")
-    print(f"Root certificate: {root['name']}")
-    print(f"  SHA-256 {root['fingerprint']}")
+    """`mucstream-pair --browser`: the PIN for each browser waiting to sign in (the app shows
+    them too), for a streamer with no phone at hand."""
+    waiting = browsers.pending()
+    if not waiting:
+        print(f"No browser is waiting. Open https://{socket.gethostname()}.local, ask for access, then run this again.")
+        return 1
+    for w in waiting:
+        left = max(0, w["expires"] - int(time.time()))
+        print(f"PIN {w['pin']}  for {w['name']} at {w['address']}  ({left} s left)")
+    return 0
 
 
 def list_main():
-    """`mucstream-pair --list`: show paired phones."""
-    phones = ca.phones()
-    if not phones:
+    """`mucstream-pair --list`: show paired phones and signed-in browsers."""
+    devices = mucstream_admin.device_list()
+    if not devices:
         print("No paired phones or browsers.")
         return
     fmt = lambda t: time.strftime("%Y-%m-%d", time.localtime(t)) if t else "-"
-    print(f"{'ID':<12} {'NAME':<24} {'PAIRED':<11} LAST USED")
-    for k, v in sorted(phones.items(), key=lambda kv: kv[1].get("added", 0)):
-        print(f"{k[:12]:<12} {(v.get('name', '') + (' (browser)' if v.get('kind') == 'browser' else ''))[:24]:<24} "
-              f"{fmt(v.get('added')):<11} {fmt(v.get('seen'))}")
-    print(f"Phones unused for {ca.EXPIRE_SECONDS // 86400} days are removed automatically.")
+    print(f"{'ID':<12} {'NAME':<24} {'ADDED':<11} LAST USED")
+    for d in devices:
+        print(f"{d['id'][:12]:<12} {(d['name'] + (' (browser)' if d['kind'] == 'browser' else ''))[:24]:<24} "
+              f"{fmt(d['added']):<11} {fmt(d['seen'])}")
+    print(f"Phones unused for {ca.EXPIRE_SECONDS // 86400} days and browsers unused for "
+          f"{browsers.EXPIRE_SECONDS // 86400} days are removed automatically.")
 
 
 def revoke_main(which):
-    """`mucstream-pair --revoke ID|all`: unpair phones. ID may be a prefix."""
+    """`mucstream-pair --revoke ID|all`: unpair phones or sign out browsers. ID may be a prefix."""
     if which == "all":
-        print(f"Removed {ca.remove_all_phones()} phone(s).")
+        print(f"Removed {ca.remove_all_phones()} phone(s) and {browsers.remove_all()} browser(s).")
         return 0
-    hits = [k for k in ca.phones() if k.startswith(which.lower())] if which else []
+    hits = [d["id"] for d in mucstream_admin.device_list() if d["id"].startswith(which.lower())] if which else []
     if len(hits) != 1:
-        print("No such phone." if not hits else "That matches more than one phone; give more of the ID.")
+        print("No such phone or browser." if not hits else "That matches more than one; give more of the ID.")
         list_main()
         return 1
-    ca.remove_phone(hits[0])
+    mucstream_admin.remove_device(hits[0])
     print(f"Removed {hits[0][:12]}.")
     return 0
 
 
 def reset_main():
-    """`mucstream-reset`: new CA, forget all paired phones."""
+    """`mucstream-reset`: new CA, forget all paired phones and signed-in browsers."""
     ca.reset()
-    print("New certificate authority created; all phones must pair again.")
+    browsers.remove_all()
+    browsers.cancel_all_requests()
+    print("New certificate authority created; all phones must pair again and browsers sign in again.")
     run("systemctl", "restart", "mucstream-control")
 
 

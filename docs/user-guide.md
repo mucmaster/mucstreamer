@@ -168,17 +168,23 @@ Tap a track to jump to it; long-press to **Remove**. **CLEAR** empties the queue
 
 ## Web settings
 
-A browser can manage the streamer at `https://<streamer>.local` once it holds a certificate from it.
+Manage the streamer from a browser at `https://<streamer>.local`. You sign the browser in with your phone.
 
-1. Open `https://<streamer>.local/enrol`. Download the **root certificate** and trust it for websites.
-2. Get a code: **ADD** next to PHONES in the app, or `sudo mucstream-pair --browser` on the streamer.
-3. Enter the code and a name for the browser, then import the `.p12` file it gives you; its password is
-   the code.
+1. Open `https://<streamer>.local`. The browser warns that the connection isn't private, because the
+   streamer makes its own certificate; continue to the site. (To stop the warning, download **Root
+   certificate** from the sign-in page and trust it for websites.)
+2. Click **Request access**.
+3. Open the streamer in the app. A **Browser sign-in** box shows a 6-digit PIN, the browser's name and its
+   address. No phone at hand: `sudo mucstream-pair --browser` on the streamer prints the PIN.
+4. Type the PIN in the browser within 2 minutes and click **Sign in**.
+
+The browser stays signed in until it goes 30 days without opening the web settings. It is listed under
+PHONES in the app (marked browser) and under **Access** in the web settings; **Remove** signs it out.
 
 Pages: **Status** (output format, software, temperature, power, storage, services), **Qobuz**, **Qobuz
 Connect**, **Library** (servers found and added; add a NAS),
-**Device** (name, Wi-Fi country, time zone), **Network**, **Access** (paired phones and browsers, codes,
-certificates and their renewal), **System** (restart, shut down, logs).
+**Device** (name, Wi-Fi country, time zone), **Network**, **Access** (paired phones and signed-in browsers, a code
+to add a phone, certificates and their renewal), **System** (restart, shut down, logs).
 
 ## Sound
 

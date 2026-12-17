@@ -7,9 +7,7 @@ each other with mutual TLS.
 Files in /var/lib/mucstream/ca (root only):
     ca.key, ca.pem          the CA, made on first use, valid ~30 years
     server.key, server.pem  this streamer's TLS certificate
-    phones.json             paired phones and browsers:
-                            {serial hex: {name, added, seen, kind?}}  kind "browser" for
-                            browser certificates (web settings page); phones have none
+    phones.json             paired phones: {serial hex: {name, added, seen}}
     preauth.json            phone keys approved over Bluetooth setup,
                             waiting to collect their certificate over Wi-Fi
 
@@ -178,68 +176,15 @@ def issue_phone_cert(spki: bytes, phone_name: str) -> bytes:
     return cert.public_bytes(serialization.Encoding.DER)
 
 
-def _pack_p12(name, key, cert, ca, password) -> bytes:
-    """PKCS#12 for a browser to import. Firefox (NSS) pairs the key with its certificate
-    by the localKeyID attribute; python3-cryptography 43 (Debian 13) leaves it out, and
-    Firefox then refuses the file ("PKCS #12 operation failed for unknown reasons"). So
-    pack with the openssl tool, which always sets it, and fall back to cryptography."""
-    import subprocess
-    import tempfile
-    with tempfile.TemporaryDirectory() as d:   # mode 700
-        kp, cp, cap = (os.path.join(d, n) for n in ("key.pem", "cert.pem", "ca.pem"))
-        fd = os.open(kp, os.O_WRONLY | os.O_CREAT, 0o600)
-        with os.fdopen(fd, "wb") as f:
-            f.write(_key_pem(key))
-        with open(cp, "wb") as f:
-            f.write(cert.public_bytes(serialization.Encoding.PEM))
-        with open(cap, "wb") as f:
-            f.write(ca.public_bytes(serialization.Encoding.PEM))
-        try:
-            r = subprocess.run(
-                ["openssl", "pkcs12", "-export", "-inkey", kp, "-in", cp, "-certfile", cap,
-                 "-name", name, "-keypbe", "AES-256-CBC", "-certpbe", "AES-256-CBC",
-                 "-macalg", "sha256", "-iter", "100000", "-passout", "env:MUC_P12_PASS"],
-                capture_output=True, timeout=30,
-                env={"PATH": "/usr/bin:/bin", "MUC_P12_PASS": password})
-            if r.returncode == 0 and r.stdout:
-                return r.stdout
-        except (OSError, subprocess.SubprocessError):
-            pass
-    from cryptography.hazmat.primitives.serialization import pkcs12
-    enc = (serialization.PrivateFormat.PKCS12.encryption_builder()
-           .kdf_rounds(100_000)
-           .key_cert_algorithm(pkcs12.PBES.PBESv2SHA256AndAES256CBC)
-           .hmac_hash(hashes.SHA256())
-           .build(password.encode()))
-    return pkcs12.serialize_key_and_certificates(name.encode(), key, cert, [ca], enc)
-
-
-def issue_browser(browser_name: str, password: str):
-    """A key and client certificate for a web browser, packed as PKCS#12 protected with
-    `password` (the one-time code the user typed). Returns (p12 bytes, serial hex).
-    Browsers can't make their own key request, so the key is made here; it is not kept."""
-    browser_name = (browser_name or "browser").strip()[:64] or "browser"
-    key = ec.generate_private_key(ec.SECP256R1())
-    with open(_path("ca.key"), "rb") as f:
-        ca_key = serialization.load_pem_private_key(f.read(), None)
-    ca = ca_cert()
-    serial = x509.random_serial_number()
-    cert = (x509.CertificateBuilder()
-            .subject_name(_name(browser_name)).issuer_name(ca.subject)
-            .public_key(key.public_key()).serial_number(serial)
-            .not_valid_before(NOT_BEFORE).not_valid_after(NOT_AFTER)
-            .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-            .add_extension(x509.KeyUsage(True, False, False, False, False, False, False, False, False),
-                           critical=True)
-            .add_extension(x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH]), critical=False)
-            .sign(ca_key, hashes.SHA256()))
-    p12 = _pack_p12(f"MUCstreamer {browser_name}", key, cert, ca, password)
+def drop_browser_certs() -> int:
+    """Browsers used to get client certificates from this CA (up to 1.32); they now sign in
+    with a PIN from the app (mucstream_browsers.py). Forget those certificates."""
     with _Lock():
-        phones = _read_json("phones.json")
-        now = int(time.time())
-        phones[format(serial, "x")] = {"name": browser_name, "added": now, "seen": now, "kind": "browser"}
-        _write("phones.json", json.dumps(phones).encode())
-    return p12, format(serial, "x")
+        data = _read_json("phones.json")
+        keep = {k: v for k, v in data.items() if v.get("kind") != "browser"}
+        if len(keep) != len(data):
+            _write("phones.json", json.dumps(keep).encode())
+        return len(data) - len(keep)
 
 
 def ca_pem() -> bytes:
