@@ -188,7 +188,7 @@ TOOLS = [
     {"name": "now_playing",
      "description": "What a streamer is playing: state (Playing, Paused, Stopped, Buffering), track (title, artist, "
                     "album), position and duration in seconds, queue length, and the format sent to the sound card. "
-                    "source 'other' means Qobuz Connect or another app is playing it.",
+                    "source 'other' means another app is playing it.",
      "inputSchema": S("which streamer", streamer=STREAMER)},
     {"name": "player_control",
      "description": "Play, pause, stop, skip to the next or previous track, or seek within the current track.",
@@ -211,9 +211,6 @@ TOOLS = [
                     "The receiving streamer's queue is replaced; the first one stops.",
      "inputSchema": S("from where to where", streamer=STREAMER,
                       to={"type": "string", "description": "the streamer to move it to"})},
-    {"name": "qobuz_connect",
-     "description": "Whether Qobuz Connect (playing from the Qobuz app to this streamer) is on, or turn it on or off.",
-     "inputSchema": S("which streamer; give on to change it", streamer=STREAMER, on_={"type": "boolean"})},
     {"name": "streamer_status",
      "description": "A streamer's health: network, uptime, temperature, undervoltage, disk, music services, version.",
      "inputSchema": S("which streamer", streamer=STREAMER)},
@@ -258,10 +255,6 @@ def run_tool(name, a):
         return search(s, a["query"])
     if name == "move_playback":
         return call(s, "POST", "/player/move", {"to": a["to"]})
-    if name == "qobuz_connect":
-        if "on" in a:
-            return call(s, "POST", "/qobuzconnect", {"on": bool(a["on"])})
-        return call(s, "GET", "/qobuzconnect")
     if name == "streamer_status":
         st = call(s, "GET", "/status")
         st.pop("signin", None)

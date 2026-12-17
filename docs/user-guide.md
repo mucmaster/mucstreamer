@@ -77,12 +77,10 @@ Open it with the streamer button at the top right of the player.
     last 5 minutes (taller is more room; green, yellow when the link is tight, red when playback stalled).
   - **Details**: traffic per connection, drops, and for Wi-Fi the signal and disconnects over the last 5
     minutes.
-- **SERVICES**: mpd, upmpdcli, qobuz-proxy, with **RESTART** for each. A red dot is a service that isn't running; qobuz-proxy is
-  red while Qobuz Connect is off.
+- **SERVICES**: mpd and upmpdcli, with **RESTART** for each. A red dot is a service that isn't running.
 - **WI-FI › CHANGE**: move the streamer to another network. It leaves this one, so the phone must be able
   to reach it on the new one.
 - **QOBUZ**: the sign-in for browsing Qobuz in the Library (below).
-- **QOBUZ CONNECT**: casting from the Qobuz app (below).
 - **PHONES**: phones paired with this streamer. **ADD** makes a pairing code; **REMOVE** unpairs one.
 
 ## Player
@@ -106,8 +104,7 @@ QUEUE for a moment. To cancel before tapping, tap the edge of the cover or press
 The whole queue moves, in order, and the current track continues from the same second (it can land
 up to about a second off). That streamer's own queue is replaced; the one you moved from keeps its
 queue, stopped. Qobuz tracks play with the receiving streamer's own Qobuz sign-in, so a streamer
-that isn't signed in is greyed out. Not offered while Qobuz Connect is playing: use the Qobuz app's
-own device list for that.
+that isn't signed in is greyed out. Not offered while another app is playing on the streamer.
 
 <p><img src="assets/app/15-move-before.webp" width="240" alt="Now playing on one streamer"> <img src="assets/app/16-move-swipe.webp" width="240" alt="Cover swiped aside: the other streamers to move to"></p>
 
@@ -127,22 +124,11 @@ or with `sudo mucstream-library add <address>` on the streamer.
 
 ### Qobuz (browse)
 
+*Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.*
+
 Sign in once per streamer: status page › **QOBUZ › SIGN IN** opens Qobuz's own sign-in page, which hands
 the sign-in to the streamer. Then **Qobuz** appears in the Library. Lists show the codec only; Now shows the real rate while playing. **SIGN OUT** on the status
 page removes the streamer's Qobuz sign-in.
-
-### Qobuz Connect
-
-*Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.*
-
-To play from the Qobuz app on the phone and pick the streamer there as a speaker.
-
-- Status page › **QOBUZ CONNECT › TURN ON**. It stays on until you **TURN OFF**, restarts included;
-  off stays off until you turn it on.
-- Each start is one Qobuz sign-in: each TURN ON, and each restart of the streamer while it is on. Qobuz
-  blocks an account for about two hours after more than three sign-ins at once.
-- If it has never been signed in, sign in at `http://<streamer>.local:8689` while it is on (also linked
-  from the web settings, Qobuz Connect page).
 
 ### Spotify
 

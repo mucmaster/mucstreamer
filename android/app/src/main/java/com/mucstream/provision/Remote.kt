@@ -442,38 +442,10 @@ class Remote(context: Context, private val store: StreamerStore) {
         qobuzSignedIn = j.optBoolean("signedIn").takeIf { it || qobuzLink.isNotEmpty() || qobuzUnavailable.isNotEmpty() }
     }
 
-    /**
-     * Qobuz Connect (qobuz-proxy) on the selected streamer: on, off, or null when it
-     * isn't installed or the streamer predates the switch (no row then). It
-     * stays on or off as last set, reboots included.
-     */
-    var qobuzConnect by mutableStateOf<Boolean?>(null); private set
-    /** qobuz-proxy's own sign-in page while it is on but signed out (e.g. after its Logout), or "". */
-    var qobuzConnectSignIn by mutableStateOf(""); private set
-
-    /** Silent: an older streamer answers 404 and simply gets no row. [reset] clears the row first (page opened). */
-    fun loadQobuzConnect(name: String, reset: Boolean = true) {
-        if (reset) { qobuzConnect = null; qobuzConnectSignIn = "" }
-        val o = online[name] ?: return
-        io.execute {
-            val (rc, body) = call(o, "GET", "/qobuzconnect")
-            val j = if (rc == 200) runCatching { JSONObject(body) }.getOrNull()?.takeIf { it.optBoolean("installed") } else null
-            val on = j?.optBoolean("on")
-            // Older streamers don't send the port; qobuz-proxy's default is 8689.
-            val port = j?.optInt("port", 0)?.takeIf { it > 0 } ?: 8689
-            val host = o.host.hostAddress.orEmpty().let { if (':' in it) "[${it.substringBefore('%')}]" else it }
-            val link = if (j != null && on == true && j.has("signedIn") && !j.optBoolean("signedIn")) "http://$host:$port/" else ""
-            main.post { if (rc == 200 || rc == 404 || reset) { qobuzConnect = on; qobuzConnectSignIn = link } }
-        }
-    }
-
-    fun setQobuzConnect(name: String, on: Boolean) =
-        post(name, "/qobuzconnect", JSONObject().put("on", on)) { loadQobuzConnect(name) }
-
     /** Software updates on the selected streamer, or null when it predates them (no row then). */
     var updates by mutableStateOf<UpdateStatus?>(null); private set
 
-    /** Silent like [loadQobuzConnect]: an older streamer answers 404 and gets no row. */
+    /** Silent: an older streamer answers 404 and gets no row. [reset] clears the row first (page opened). */
     fun loadUpdates(name: String, reset: Boolean = true) {
         if (reset) updates = null
         val o = online[name] ?: return

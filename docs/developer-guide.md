@@ -30,7 +30,7 @@ A streamer has two kinds of paired client:
 | Kind | Paired with | May use |
 |---|---|---|
 | **phone** | the app's Bluetooth setup, a code from a paired phone, or `sudo mucstream-pair` | everything |
-| **assistant** | a code from `sudo mucstream-pair --assistant`, or `POST /pair/code {"role": "assistant"}` from a phone | the player, the library, status, output format, Qobuz Connect on/off, reading update status, and unpairing itself |
+| **assistant** | a code from `sudo mucstream-pair --assistant`, or `POST /pair/code {"role": "assistant"}` from a phone | the player, the library, status, output format, reading update status, and unpairing itself |
 
 An assistant gets **403** for everything else: Wi-Fi, pairing other clients, the paired list,
 updates, service restarts, shutdown and reboot. The streamer enforces this; it doesn't rely on the
@@ -72,7 +72,7 @@ don't have to: these endpoints do that work on the streamer and answer in plain 
 
 | Endpoint | |
 |---|---|
-| `GET /player` | what's playing: `state` (Playing, Paused, Stopped, Buffering), `source` (`playlist`, or `other` while Qobuz Connect or another app plays), `track` (title, artist, album, art, sample rate, bits), `seconds`, `duration`, `queue` (tracks), `output` (the format sent to the sound card now) |
+| `GET /player` | what's playing: `state` (Playing, Paused, Stopped, Buffering), `source` (`playlist`, or `other` while another app plays), `track` (title, artist, album, art, sample rate, bits), `seconds`, `duration`, `queue` (tracks), `output` (the format sent to the sound card now) |
 | `POST /player {"action"}` | `play`, `pause`, `stop`, `next`, `previous`, or `seek` with `"seconds"`; answers with the new state |
 | `POST /player/play {"query", "kind"?, "mode"?}` | finds music in the library and plays it. `kind`: `auto` (default: best album, else artist, else track), `album`, `artist`, `track`. `mode`: `replace` (default: a new queue, now), `next` (after the current track), `end` (end of the queue). Answers with what it matched and how many tracks it queued |
 | `GET /player/streamers` | the other streamers' players on the network |
@@ -91,7 +91,7 @@ curl $S -d '{"to": "triad"}' https://quintet.local:47120/player/move
 (curl checks the certificate's name: use the streamer's `name.local`, which its certificate names.)
 
 Errors come back as `{"error": "..."}` with 400 (a bad request), 404 (nothing matched, no such
-streamer), 409 (can't do it now, such as moving while Qobuz Connect plays), 502 (the player didn't
+streamer), 409 (can't do it now, such as moving while another app plays), 502 (the player didn't
 answer) or 503 (the player isn't running, or the library isn't indexed yet).
 
 ### What it can't do
@@ -99,7 +99,7 @@ answer) or 503 (the player isn't running, or the library isn't indexed yet).
 - **Volume.** There is none, on purpose: the streamer sends music to the DAC without a mixer or any
   processing, so loudness is set on the amplifier.
 - **Search Qobuz.** `/player/play` searches the streamer's index of its music libraries (the NAS).
-  Qobuz albums can still be played from the app or the Qobuz app (Qobuz Connect).
+  Qobuz albums can still be played from the app.
 - **Play on several streamers in sync.** A move is a hand-over, not a copy.
 
 ## Tools for an AI: mucstream-mcp
@@ -127,7 +127,7 @@ Then add it to the assistant's MCP settings as a stdio server whose command is t
 (Each AI app has its own place for this; see its documentation.)
 
 The tools: `list_streamers`, `now_playing`, `player_control`, `play_music`, `search_library`,
-`move_playback`, `qobuz_connect`, `streamer_status`. Keys and certificates are kept in
+`move_playback`, `streamer_status`. Keys and certificates are kept in
 `~/.config/mucstream-mcp/<streamer>/` (mode 600). `mucstream-mcp forget NAME` unpairs.
 
 ### Security notes

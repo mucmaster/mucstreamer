@@ -428,7 +428,7 @@ class OpenHome(val device: UpnpDevice) {
         TimeInfo(r["Seconds"]?.toIntOrNull() ?: 0, r["Duration"]?.toIntOrNull() ?: 0, r["TrackCount"]?.toLongOrNull() ?: 0)
     }
 
-    /** What is playing now, whatever the source (also Qobuz Connect through AVTransport). */
+    /** What is playing now, whatever the source (also another app through AVTransport). */
     fun track(): Entry? = info?.let {
         val r = Soap.call(it.controlUrl, it.type, "Track")
         Didl.parse(r["Metadata"].orEmpty()).firstOrNull()
@@ -437,7 +437,7 @@ class OpenHome(val device: UpnpDevice) {
 
     private var sourceTypes: List<String>? = null
 
-    /** Whether the Playlist is the active source: false while Qobuz Connect plays through AV; null if unknown. */
+    /** Whether the Playlist is the active source: false while another app plays through AV; null if unknown. */
     fun playlistActive(): Boolean? {
         val pr = product ?: return null
         val types = sourceTypes ?: Xml.all(Xml.parse(Soap.call(pr.controlUrl, pr.type, "SourceXml")["Value"].orEmpty()), "Source")
@@ -446,7 +446,7 @@ class OpenHome(val device: UpnpDevice) {
         return types.getOrNull(index)?.equals("Playlist", ignoreCase = true)
     }
 
-    /** Make the Playlist the active source (after Qobuz Connect or another control point used AV). */
+    /** Make the Playlist the active source (after another control point used AV). */
     private fun usePlaylist() {
         val pr = product ?: return
         runCatching { Soap.call(pr.controlUrl, pr.type, "SetSourceIndexByName", listOf("Value" to "Playlist")) }

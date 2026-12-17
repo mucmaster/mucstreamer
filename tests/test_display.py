@@ -676,7 +676,7 @@ class Render(unittest.TestCase):
         sc.show_idle(eth, 3.0, (0, 0))
         self.save("nothing-playing-ethernet")
         sc.saver({"name": "kitchen", "address": "192.0.2.70", "software": "1.29.0",
-                  "services": {"mpd": True, "qobuz-proxy": False}}, 700, "")
+                  "services": {"mpd": True, "upmpdcli": False}}, 700, "")
         self.save("screen-saver")
         px = pygame.PixelArray(sc.win)   # the logo's red is on the saver
         w, h = sc.win.get_size()

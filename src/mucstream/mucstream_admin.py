@@ -33,7 +33,7 @@ SOCKET = os.environ.get("MUCSTREAM_ADMIN_SOCKET", "/run/mucstream-admin/admin.so
 WEB_USER = "mucstream-web"
 MAX_REQUEST = 65536
 LOG_UNITS = ["mucstream-control", "mucstream-update", "mucstream-web", "mucstream-provision", "mucstream-wifiwatch",
-             "mpd", "upmpdcli", "qobuz-proxy", "NetworkManager"]
+             "mpd", "upmpdcli", "NetworkManager"]
 log = logging.getLogger("mucstream-admin")
 
 

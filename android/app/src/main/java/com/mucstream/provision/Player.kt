@@ -46,7 +46,7 @@ class Music(private val remote: Remote, val streamer: String) {
     var output by mutableStateOf<Pair<Int, Int>?>(null); private set
     /** The program holding the sound card ("mpd" …), "" when idle or unknown. */
     var cardOwner by mutableStateOf(""); private set
-    /** False while another source (Qobuz Connect) plays instead of the queue. */
+    /** False while another source (another app) plays instead of the queue. */
     private var playlistActive by mutableStateOf(true)
     /** Whether the queue's current track can be moved to another streamer now. */
     val movable: Boolean get() = playlistActive && currentId != 0L && queue.any { it.id == currentId }

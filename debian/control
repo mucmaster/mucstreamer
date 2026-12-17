@@ -30,8 +30,9 @@ Depends: ${misc:Depends},
  mpd,
  upmpdcli,
  upmpdcli-qobuz,
- qobuz-proxy,
  muc-archive-keyring
+Conflicts: qobuz-proxy
+Replaces: qobuz-proxy
 Description: Raspberry Pi music streamer (MUCstreamer)
  Wi-Fi setup over Bluetooth LE, the control service the Android app talks to,
  the HTTPS settings page, the Wi-Fi watchdog, the HDMI now-playing screen, and
