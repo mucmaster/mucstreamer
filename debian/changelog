@@ -13,6 +13,9 @@ mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
     from earlier versions are forgotten: those browsers sign in again.
     Browsers no longer count as phones for the power-on pairing window.
 
+  * App: a move shows itself. The chosen streamer stays lit with its wave
+    moving while the cover slides off; once it plays, its screen opens with
+    the cover sliding in and its name in place of the tabs for a moment.
  -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:55:00 -0800
 
 mucstreamer (1.32.0-1) trixie; urgency=medium

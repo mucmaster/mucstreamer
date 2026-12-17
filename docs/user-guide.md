@@ -98,7 +98,7 @@ Art, title, artist and album, then the format the sound card is actually being s
 MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.
 
 **Move to another streamer.** Swipe the cover sideways: your other paired streamers that are online
-appear. Tap one and the whole queue moves there, continuing the current track from the same second
+appear. Tap one: it lights up while the cover slides away, and once it plays, its screen opens with its name at the top. The whole queue moves there, continuing the current track from the same second
 (it can land up to about a second off, and the switch takes a moment). That streamer's own queue is
 replaced; the one you moved from keeps its queue, stopped. Qobuz tracks play with the receiving
 streamer's own Qobuz sign-in, so a streamer that isn't signed in is greyed out. Not offered while
