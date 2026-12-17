@@ -22,9 +22,6 @@
 # The avahi file (a conffile of this package)
 /etc/avahi/services/mucstream.service
 
-# qobuz-proxy's settings and sign-in: postinst deletes them once the package is gone (1.32 and older had it)
-/var/lib/qobuz-proxy
-
 # Removed on the first install over the old hand install (preinst, postinst)
 /etc/systemd/system/mucstream-provision.service
 /etc/systemd/system/mucstream-control.service
