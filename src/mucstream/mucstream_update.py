@@ -160,7 +160,7 @@ def in_window(window, t):
 
 
 def due(s, st, now):
-    """Has the schedule come round since the last completed run?"""
+    """Has the schedule come round since the last completed scheduled run?"""
     return now - float(st.get("lastDone") or 0) >= EVERY[s["every"]]
 
 
@@ -283,6 +283,12 @@ def run(forced=False, now=None):
         return _run_locked(forced, now or time.time())
 
 
+def _done(forced, now):
+    """What a finished run records for the schedule. Update now records nothing: pressed in the afternoon,
+    it would otherwise push the next daily run (20 hours on) past the night's window."""
+    return {} if forced else {"lastDone": now}
+
+
 def _run_locked(forced, now):
     s, st = settings(), _load(STATE, {})
     if not forced:
@@ -314,14 +320,14 @@ def _run_locked(forced, now):
         st.pop("securitySince", None)
     st["waiting"] = ""
     if not pending:
-        st.update(result="up to date", lastDone=now)
+        st.update(result="up to date", **_done(forced, now))
         log("up to date")
         _save(STATE, st)
         _maybe_restart(s, st, forced, now)
         return 0
     log(f"{len(pending)} updates waiting ({sum(p['security'] for p in pending)} security)")
     if s["mode"] == "check" and not forced:
-        st.update(result=f"{len(pending)} updates waiting", lastDone=now)
+        st.update(result=f"{len(pending)} updates waiting", **_done(forced, now))
         _save(STATE, st)
         return 0
     if playing() and not forced:
@@ -340,11 +346,11 @@ def _run_locked(forced, now):
         return _apt_busy(st)
     if rc != 0:
         st.update(result="update failed: " + (err.strip().splitlines() or ["apt-get full-upgrade"])[-1],
-                  lastDone=now)
+                  **_done(forced, now))
         _save(STATE, st)
         return 1
     _run(["apt-get", "clean"], timeout=300)   # the SD card keeps no downloaded packages
-    st.update(result="updated", lastUpdate=now, lastDone=now,
+    st.update(result="updated", lastUpdate=now, **_done(forced, now),
               changed=[{"name": p["name"], "from": p["from"], "to": p["to"]} for p in pending])
     st["pending"], st["removals"] = [], []
     st.pop("securitySince", None)

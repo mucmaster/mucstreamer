@@ -223,6 +223,21 @@ class Run(unittest.TestCase):
         self.assertTrue(self.installed())
         self.assertIn(["systemctl", "reboot"], self.calls)   # raspi-firmware, auto-restart on
 
+    def test_update_now_leaves_the_nightly_schedule_alone(self):
+        # Seen on quintet, Dec 16-17 2026: Update now at 15:41 made the next daily run due at 11:41, after the
+        # 03:00-05:00 window, so the night's run never happened.
+        up.set_settings({"autoRestart": False})
+        with open(up.NOW_FLAG, "w"):
+            pass
+        afternoon = time.mktime((2026, 12, 15, 15, 41, 0, 0, 0, -1))
+        up.run(now=afternoon)
+        self.assertTrue(self.installed())
+        self.calls.clear()
+        up.run(now=afternoon + 11.5 * 3600)   # 03:11 next morning, in the window
+        self.assertTrue(self.calls, "the nightly run went ahead")
+        with open(up.STATE) as f:
+            self.assertIn("lastDone", json.load(f))
+
     def test_schedule_never_restarts_while_playing(self):
         with open(up.REBOOT_FLAG, "w"):
             pass
