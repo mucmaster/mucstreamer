@@ -475,58 +475,7 @@ def configure_audio():
         print("Restart the streamer once to switch to the HiFiBerry.")
     dac_levels()
     configure_qobuz()
-    if "upmpdcli" in write_service_configs():
-        time.sleep(3)   # let upmpdcli announce itself before qobuz-proxy looks for it
-    pin_qobuz_proxy()
-
-
-def pin_qobuz_proxy(quiet=False):
-    """qobuz-proxy picks the first MediaRenderer at our IP; with OpenHome on there
-    are two, so point it at the one with AVTransport (and its address), and restart
-    it if that changed. Run at install and every few minutes: the device moves when
-    the Pi's address or network port changes (its UUID follows the port's MAC)."""
-    say = (lambda m: log.info(m)) if quiet else print
-    path = "/var/lib/qobuz-proxy/config.yaml"  # = mucstream_settings.QOBUZ_PROXY_CONF
-    if not os.path.exists(path):
-        return
-    mine = local_addresses()
-    av = None
-    for loc in ssdp_search("urn:schemas-upnp-org:service:AVTransport:1", 3):
-        if is_local(loc, mine) and not loc.startswith("http://127."):
-            av = loc
-            break
-    if not av:
-        say("qobuz-proxy: renderer not found, left as it was")
-        return
-    host = urllib.parse.urlsplit(av).hostname
-    with open(path) as f:
-        text = f.read()
-    lines = text.splitlines()
-    out, port_lines = [], 0
-    for line in lines:
-        bare = line.strip()
-        indent = line[:len(line) - len(line.lstrip())]
-        if bare.startswith("dlna_description_url:"):
-            continue
-        if bare.startswith("dlna_ip:"):
-            line = f"{indent}dlna_ip: {host}"
-        out.append(line)
-        if bare.startswith("dlna_port:"):
-            port_lines += 1
-            out.append(f"{indent}dlna_description_url: {av}")
-    if port_lines != 1:
-        say("qobuz-proxy: config has no single speaker entry, left as it was")
-        return
-    new = "\n".join(out) + "\n"
-    if new == text:
-        return
-    with open(path, "r+") as f:
-        f.seek(0)
-        f.write(new)
-        f.truncate()
-    # try-restart: only if Qobuz Connect is on (a start is a Qobuz sign-in; it is off after every boot)
-    subprocess.run(["systemctl", "try-restart", "qobuz-proxy"])
-    say(f"qobuz-proxy: pinned to {av}")
+    write_service_configs()
 
 
 # ------------------------------------------------------------- qobuz login
@@ -1015,10 +964,6 @@ class Indexer(threading.Thread):
             log.warning("loading saved catalogues: %s", e)
         time.sleep(20)  # let the network and upmpdcli settle after boot
         while True:
-            try:
-                pin_qobuz_proxy(quiet=True)
-            except Exception as e:
-                log.warning("qobuz-proxy pin: %s", e)
             try:
                 for lib in music(fresh=True)["libraries"]:
                     if lib["local"]:

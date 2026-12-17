@@ -100,9 +100,9 @@ internal val LineStrong = Color(0xFF3A3A3F)
 internal val Ink = Color(0xFFECE8E1)
 internal val Muted = Color(0xFFA39E95)
 
-/** Shown with Qobuz Connect (compliance): qobuz-proxy is not a certified Qobuz Connect device. */
+/** Shown with the Qobuz row (compliance): upmpdcli's Qobuz plugin is not a certified Qobuz client. */
 internal const val QOBUZ_UNOFFICIAL =
-    "Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz."
+    "Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz."
 internal val Brass = Color(0xFFC9A45C)
 internal val LogoRed = Color(0xFFC0182A)
 /** Soft green for "up and running", and for music playing in time. */
@@ -903,7 +903,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
     BackHandler { close() }
 
     androidx.compose.runtime.LaunchedEffect(name, o?.paired) {
-        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadQobuzConnect(name); r.loadUpdates(name) }
+        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadUpdates(name) }
     }
     // Keep the status live while this page is open (e.g. services coming
     // back after a restart).
@@ -913,8 +913,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
             kotlinx.coroutines.delay(4_000)
             if (r.online[name]?.paired == true) {
                 r.refresh(name)
-                // Sign-ins can change elsewhere (web settings, qobuz-proxy's page): keep both rows current.
-                r.loadQobuz(name); r.loadQobuzConnect(name, reset = false); r.loadUpdates(name, reset = false)
+                // The sign-in can change elsewhere (web settings): keep the rows current.
+                r.loadQobuz(name); r.loadUpdates(name, reset = false)
             }
         }
     }
@@ -1091,27 +1091,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
                                 })
                         }
                         if (signedIn) Panel { InfoRow("Signed in", "", dot = Live) }
-                    }
-                }
-
-                // Qobuz Connect (cast from the Qobuz app): stays on or off as last set, reboots included.
-                r.qobuzConnect?.let { on ->
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("QOBUZ CONNECT", style = Caps)
-                            Text(if (on) "TURN OFF" else "TURN ON", style = if (on) Caps else Caps.copy(color = Brass),
-                                modifier = Modifier.clickable(enabled = !r.busy) { r.setQobuzConnect(name, !on) })
-                        }
-                        if (on) Panel { InfoRow("On", "", dot = Live) }
                         else Text(QOBUZ_UNOFFICIAL, style = Body.copy(fontSize = 12.sp, color = Muted))
-                        // Signed out on qobuz-proxy's own page: its page is where to sign in again.
-                        if (on && r.qobuzConnectSignIn.isNotEmpty()) Row(Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Signed out", style = Body.copy(fontSize = 14.sp, color = Muted))
-                            Text("SIGN IN", style = Caps.copy(color = Brass), modifier = Modifier.clickable {
-                                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.qobuzConnectSignIn))) }
-                            })
-                        }
                     }
                 }
 

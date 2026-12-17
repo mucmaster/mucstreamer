@@ -92,7 +92,7 @@ class Simulation(unittest.TestCase):
         self.assertTrue(up.needs_reboot(["raspi-firmware"]) or os.path.exists("/run/reboot-required"))
         self.assertTrue(up.needs_reboot(["linux-image-6.12.47+rpt-rpi-2712"]))
         if not os.path.exists("/run/reboot-required"):
-            self.assertFalse(up.needs_reboot(["mucstreamer", "qobuz-proxy", "upmpdcli"]))
+            self.assertFalse(up.needs_reboot(["mucstreamer", "upmpdcli"]))
 
 
 class Level(unittest.TestCase):

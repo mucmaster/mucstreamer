@@ -15,8 +15,10 @@ Endpoints (JSON):
                     key was approved during Bluetooth setup, with a one-time
                     code (from a paired phone or `sudo mucstream-pair`), or
                     within 2 minutes of power-on while no phone is paired yet.
-    POST /pair/code -> {code, expires}: a one-time code (5 minutes) for adding
-                    another phone ("Add a phone" in the app)
+    POST /pair/code {"role"?: "phone"|"assistant"} -> {code, expires}: a one-time
+                    code (5 minutes) for adding another phone ("Add a phone" in the
+                    app), or an assistant (a voice assistant or local AI) that may use
+                    only ASSISTANT_ROUTES. Assistants can't make codes.
     GET  /status    -> name, ssid, addresses, uptime, temperature, power,
                        disk, services, version, output ("spdif", "analog" or
                        "": the sound card's output, for the app's model mark),
@@ -46,8 +48,6 @@ Endpoints (JSON):
     GET  /qobuz     -> {signedIn, link}: link is Qobuz's sign-in page, which hands upmpdcli a token
     POST /qobuz     {"signOut": true} -> forgets the token
                        and restarts upmpdcli
-    GET  /qobuzconnect -> {installed, on, signedIn}: Qobuz Connect (qobuz-proxy)
-    POST /qobuzconnect {"on": bool} -> starts or stops it, until the next reboot
     GET  /updates   -> {settings: {mode, window, every, autoRestart}, level, running, lastCheck,
                        lastUpdate, result, pending, securityPending, changed, check, waiting,
                        restartNeeded}: software updates (mucstream_update.py)
@@ -57,6 +57,13 @@ Endpoints (JSON):
     POST /wifi      {"ssid", "password"} -> switches network (202)
     POST /service/restart {"name"}
     POST /shutdown, POST /reboot
+    GET  /player    -> {name, state, source, track, seconds, duration, queue, output}
+    POST /player    {"action": play|pause|stop|next|previous|seek, "seconds"?} -> the same
+    POST /player/play {"query", "kind"?: auto|album|artist|track, "mode"?: replace|next|end}
+                    -> {matched, queued, player}: finds it in the library index and plays it
+    GET  /player/streamers -> [{name, location}]: the other streamers' players
+    POST /player/move {"to": name} -> {to, tracks}: moves the queue and place there
+    (mucstream_player.py; docs/developer-guide.md describes all of these for other developers)
 """
 import base64
 import hmac
@@ -83,11 +90,12 @@ import mucstream_ca as ca
 import mucstream_mdnsname
 import mucstream_music
 import mucstream_netmon
+import mucstream_player as player
 import mucstream_settings
 import mucstream_update
 
 PORT = 47120
-PAIR_FILE = "/run/mucstream/pair-code"   # "<code> <expiry unix time>"
+PAIR_FILE = "/run/mucstream/pair-code"   # "<code> <expiry unix time> [role]"
 PAIR_WINDOW = 180   # seconds after this service starts at boot when pairing needs no code
                     # (only while no phone is paired). Counted from the service start, not
                     # power-on: a Pi 2 takes about a minute to get this far.
@@ -95,7 +103,15 @@ BOOT_START = 600    # ... and only if the service started within this long of po
 STARTED = time.monotonic()
 PAIR_CODE_SECONDS = 300
 MAX_BODY = 8192
-SERVICES = ["mpd", "upmpdcli", "qobuz-proxy"]
+SERVICES = ["mpd", "upmpdcli"]
+# What an assistant (a client paired with an assistant code) may do: play music and read status,
+# never change the network, pairing, updates or power. Everything else answers 403 for it.
+ASSISTANT_ROUTES = {
+    ("GET", "/status"), ("GET", "/output"), ("GET", "/music"), ("GET", "/search"), ("GET", "/library"),
+    ("GET", "/qobuz"), ("GET", "/updates"),
+    ("GET", "/player"), ("POST", "/player"), ("POST", "/player/play"), ("GET", "/player/streamers"),
+    ("POST", "/player/move"), ("POST", "/unpair"),
+}
 log = logging.getLogger("mucstream-control")
 
 
@@ -238,15 +254,18 @@ NET = None
 _pair_lock = threading.Lock()
 
 
-def take_pair_code(code: str) -> bool:
-    """Checks the one-time code. Five wrong tries burn it."""
+def take_pair_code(code: str):
+    """Checks the one-time code; returns the role it pairs ("phone" or "assistant"), or None.
+    Five wrong tries burn it."""
     global _pair_failures
     with _pair_lock:
         try:
             with open(PAIR_FILE) as f:
-                want, expiry = f.read().split()
-        except (OSError, ValueError):
-            return False
+                fields = f.read().split()
+            want, expiry = fields[0], fields[1]
+            role = fields[2] if len(fields) > 2 else "phone"
+        except (OSError, IndexError):
+            return None
         if time.time() > float(expiry) or not hmac.compare_digest(want, code):
             _pair_failures += 1
             if _pair_failures >= 5:
@@ -255,10 +274,10 @@ def take_pair_code(code: str) -> bool:
                     os.remove(PAIR_FILE)
                 except OSError:
                     pass
-            return False
+            return None
         _pair_failures = 0
         os.remove(PAIR_FILE)  # one use only
-        return True
+        return role if role in ca.ROLES else None
 
 
 # ------------------------------------------------------------------ HTTP
@@ -313,13 +332,20 @@ class Handler(BaseHTTPRequestHandler):
         if not me:
             return self.reply(401)
         route = (self.command, path)
+        assistant = ca.role_of(me) == "assistant"
+        if assistant and route not in ASSISTANT_ROUTES:
+            return self.reply(403, {"error": "not allowed for an assistant"})
         if route == ("GET", "/status"):
             return self.reply(200, {
                 "name": socket.gethostname(), "ssid": current_ssid(), "addresses": addresses(),
                 "uptime": uptime(), "temperature": temperature(), "power": power(),
                 "disk": disk(), "services": services(), "version": bundle_version(), "build": build_info(),
-                "output": mucstream_music.output_kind(), "signin": browsers.pending(),
+                "output": mucstream_music.output_kind(),
+                # Browser sign-in PINs are for the owner's phone only.
+                "signin": [] if assistant else browsers.pending(),
             })
+        if path == "/player" or path.startswith("/player/"):
+            return self.player(route, body)
         if route == ("GET", "/output"):
             return self.reply(200, mucstream_music.card_output())
         if route == ("GET", "/qobuz"):
@@ -330,21 +356,6 @@ class Handler(BaseHTTPRequestHandler):
             log.info("Qobuz signed out by phone %s", me)
             mucstream_music.qobuz_sign_out()
             return self.reply(200, mucstream_music.qobuz_status(self.connection.getsockname()[0]))
-        if route == ("GET", "/qobuzconnect"):
-            return self.reply(200, mucstream_settings.qobuz_connect())
-        if route == ("POST", "/qobuzconnect"):
-            on = body.get("on")
-            if not isinstance(on, bool):
-                return self.reply(400)
-            if not mucstream_settings.qobuz_connect()["installed"]:
-                return self.reply(404)
-            log.info("Qobuz Connect %s by phone %s", "on" if on else "off", me)
-            try:
-                mucstream_settings.set_qobuz_connect(on)
-            except ValueError as e:
-                log.warning("Qobuz Connect: %s", e)
-                return self.reply(500)
-            return self.reply(200, mucstream_settings.qobuz_connect())
         if route == ("GET", "/updates"):
             return self.reply(200, mucstream_update.status())
         if route == ("POST", "/updates"):
@@ -394,8 +405,11 @@ class Handler(BaseHTTPRequestHandler):
         if route == ("GET", "/phones"):
             return self.reply(200, mucstream_admin.device_list(me))
         if route == ("POST", "/pair/code"):
-            code, expires = new_pair_code()
-            log.info("phone %s made a pairing code", me)
+            role = str(body.get("role") or "phone")
+            if role not in ca.ROLES:
+                return self.reply(400)
+            code, expires = new_pair_code(role)
+            log.info("phone %s made a pairing code (%s)", me, role)
             return self.reply(200, {"code": code, "expires": int(expires)})
         if route == ("POST", "/unpair"):
             ca.remove_phone(me)
@@ -427,14 +441,37 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.reply(404)
 
+    def player(self, route, body):
+        """GET/POST /player...: mucstream_player.py does the UPnP work."""
+        try:
+            if route == ("GET", "/player"):
+                return self.reply(200, player.state())
+            if route == ("POST", "/player"):
+                return self.reply(200, player.control(str(body.get("action", "")), body.get("seconds")))
+            if route == ("POST", "/player/play"):
+                return self.reply(200, player.play(body.get("query"), str(body.get("kind") or "auto"),
+                                                   str(body.get("mode") or "replace")))
+            if route == ("GET", "/player/streamers"):
+                return self.reply(200, player.streamers())
+            if route == ("POST", "/player/move"):
+                return self.reply(200, player.move(body.get("to")))
+        except player.PlayerError as e:
+            return self.reply(e.status, {"error": str(e)})
+        except (OSError, ValueError) as e:   # the player didn't answer, or answered nonsense
+            log.info("player %s: %s", route[1], e)
+            return self.reply(502, {"error": f"the player didn't answer: {e}"})
+        return self.reply(404)
+
     def pair(self, body):
         try:
             spki = base64.b64decode(str(body["pubkey"]))
             code = str(body.get("code") or "")
+            role = "phone"
             if ca.take_preauth(spki):
                 via = "bluetooth setup"
             elif code:
-                if not take_pair_code(code):
+                role = take_pair_code(code)
+                if not role:
                     log.info("pairing refused from %s: wrong or expired code", self.client_address[0])
                     return self.reply(403, {"error": "wrong or expired code"})
                 via = "code"
@@ -448,11 +485,12 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 log.info("pairing refused from %s: no code and the power-on window is closed", self.client_address[0])
                 return self.reply(403, {"error": "restart the streamer, then pair within 3 minutes", "paired": False})
-            cert = ca.issue_phone_cert(spki, str(body.get("name", "phone")))
+            cert = ca.issue_phone_cert(spki, str(body.get("name", "phone")), role)
         except (KeyError, ValueError, TypeError) as e:
             log.warning("bad pairing request: %s", e)
             return self.reply(400)
-        log.info("paired a phone (%s) from %s", via, self.client_address[0])
+        log.info("paired a%s (%s) from %s", "n assistant" if role == "assistant" else " phone", via,
+                 self.client_address[0])
         ca_der = ca.ca_cert().public_bytes(serialization.Encoding.DER)
         self.reply(200, {"cert": base64.b64encode(cert).decode(), "ca": base64.b64encode(ca_der).decode()})
 
@@ -504,8 +542,9 @@ def make_server(port=PORT, host6="::", host4="0.0.0.0"):
 
 # ------------------------------------------------------------------ CLI
 
-def new_pair_code():
-    """A fresh one-time pairing code (replaces any earlier one). Returns (code, expiry)."""
+def new_pair_code(role="phone"):
+    """A fresh one-time pairing code (replaces any earlier one) that pairs a client with [role].
+    Returns (code, expiry)."""
     import secrets
     global _pair_failures
     code = f"{secrets.randbelow(10**6):06d}"
@@ -514,15 +553,17 @@ def new_pair_code():
         os.makedirs(os.path.dirname(PAIR_FILE), mode=0o700, exist_ok=True)
         fd = os.open(PAIR_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as f:
-            f.write(f"{code} {expires:.0f}\n")
+            f.write(f"{code} {expires:.0f} {role}\n")
         _pair_failures = 0
     return code, expires
 
 
-def pair_main():
-    """`mucstream-pair`: print a one-time code to pair the app over Wi-Fi."""
-    code, _ = new_pair_code()
-    print(f"Pairing code: {code}  (valid for 5 minutes)")
+def pair_main(role="phone"):
+    """`mucstream-pair`: print a one-time code to pair the app over Wi-Fi;
+    `mucstream-pair --assistant`: one for an assistant (see ASSISTANT_ROUTES)."""
+    code, _ = new_pair_code(role)
+    what = "an assistant (music and status only)" if role == "assistant" else "a phone"
+    print(f"Pairing code for {what}: {code}  (valid for 5 minutes)")
 
 
 def browser_main():
@@ -547,7 +588,8 @@ def list_main():
     fmt = lambda t: time.strftime("%Y-%m-%d", time.localtime(t)) if t else "-"
     print(f"{'ID':<12} {'NAME':<24} {'ADDED':<11} LAST USED")
     for d in devices:
-        print(f"{d['id'][:12]:<12} {(d['name'] + (' (browser)' if d['kind'] == 'browser' else ''))[:24]:<24} "
+        label = d["name"] + (f" ({d['kind']})" if d["kind"] != "phone" else "")
+        print(f"{d['id'][:12]:<12} {label[:24]:<24} "
               f"{fmt(d['added']):<11} {fmt(d['seen'])}")
     print(f"Phones unused for {ca.EXPIRE_SECONDS // 86400} days and browsers unused for "
           f"{browsers.EXPIRE_SECONDS // 86400} days are removed automatically.")
@@ -588,8 +630,10 @@ def main():
             return browser_main()
         if args[:1] == ["--revoke"]:
             return revoke_main(args[1] if len(args) > 1 else "")
+        if args == ["--assistant"]:
+            return pair_main("assistant")
         if args:
-            print("usage: mucstream-pair [--browser | --list | --revoke ID|all]")
+            print("usage: mucstream-pair [--assistant | --browser | --list | --revoke ID|all]")
             return 2
         return pair_main()
     if cmd == "reset":
@@ -621,11 +665,6 @@ def main():
             log.info("%s: its file in /etc/mucstream changed; restarting it", unit)
     except Exception as e:   # the services keep their last file; the control service still starts
         log.warning("service configs: %s", e)
-    try:
-        if mucstream_settings.start_qobuz_connect_at_boot():
-            log.info("Qobuz Connect was left on: starting qobuz-proxy")
-    except Exception as e:
-        log.warning("Qobuz Connect at boot: %s", e)
     mucstream_music.INDEXER.start()
     server = make_server()
     log.info("version %s, listening on port %d (CA %s)", bundle_version() or "?", PORT, ca.ca_fingerprint()[:16])

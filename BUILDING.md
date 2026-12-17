@@ -6,15 +6,14 @@ page; see README.md, "Quick install".
 Building needs a Linux shell, `git` and `apt`, and SSH to the Pi (or its own keyboard and screen) to copy and
 install the packages.
 
-Three things get built:
+Two things get built:
 
 | What | From | Result |
 | --- | --- | --- |
 | The Pi package | this repository | `mucstreamer_<version>_all.deb` |
-| Qobuz Connect (optional) | [qobuz-proxy](https://github.com/leolobato/qobuz-proxy) v1.7.8 with `packaging/qobuz-proxy/debian` | `qobuz-proxy_1.7.8-1_all.deb` |
 | The Android app | `android/` | `app-release.apk` |
 
-Both packages are `Architecture: all` (Python, nothing compiled), so they can be built on any Debian 13
+The package is `Architecture: all` (Python, nothing compiled), so it can be built on any Debian 13
 "trixie" system: the Pi itself, another computer, a container or a chroot.
 
 ## Versions
@@ -76,21 +75,6 @@ The build runs the tests (`tests/`, through `meson test`). To run them alone:
 `meson setup build && meson test -C build --print-errorlogs`. Under qemu emulation tests run several times
 slower; `debian/rules` already allows ten times the normal time limit.
 
-## qobuz-proxy (optional)
-
-```sh
-git clone --branch v1.7.8 https://github.com/leolobato/qobuz-proxy
-cd qobuz-proxy
-git rev-parse HEAD              # expect 12f76a28cd3b244e8053fe01a1460d1daa6acddb
-cp -r ../mucstreamer/packaging/qobuz-proxy/debian .
-sudo apt-get build-dep ./
-dpkg-buildpackage -us -uc -b
-ls ../qobuz-proxy_*_all.deb
-```
-
-The packaging regenerates upstream's protocol buffer modules with Debian's `protoc`, so they match Debian's
-`python3-protobuf`. The service is installed but not enabled; the streamer's web settings turn it on.
-
 ## Apt repositories (on the Pi, once)
 
 `docs/install.sh` (served as https://mucbits.ca/install.sh) does all of this section and the next one in one
@@ -107,7 +91,7 @@ sudo apt-get update
 gpg --show-keys /usr/share/keyrings/lesbonscomptes.gpg   # compare with the fingerprint in README.md
 ```
 
-MUCstreamer and qobuz-proxy come from the MUC apt repository (https://apt.mucbits.ca/, signed). Add it once;
+MUCstreamer comes from the MUC apt repository (https://apt.mucbits.ca/, signed). Add it once;
 after that the `muc-archive-keyring` package keeps the key and the source up to date:
 
 ```sh
@@ -128,7 +112,7 @@ sudo apt-get update
 Start from Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2), with SSH, and both repositories above. Then:
 
 ```sh
-sudo apt install mucstreamer   # pulls in qobuz-proxy and muc-archive-keyring
+sudo apt install mucstreamer   # pulls in muc-archive-keyring
 sudo reboot                    # once, after the first install
 ```
 
@@ -167,12 +151,11 @@ and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d
 | `bin/` | `/usr/bin/` (`mucstream-pair`, `-reset`, `-library`, `-qobuz`) |
 | `www/` | `/usr/share/mucstream/www/` (web settings; the HDMI screen's fonts and logo) |
 | `data/phrases` | `/usr/share/mucstream/phrases` (what the HDMI screen's bits spell; `/etc/mucstream/phrases` overrides it) |
-| `systemd/` | `/usr/lib/systemd/system/` (5 units, drop-ins for mpd, upmpdcli and qobuz-proxy), sysusers.d, tmpfiles.d |
+| `systemd/` | `/usr/lib/systemd/system/` (5 units, drop-ins for mpd and upmpdcli), sysusers.d, tmpfiles.d |
 | `conf/` | `/etc/avahi/services/mucstream.service`, `/usr/lib/NetworkManager/conf.d/` |
 | `deploy/` | `/usr/share/mucstreamer/muc-state` (paths an install may change: back them up first), `/usr/lib/mucstreamer/muc-check` (read-only health check after an install; exit 0 = healthy) |
 | `muc-project.conf` | not installed: the project name and build root (Debian 13 arm64), for build tooling |
 | `scripts/` | not installed: `version.py` (the version), `build-deb.sh` |
-| `packaging/qobuz-proxy/` | not installed: packaging for qobuz-proxy |
 | `android/` | not packaged: the Android app |
 
 ## Android app

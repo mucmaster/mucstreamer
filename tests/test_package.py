@@ -203,7 +203,7 @@ class PackageFiles(unittest.TestCase):
                     found += 1
                     self.assertIn(f"'systemd/{d}/{f}'", meson)
                     self.assertIn(f"unitdir / '{d}'", meson)
-        self.assertGreaterEqual(found, 3)
+        self.assertGreaterEqual(found, 2)
 
     def test_upmpdcli_umask_private(self):
         """upmpdcli's Qobuz plugin writes the sign-in token with the process umask and no chmod:
@@ -213,28 +213,26 @@ class PackageFiles(unittest.TestCase):
         with open(os.path.join(MODS, "mucstream_music.py"), encoding="utf-8") as f:
             self.assertIn("os.chmod(QOBUZ_TOKEN, 0o600)", f.read())
 
-    def test_qobuz_connect_on_demand(self):
-        """qobuz-proxy starts only while the switch is on (each start is a Qobuz sign-in), kept across reboots
-        in /var/lib/mucstream, and doesn't restart forever; nothing restarts or enables it, and an older
-        install's enabled unit is disabled. An upgrade keeps a running one on and doesn't start it again."""
-        with open(os.path.join(SRC, "systemd", "qobuz-proxy.service.d", "mucstream.conf"), encoding="utf-8") as f:
-            text = f.read()
-        self.assertIn("\nConditionPathExists=/var/lib/mucstream/qobuz-connect\n", text)
-        self.assertIn("\nRestart=on-failure\n", text)
-        self.assertIn("\nStartLimitBurst=3\n", text)
-        for name in ("mucstream_music.py", "mucstream_settings.py"):
-            with open(os.path.join(MODS, name), encoding="utf-8") as f:
-                code = f.read()
-            self.assertNotRegex(code, r'"(restart|enable)",\s*"(--now",\s*)?qobuz-proxy"', name)
-        with open(os.path.join(MODS, "mucstream_settings.py"), encoding="utf-8") as f:
-            self.assertIn('QOBUZ_CONNECT_FLAG = "/var/lib/mucstream/qobuz-connect"', f.read())
+    def test_qobuz_connect_removed(self):
+        """Qobuz Connect (qobuz-proxy) is gone: nothing depends on it, installing this version removes the
+        package (Conflicts + Replaces), and postinst deletes its sign-in and the old switch's flag."""
+        with open(os.path.join(SRC, "debian", "control"), encoding="utf-8") as f:
+            control = f.read()
+        depends = control.split("\nDepends:", 1)[1].split("\nConflicts:", 1)[0]
+        self.assertNotIn("qobuz-proxy", depends)
+        self.assertIn("\nConflicts: qobuz-proxy\n", control)
+        self.assertIn("\nReplaces: qobuz-proxy\n", control)
         with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
             post = f.read()
-        self.assertIn("systemctl disable qobuz-proxy.service", post)
-        self.assertLess(post.index("systemctl daemon-reload"), post.index("systemctl disable qobuz-proxy.service"))
-        self.assertIn(": > /var/lib/mucstream/qobuz-connect\n", post)
-        self.assertIn(": > /run/mucstream/qobuz-connect-booted\n", post)
-        self.assertLess(post.index("qobuz-connect-booted"), post.index("systemctl restart mucstream-control"))
+        self.assertIn("rm -rf /var/lib/qobuz-proxy\n", post)
+        self.assertIn("/var/lib/mucstream/qobuz-connect", post)
+        self.assertFalse(os.path.exists(os.path.join(SRC, "systemd", "qobuz-proxy.service.d")))
+        for root in (MODS, os.path.join(SRC, "www"), os.path.join(SRC, "tools")):
+            for name in os.listdir(root):
+                path = os.path.join(root, name)
+                if os.path.isfile(path):
+                    with open(path, encoding="utf-8", errors="replace") as f:
+                        self.assertNotIn("qobuz-proxy", f.read(), path)
 
     def test_postinst_writes_configs_before_restarts(self):
         """The drop-ins point at /etc/mucstream: the files must be written after daemon-reload and before

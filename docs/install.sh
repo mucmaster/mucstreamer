@@ -6,7 +6,7 @@
 # What it does, in order (safe to run again):
 #   1. adds the upmpdcli and MUC apt sources, checking each signing key's fingerprint first;
 #   2. brings the system up to date (apt-get full-upgrade, keeping any config files you changed);
-#   3. installs mucstreamer, which brings qobuz-proxy and muc-archive-keyring;
+#   3. installs mucstreamer, which brings muc-archive-keyring;
 #   4. reboots once, after a first install (--no-reboot leaves that to you).
 # After that the streamer keeps itself up to date (README.md, "Software updates").
 # The log is /var/log/mucstreamer-install.log.

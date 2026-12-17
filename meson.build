@@ -16,7 +16,7 @@ modules = files(
   'src/mucstream/mucstream_admin.py', 'src/mucstream/mucstream_browsers.py', 'src/mucstream/mucstream_buildinfo.py',
   'src/mucstream/mucstream_ca.py',
   'src/mucstream/mucstream_control.py', 'src/mucstream/mucstream_display.py', 'src/mucstream/mucstream_music.py',
-  'src/mucstream/mucstream_mdnsname.py', 'src/mucstream/mucstream_netmon.py',
+  'src/mucstream/mucstream_mdnsname.py', 'src/mucstream/mucstream_netmon.py', 'src/mucstream/mucstream_player.py',
   'src/mucstream/mucstream_settings.py', 'src/mucstream/mucstream_svcconf.py',
   'src/mucstream/mucstream_update.py',
   'src/mucstream/mucstream_web.py', 'src/mucstream/mucstream_webca.py',
@@ -45,7 +45,6 @@ install_data(
 install_data('systemd/mpd.service.d/mucstream.conf', install_dir : unitdir / 'mpd.service.d')
 # upmpdcli reads MUCstreamer's own file in /etc/mucstream (mucstream_svcconf.py).
 install_data('systemd/upmpdcli.service.d/mucstream.conf', install_dir : unitdir / 'upmpdcli.service.d')
-install_data('systemd/qobuz-proxy.service.d/mucstream.conf', install_dir : unitdir / 'qobuz-proxy.service.d')
 install_data('systemd/mucstream.sysusers', rename : 'mucstream.conf',
   install_dir : get_option('prefix') / 'lib/sysusers.d')
 install_data('systemd/mucstream.tmpfiles', rename : 'mucstream.conf',

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Keeps the whole streamer up to date: Debian, Raspberry Pi, upmpdcli, MUCstreamer and qobuz-proxy, with an
+"""Keeps the whole streamer up to date: Debian, Raspberry Pi, upmpdcli and MUCstreamer, with an
 unattended `apt-get full-upgrade` from every apt source the streamer has.
 
 Runs as root in mucstream-update.service, which mucstream-update.timer starts every 30 minutes and Update now

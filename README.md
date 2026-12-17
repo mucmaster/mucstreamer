@@ -5,8 +5,6 @@ and its Android app.
 
 - **`src/mucstream/`, `bin/`, `www/`, `systemd/`, `conf/`, `debian/`**: the Pi side, shipped as the
   `mucstreamer` Debian package.
-- **`packaging/qobuz-proxy/`**: Debian packaging for [qobuz-proxy](https://github.com/leolobato/qobuz-proxy)
-  (optional, for Qobuz Connect).
 - **`android/`**: a Kotlin + Jetpack Compose app for Android 16 and later. How to use it: [`docs/user-guide.md`](docs/user-guide.md).
 
 ## Quick install
@@ -19,8 +17,8 @@ has the source tarball with its `.sha256`.
 2. On the Pi: `curl -fsSL https://mucbits.ca/install.sh | sudo sh`
 
 The script ([docs/install.sh](docs/install.sh)) adds the upmpdcli and MUC apt sources after checking their keys'
-fingerprints (below), brings the system up to date, installs mucstreamer (with qobuz-proxy for Qobuz Connect)
-and reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING.md](BUILDING.md),
+fingerprints (below), brings the system up to date, installs mucstreamer and
+reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING.md](BUILDING.md),
 "Apt repositories", then `sudo apt install mucstreamer` and a reboot.
 
 With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
@@ -87,7 +85,7 @@ The streamer never gets your Dropbox sign-in. For each track the phone asks Drop
 The package also sets up the audio side:
 
 - A HiFiBerry as the only sound card: detected from its ID chip, or `dtoverlay=hifiberry-digi-pro` in config.txt, the Pi's own and HDMI audio off (reboot once after the first install), and mpd playing straight to `hw:CARD=sndrpihifiberry` with no mixer (stock outputs commented out).
-- upmpdcli: OpenHome on, named after the hostname (the plain UPnP AV device is `<hostname>-av`). qobuz-proxy is pointed at the AV device, since it only speaks AVTransport; the control service re-checks this every 10 minutes, because the device's address and UUID follow the network port in use.
+- upmpdcli: OpenHome on, named after the hostname (the plain UPnP AV device is `<hostname>-av`).
 - Qobuz media server: `qobuzaudiodetails` off (with it on the plugin asks Qobuz once per listed track, and long favourite lists time out), so browse results don't carry the real sample rate; the app shows what the sound card is actually sent (`GET /output`).
 - No Spotify: MUCstreamer no longer installs or configures raspotify (librespot). Spotify gives unofficial Connect clients no audio keys ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)), so it played nothing, and it isn't an authorised Spotify client. Upgrading stops and disables an installed raspotify (it would otherwise run with its own stock settings); remove it with `sudo apt purge raspotify` and delete its apt source.
 
@@ -158,7 +156,7 @@ and ships a 2-minute systemd watchdog for it (`/usr/lib/systemd/system/mpd.servi
 - **HiFiBerry DAC boards (DAC+, DAC+ Pro, DAC2 Pro):** the DAC chip has its own volume and filters. With no mixer in mpd, the control service sets them at every start: Digital and Analogue at 0 dB, no Analogue boost, de-emphasis off (stored with `alsactl store`). Set the volume on the amplifier.
 - **Pi 2 (no Wi-Fi or Bluetooth):** use Ethernet and the 32-bit Lite image. Bluetooth setup stops at boot when there is no Wi-Fi device; pair phones with `sudo mucstream-pair`.
 - **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound card's controls, the desktop catches the power button, and tty1 logs in automatically.
-- **Qobuz Connect** (optional; *Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.*) uses [qobuz-proxy](https://github.com/leolobato/qobuz-proxy), packaged from `packaging/qobuz-proxy/` and installed with mucstreamer (a Recommends). It runs as the system user `qobuz-proxy` and keeps its settings and sign-in in `/var/lib/qobuz-proxy/`. The package writes a default `config.yaml` there on its first install (one speaker named after the host, `backend: dlna`, `max_quality: 27`; owner `qobuz-proxy`, mode 600). It is switched on and off from the app's QOBUZ CONNECT row or the web settings (Qobuz Connect), and stays as last set across reboots: the choice is the file `/var/lib/mucstream/qobuz-connect`, and the control service starts qobuz-proxy once per boot while it exists. It is off on a new install. Each start is a Qobuz sign-in, and Qobuz blocks an account after more than 3 sign-ins at once (about 2 hours); MUCstreamer's drop-in (`qobuz-proxy.service.d/mucstream.conf`) keeps anything else from starting it (`ConditionPathExists=/var/lib/mucstream/qobuz-connect`) and keeps it from restarting endlessly. The unit stays disabled; the install disables one an older version enabled. Upgrading from a version that turned it off at every reboot keeps it on if it is running. The control service points it at upmpdcli's AV renderer. Sign in at `http://<hostname>.local:8689` while it is on.
+- **Qobuz Connect** (casting from the Qobuz app, through qobuz-proxy) was removed after 1.32: Qobuz plays through the app's own Qobuz sign-in (*Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.*). Installing this version removes the qobuz-proxy package (Conflicts/Replaces) and deletes its settings and sign-in in `/var/lib/qobuz-proxy/`. The system user `qobuz-proxy` stays; remove it with `sudo userdel qobuz-proxy` if you like.
 - **Logs across reboots:** Raspberry Pi OS keeps the journal in RAM only. To keep it, add `/etc/systemd/journald.conf.d/50-persistent.conf` with `[Journal]`, `Storage=persistent`, `SystemMaxUse=64M`.
 
 ### Setup PIN
@@ -261,13 +259,21 @@ browsers warn until its root is trusted, which is optional.
 | `GET /wifi`, `POST /wifi` | visible networks; switch network |
 | `GET /updates`, `POST /updates` | software updates: status and settings (`mode`, `window`, `every`, `autoRestart`) |
 | `POST /updates/run` | Update now |
-| `POST /service/restart` | mpd, upmpdcli or qobuz-proxy |
+| `POST /service/restart` | mpd or upmpdcli |
 | `POST /shutdown`, `POST /reboot` | |
+| `GET /player`, `POST /player` | what's playing; play, pause, stop, next, previous, seek (for clients other than the app) |
+| `POST /player/play`, `POST /player/move`, `GET /player/streamers` | find music in the library and play it; move the queue to another streamer |
+
+Assistants (a voice assistant or local AI) pair with `sudo mucstream-pair --assistant` and may use
+only the player, library and status. The [developer guide](docs/developer-guide.md)
+describes the API for other software, with its OpenAPI description
+([docs/control-api.yaml](docs/control-api.yaml)) and `tools/mucstream-mcp`, which offers the
+streamers to an AI as MCP tools.
 
 ## Software updates
 
 A streamer keeps the whole system up to date by itself: Debian (security fixes included), Raspberry Pi
-kernel and firmware, upmpdcli, MUCstreamer and qobuz-proxy, from every apt source it has. `mucstream-update.timer`
+kernel and firmware, upmpdcli and MUCstreamer, from every apt source it has. `mucstream-update.timer`
 starts `mucstream-update.service` every 30 minutes; the service (`mucstream_update.py`) decides whether to do
 anything:
 
@@ -290,7 +296,7 @@ restarts straight after an update that needs it, mid-song or not. Settings: `/va
 The app's UPDATES row and the web settings' Updates page colour their dot by what is waiting: green nothing,
 grey routine updates, brass security updates, red security updates waiting more than 30 days.
 
-MUCstreamer and qobuz-proxy come through the same run from MUC's signed apt repository; the
+MUCstreamer comes through the same run from MUC's signed apt repository; the
 `muc-archive-keyring` package keeps its key and source on the streamer.
 
 ## Build the Android app
@@ -311,8 +317,8 @@ in the app and in the web settings shows the version under Software. Details: [B
 ## Licence
 
 MIT; see [LICENSE](LICENSE). The bundled fonts keep their own licence, the SIL Open Font License 1.1
-(`android/font-licenses/`). MUCstreamer runs mpd (GPL-2.0), upmpdcli (LGPL-2.1+)
-and qobuz-proxy (MIT) as separate programs installed from their own packages; it contains none of
+(`android/font-licenses/`). MUCstreamer runs mpd (GPL-2.0) and upmpdcli (LGPL-2.1+)
+as separate programs installed from their own packages; it contains none of
 their code, and their licences are unchanged.
 
 ## Trademarks

@@ -72,7 +72,7 @@
       [1,"Inside a source: search, then tap a track to play it and the ones after it.",[65.5,10.6]],
       [1,"Queue: it lives on the streamer, so the music keeps going when your phone sleeps. Tap the MUC button for status.",[92,10.6]],
       [2,"Status: online, network, temperature, power, disk and software, at a glance.",[50,75,"swipe"]],
-      [2,"Each service with its own restart (qobuz-proxy rests while Qobuz Connect is off), Wi-Fi, Qobuz, and the phones paired with it. Tap Show.",[89,19.8]],
+      [2,"Each service with its own restart, Wi-Fi, Qobuz, and the phones paired with it. Tap Show.",[89,19.8]],
       [2,"Music quality, live: playback keeping time, and headroom. This link carries 214 times what the stream needs.",null]
     ];
     var w=document.getElementById('walk'),im=w.querySelectorAll('.phone img'),tap=w.querySelector('.tap'),
@@ -176,12 +176,10 @@ streamer accepts only phones it has paired.</p>
     last 5 minutes (taller is more room; green, yellow when the link is tight, red when playback stalled).</li>
 <li><strong>Details</strong>: traffic per connection, drops, and for Wi-Fi the signal and disconnects over the last 5
     minutes.</li>
-<li><strong>SERVICES</strong>: mpd, upmpdcli, qobuz-proxy, with <strong>RESTART</strong> for each. A red dot is a service that isn't running; qobuz-proxy is
-  red while Qobuz Connect is off.</li>
+<li><strong>SERVICES</strong>: mpd and upmpdcli, with <strong>RESTART</strong> for each. A red dot is a service that isn't running.</li>
 <li><strong>WI-FI › CHANGE</strong>: move the streamer to another network. It leaves this one, so the phone must be able
   to reach it on the new one.</li>
 <li><strong>QOBUZ</strong>: the sign-in for browsing Qobuz in the Library (below).</li>
-<li><strong>QOBUZ CONNECT</strong>: casting from the Qobuz app (below).</li>
 <li><strong>PHONES</strong>: phones paired with this streamer. <strong>ADD</strong> makes a pairing code; <strong>REMOVE</strong> unpairs one.</li>
 </ul>
 <h3>Player</h3>
@@ -201,20 +199,10 @@ MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, 
 <p>A NAS on another network doesn't answer discovery; add it once in the web settings (<strong>Library › Add</strong>)
 or with <code>sudo mucstream-library add &lt;address&gt;</code> on the streamer.</p>
 <h4>Qobuz (browse)</h4>
+<p><em>Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.</em></p>
 <p>Sign in once per streamer: status page › <strong>QOBUZ › SIGN IN</strong> opens Qobuz's own sign-in page, which hands
 the sign-in to the streamer. Then <strong>Qobuz</strong> appears in the Library. Lists show the codec only; Now shows the real rate while playing. <strong>SIGN OUT</strong> on the status
 page removes the streamer's Qobuz sign-in.</p>
-<h4>Qobuz Connect</h4>
-<p><em>Unofficial: uses open-source upmpdcli and qobuz-proxy. Not certified by or affiliated with Qobuz.</em></p>
-<p>To play from the Qobuz app on the phone and pick the streamer there as a speaker.</p>
-<ul>
-<li>Status page › <strong>QOBUZ CONNECT › TURN ON</strong>. It stays on until you <strong>TURN OFF</strong>, restarts included;
-  off stays off until you turn it on.</li>
-<li>Each start is one Qobuz sign-in: each TURN ON, and each restart of the streamer while it is on. Qobuz
-  blocks an account for about two hours after more than three sign-ins at once.</li>
-<li>If it has never been signed in, sign in at <code>http://&lt;streamer&gt;.local:8689</code> while it is on (also linked
-  from the web settings, Qobuz Connect page).</li>
-</ul>
 <h4>Spotify</h4>
 <p>Not supported. The streamer used an unofficial Spotify Connect player (librespot), which Spotify no
 longer gives audio (<a href="https://github.com/librespot-org/librespot/issues/1649" rel="noopener">librespot #1649</a>), so it

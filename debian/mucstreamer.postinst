@@ -42,19 +42,13 @@ fi
 iw dev wlan0 set power_save off 2>/dev/null || true
 
 systemctl daemon-reload
-# Qobuz Connect: the switch's choice is kept in /var/lib/mucstream/qobuz-connect (older versions kept
-# it in /run, so it was off after every reboot). Running now means it was switched on: keep it on;
-# otherwise it stays off until switched on. The unit stays disabled (the control service starts it at
-# boot), and one an older install enabled is disabled.
-if systemctl is-active --quiet qobuz-proxy.service 2>/dev/null; then
-  : > /var/lib/mucstream/qobuz-connect
+# Qobuz Connect (qobuz-proxy) is no longer part of MUCstreamer: Conflicts/Replaces removed the package before
+# this one was unpacked. Remove what it and the old switch left: its sign-in and settings (a Qobuz token) and
+# the switch's flag. The system user qobuz-proxy stays (Debian leaves system users behind).
+if ! dpkg-query -W -f='${Status}' qobuz-proxy 2>/dev/null | grep -q "ok installed"; then
+  rm -rf /var/lib/qobuz-proxy
 fi
-rm -f /run/mucstream/qobuz-connect
-# Already running: the control service must not start it again after this upgrade.
-mkdir -p /run/mucstream && : > /run/mucstream/qobuz-connect-booted
-if systemctl is-enabled --quiet qobuz-proxy.service 2>/dev/null; then
-  systemctl disable qobuz-proxy.service 2>/dev/null || true
-fi
+rm -f /var/lib/mucstream/qobuz-connect /run/mucstream/qobuz-connect /run/mucstream/qobuz-connect-booted
 # Debian 13 installs mpd disabled; upmpdcli needs it.
 systemctl enable mpd.service mpd.socket 2>/dev/null || true
 # Spotify Connect (raspotify) is no longer part of MUCstreamer: it plays nothing (Spotify refuses

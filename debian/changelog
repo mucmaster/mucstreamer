@@ -1,9 +1,21 @@
 mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
 
+  * Qobuz Connect removed (user decision): casting from the Qobuz app through
+    qobuz-proxy is gone; Qobuz plays through the app's own Qobuz sign-in
+    (upmpdcli). This version Conflicts/Replaces qobuz-proxy, so installing it
+    removes that package; postinst deletes /var/lib/qobuz-proxy (its settings
+    and Qobuz sign-in) and the old switch's flag. Gone with it: the app's
+    QOBUZ CONNECT row, the web settings' Qobuz Connect page, the HDMI screen's
+    Qobuz Connect cell, /qobuzconnect in the control API, the assistant tool
+    qobuz_connect, qobuz-proxy in the service list and logs, the qobuz-proxy
+    drop-in and packaging/qobuz-proxy. The "Unofficial" note now sits with
+    the Qobuz sign-in.
+
   * Software updates: Update now no longer pushes back the nightly run.
     A press in the afternoon counted as the day's run, so the next daily
     run fell due after the 03:00-05:00 window and that night's run was
     skipped (seen on quintet, Dec 16-17).
+
   * HDMI screen: on the wire progress line the burst's ripple now runs
     left to right, towards the playhead, headlong into the bits streaming
     in from the right (it ran away from them, leftwards).
@@ -17,6 +29,22 @@ mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
     from earlier versions are forgotten: those browsers sign in again.
     Browsers no longer count as phones for the power-on pairing window.
 
+  * App: a move shows itself. The chosen streamer stays lit with its wave
+    moving while the cover slides off; once it plays, its screen opens with
+    the cover sliding in and its name in place of the tabs for a moment.
+  * App: while a move is under way, five gold lights chase across the
+    chosen streamer's row until it plays.
+  * Control API for assistants (a voice assistant or local AI): new
+    /player endpoints (what's playing; play, pause, stop, next, previous,
+    seek; find an album, artist or track in the library and play it; move
+    the queue to another streamer), done on the streamer instead of over
+    UPnP by the client (mucstream_player.py). A new kind of paired client,
+    "assistant" (`sudo mucstream-pair --assistant`, or POST /pair/code with
+    role assistant), may use only the player, library, status and Qobuz
+    Connect, and gets 403 for Wi-Fi, pairing, updates and power. Documented
+    in docs/developer-guide.md with an OpenAPI description
+    (docs/control-api.yaml); tools/mucstream-mcp (not packaged) offers the
+    streamers to an AI over MCP.
  -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:55:00 -0800
 
 mucstreamer (1.32.0-1) trixie; urgency=medium
