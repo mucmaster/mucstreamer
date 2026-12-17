@@ -1,6 +1,7 @@
 package com.mucstream.provision
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -51,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -126,8 +128,13 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
     val move = if (music.movable && targets.isNotEmpty()) MoveView(
         targets.map { MoveTarget(it.name, markKind(it.status?.optString("output")), !needsQobuz || qobuzOk[it.name] == true) },
         open = { if (needsQobuz) ui.launch { qobuzOk = targets.associate { it.name to r.qobuzSignedIn(it.name) } } },
-        go = { to -> music.moveTo(to) { r.player = to } },
+        go = { to, failed -> music.moveTo(to, started = { r.player = to }, failed = failed) },
     ) else null
+
+    // Arrived here by a move: which side the cover comes in from, and the name shown in place of the tabs for a moment.
+    val arrived = remember(name) { Move.takeArrival() }
+    var showName by remember(name) { mutableStateOf(arrived != 0) }
+    LaunchedEffect(name) { if (showName) { delay(2_500); showName = false } }
 
     // Library navigation lives here so switching tabs keeps your place.
     val nav = remember(name) { LibraryNav() }
@@ -143,18 +150,22 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable(onClick = onClose).semantics { contentDescription = "Back" },
                 contentAlignment = Alignment.Center) { Chevron(color = Ink, back = true) }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
+            Crossfade(showName, Modifier.weight(1f), animationSpec = tween(500), label = "header") { named ->
+              if (named) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                Text(name.uppercase(), style = Caps.copy(color = Brass), modifier = Modifier.padding(vertical = 12.dp))
+              } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Tab.entries.forEach { t ->
                     Text(t.label, style = Caps.copy(color = if (t == tab) Brass else Muted),
                         modifier = Modifier.clickable { tab = t }.padding(horizontal = 10.dp, vertical = 12.dp))
                 }
+              }
             }
             Box(Modifier.size(40.dp).clickable(onClick = onStatus).semantics { contentDescription = "Streamer" },
                 contentAlignment = Alignment.Center) { StreamerMark(music.playing, markKind(r.online[name]?.status?.optString("output"))) }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
-                Tab.Now -> NowPlaying(musicView(music), name, move)
+                Tab.Now -> key(name) { NowPlaying(musicView(music), name, move, arrived) }
                 Tab.Library -> Library(music, p.dropbox, nav)
                 Tab.Queue -> Queue(music)
             }
@@ -181,12 +192,12 @@ private fun musicView(m: Music): NowView {
 internal class MoveTarget(val name: String, val kind: MarkKind, val enabled: Boolean)
 
 /** Where Now playing can move to; [open] runs when the list is shown, [go] with the chosen streamer. */
-internal class MoveView(val targets: List<MoveTarget>, val open: () -> Unit, val go: (String) -> Unit)
+internal class MoveView(val targets: List<MoveTarget>, val open: () -> Unit, val go: (to: String, failed: () -> Unit) -> Unit)
 
 @Composable
-private fun NowPlaying(m: NowView, name: String, move: MoveView? = null) {
+private fun NowPlaying(m: NowView, name: String, move: MoveView? = null, arrived: Int = 0) {
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp)) {
-        Cover(m.art, move)
+        Cover(m.art, move, arrived)
         Spacer(Modifier.height(22.dp))
         Text(m.title ?: name, style = Body.copy(fontSize = 21.sp, fontWeight = FontWeight.SemiBold),
             maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -221,19 +232,26 @@ private fun NowPlaying(m: NowView, name: String, move: MoveView? = null) {
  * streamers; tapping one moves the music there. Tapping the cover's edge, or Back, brings it back.
  */
 @Composable
-private fun Cover(art: String?, move: MoveView?) {
+private fun Cover(art: String?, move: MoveView?, arrived: Int = 0) {
     val scope = rememberCoroutineScope()
     val shift = remember { Animatable(0f) }
     var open by remember { mutableStateOf(false) }
+    /** The streamer the music is being moved to, until it plays there (or the move fails). */
+    var moving by remember { mutableStateOf<String?>(null) }
     val peek = with(LocalDensity.current) { 36.dp.toPx() }
     fun settle(to: Float) { scope.launch { shift.animateTo(to, tween(220)) } }
-    fun close() { open = false; settle(0f) }
+    fun close() { open = false; moving = null; settle(0f) }
     LaunchedEffect(move == null) { if (move == null) { open = false; shift.snapTo(0f) } }
-    BackHandler(enabled = open) { close() }
+    BackHandler(enabled = open) { if (moving == null) close() }
     val latest by rememberUpdatedState(move)
 
     BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
         val far = constraints.maxWidth - peek
+        val gone = constraints.maxWidth + peek
+        // Arriving from a move: the cover slides in from the side the old one left by.
+        LaunchedEffect(Unit) {
+            if (arrived != 0) { shift.snapTo(arrived * gone); shift.animateTo(0f, tween(360)) }
+        }
         if (move != null && shift.value != 0f) {
             val left = shift.value < 0
             Column(
@@ -241,14 +259,21 @@ private fun Cover(art: String?, move: MoveView?) {
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
             ) {
                 move.targets.forEach { t ->
+                    val chosen = moving == t.name
                     Row(
-                        Modifier.fillMaxWidth().alpha(if (t.enabled) 1f else 0.35f)
-                            .background(Surface, Shape).border(1.dp, Line, Shape)
-                            .clickable(enabled = open && t.enabled) { close(); move.go(t.name) }
+                        Modifier.fillMaxWidth().alpha(if (t.enabled && (moving == null || chosen)) 1f else 0.35f)
+                            .background(Surface, Shape).border(1.dp, if (chosen) Brass else Line, Shape)
+                            .clickable(enabled = open && t.enabled && moving == null) {
+                                moving = t.name
+                                Move.arriveFrom(if (left) 1 else -1)
+                                // The cover leaves the screen while the music moves.
+                                scope.launch { shift.animateTo((if (left) -1 else 1) * gone, tween(360)) }
+                                move.go(t.name) { Move.takeArrival(); close() }
+                            }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MucMark(t.kind, width = 56.dp, label = "")
+                        MucMark(t.kind, width = 56.dp, moving = chosen, label = "")
                         Spacer(Modifier.width(16.dp))
                         Text(t.name, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -259,7 +284,7 @@ private fun Cover(art: String?, move: MoveView?) {
         Box(
             Modifier.fillMaxSize()
                 .offset { IntOffset(shift.value.roundToInt(), 0) }
-                .then(if (move == null) Modifier else Modifier.pointerInput(far) {
+                .then(if (move == null || moving != null) Modifier else Modifier.pointerInput(far) {
                     detectHorizontalDragGestures(
                         onDragEnd = {
                             val v = shift.value
@@ -271,7 +296,7 @@ private fun Cover(art: String?, move: MoveView?) {
                         scope.launch { shift.snapTo((shift.value + dx).coerceIn(-far, far)) }
                     }
                 })
-                .then(if (open) Modifier.clickable { close() } else Modifier)
+                .then(if (open && moving == null) Modifier.clickable { close() } else Modifier)
         ) {
             Art(art, Modifier.fillMaxSize().border(1.dp, Line, Shape), Shape, px = 1024)
         }

@@ -200,9 +200,9 @@ class Music(private val remote: Remote, val streamer: String) {
     fun clear() = act { it.deleteAll() }
 
     /** Moves the queue and the place in the current track to [to] (see [Move]). */
-    fun moveTo(to: String, started: () -> Unit) {
-        val oh = renderer ?: return
-        Move.run(remote, oh, to, started) { problem = it }
+    fun moveTo(to: String, started: () -> Unit, failed: () -> Unit) {
+        val oh = renderer ?: return failed()
+        Move.run(remote, oh, to, started) { problem = it; failed() }
     }
 
     /** Replaces the queue with [tracks] and plays from [start]. Starts playing first,

@@ -17,6 +17,11 @@ object Move {
     /** Outlives the player screen, which closes as soon as the receiver is playing. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Which side the next player's cover slides in from (1 right, -1 left, 0 none); read once. */
+    @Volatile private var arrival = 0
+    fun arriveFrom(side: Int) { arrival = side }
+    fun takeArrival(): Int = arrival.also { arrival = 0 }
+
     /** A link to a streamer's own Qobuz server (upmpdcli's plugin: http://host:port/qobuz/track/…). */
     fun isQobuz(uri: String): Boolean = runCatching { URI(uri).rawPath.orEmpty().startsWith("/qobuz/") }.getOrDefault(false)
 
