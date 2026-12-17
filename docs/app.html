@@ -236,17 +236,22 @@ Dropbox, and the streamer never gets the sign-in.</p>
 <h4>Queue</h4>
 <p>Tap a track to jump to it; long-press to <strong>Remove</strong>. <strong>CLEAR</strong> empties the queue.</p>
 <h3>Web settings</h3>
-<p>A browser can manage the streamer at <code>https://&lt;streamer&gt;.local</code> once it holds a certificate from it.</p>
+<p>Manage the streamer from a browser at <code>https://&lt;streamer&gt;.local</code>. You sign the browser in with your phone.</p>
 <ol>
-<li>Open <code>https://&lt;streamer&gt;.local/enrol</code>. Download the <strong>root certificate</strong> and trust it for websites.</li>
-<li>Get a code: <strong>ADD</strong> next to PHONES in the app, or <code>sudo mucstream-pair --browser</code> on the streamer.</li>
-<li>Enter the code and a name for the browser, then import the <code>.p12</code> file it gives you; its password is
-   the code.</li>
+<li>Open <code>https://&lt;streamer&gt;.local</code>. The browser warns that the connection isn't private, because the
+   streamer makes its own certificate; continue to the site. (To stop the warning, download <strong>Root
+   certificate</strong> from the sign-in page and trust it for websites.)</li>
+<li>Click <strong>Request access</strong>.</li>
+<li>Open the streamer in the app. A <strong>Browser sign-in</strong> box shows a 6-digit PIN, the browser's name and its
+   address. No phone at hand: <code>sudo mucstream-pair --browser</code> on the streamer prints the PIN.</li>
+<li>Type the PIN in the browser within 2 minutes and click <strong>Sign in</strong>.</li>
 </ol>
+<p>The browser stays signed in until it goes 30 days without opening the web settings. It is listed under
+PHONES in the app (marked browser) and under <strong>Access</strong> in the web settings; <strong>Remove</strong> signs it out.</p>
 <p>Pages: <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>, <strong>Qobuz
 Connect</strong>, <strong>Library</strong> (servers found and added; add a NAS),
-<strong>Device</strong> (name, Wi-Fi country, time zone), <strong>Network</strong>, <strong>Access</strong> (paired phones and browsers, codes,
-certificates and their renewal), <strong>System</strong> (restart, shut down, logs).</p>
+<strong>Device</strong> (name, Wi-Fi country, time zone), <strong>Network</strong>, <strong>Access</strong> (paired phones and signed-in browsers, a code
+to add a phone, certificates and their renewal), <strong>System</strong> (restart, shut down, logs).</p>
 <h3>Sound</h3>
 <p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
 its configuration. Now shows the format the sound card is sent.</p>

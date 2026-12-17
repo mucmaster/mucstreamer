@@ -3,6 +3,15 @@ mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
   * HDMI screen: on the wire progress line the burst's ripple now runs
     left to right, towards the playhead, headlong into the bits streaming
     in from the right (it ran away from them, leftwards).
+  * Web settings: browsers sign in with a PIN from the app instead of a
+    downloaded client certificate (.p12). Request access in the browser,
+    read the 6-digit PIN on the streamer's page in the app (or
+    `sudo mucstream-pair --browser`), type it; the browser gets a cookie
+    (HttpOnly, Secure, SameSite=Strict) and is dropped after 30 days unused.
+    The page asks for no client certificate; trusting the streamer's root
+    is optional (without it the browser shows a warning). Browser certificates
+    from earlier versions are forgotten: those browsers sign in again.
+    Browsers no longer count as phones for the power-on pairing window.
 
  -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:55:00 -0800
 

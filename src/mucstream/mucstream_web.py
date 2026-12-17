@@ -4,23 +4,24 @@
 Runs as the unprivileged user mucstream-web. Anything that needs root goes
 through the control service's admin socket (mucstream_admin.py).
 
-Who gets in: a browser must present a client certificate from this streamer's
-CA (the one that also certifies phones), still on the paired list. Without
-one, only these are served:
-    /enrol, /static/*        the enrol page (enter a one-time code)
-    /root.crt                the root to install in the browser
-    POST /api/enrol          {code, name} -> PKCS#12 file (password = the code)
+Who gets in: a browser signed in with a PIN from the app (mucstream_browsers.py)
+and holding its cookie (`muc`: HttpOnly, Secure, SameSite=Strict). Without one,
+only these are served:
+    /signin, /static/*       the sign-in page
+    /root.crt                the root, for anyone who wants no certificate warning
+    POST /api/signin/request {name} -> {request, expires}: the app shows a PIN
+    POST /api/signin         {request, pin} -> sets the cookie
 
 The server certificate comes from mucstream_webca.py (throwaway root ->
 delegate limited to .local and LAN addresses -> server certificate); it is
-re-read whenever the control service re-issues it.
+re-read whenever the control service re-issues it. Installing its root is
+optional: without it the browser shows a warning and the person continues past it.
 
-Cross-site requests: a browser sends its client certificate to this site
-whatever page started the request, so every POST must carry the header
-`X-MUC: 1` and a same-site Origin, which another site can't send without a
-CORS preflight that this server never answers.
+Cross-site requests: the cookie is SameSite=Strict, and every POST must also
+carry the header `X-MUC: 1` and a same-site Origin, which another site can't
+send without a CORS preflight that this server never answers.
 """
-import base64
+import http.cookies
 import ipaddress
 import json
 import logging
@@ -36,6 +37,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cryptography import x509
 from cryptography.hazmat.primitives.serialization import Encoding
+
+COOKIE = "muc"
+COOKIE_DAYS = 30   # as long as the streamer keeps an unused browser (mucstream_browsers.EXPIRE_SECONDS)
+
+
+def session_cookie(token):
+    return f"{COOKIE}={token}; Max-Age={COOKIE_DAYS * 86400}; Path=/; Secure; HttpOnly; SameSite=Strict"
 
 WEB_DIR = os.environ.get("MUCSTREAM_WEB_DIR", "/var/lib/mucstream/web")
 ADMIN_SOCKET = os.environ.get("MUCSTREAM_ADMIN_SOCKET", "/run/mucstream-admin/admin.sock")
@@ -79,20 +87,22 @@ _auth_cache = {}
 _auth_lock = threading.Lock()
 
 
-def authorised(serial):
-    """Is this browser certificate still paired? Cached briefly (revocation takes <= 20 s)."""
+def authorised(token):
+    """The signed-in browser for this cookie, or None. Cached briefly (removal takes <= 20 s)."""
     now = time.time()
     with _auth_lock:
-        hit = _auth_cache.get(serial)
+        hit = _auth_cache.get(token)
         if hit and now - hit[0] < AUTH_CACHE_SECONDS:
             return hit[1]
     try:
-        res = admin("auth", serial=serial)
+        res = admin("auth", token=token)
     except OSError:
         return None
-    who = res if res.get("paired") else None
+    who = res if res.get("signedIn") else None
     with _auth_lock:
-        _auth_cache[serial] = (now, who)
+        if len(_auth_cache) > 256:
+            _auth_cache.clear()
+        _auth_cache[token] = (now, who)
     return who
 
 
@@ -121,7 +131,7 @@ def enrol_allowed(ip):
 
 # ------------------------------------------------------------------ HTTPS
 
-API_OPS = {   # (method, path) -> admin op; everything here needs a paired browser
+API_OPS = {   # (method, path) -> admin op; everything here needs a signed-in browser
     ("GET", "/api/status"): "status",
     ("GET", "/api/settings"): "settings",
     ("GET", "/api/choices"): "choices",
@@ -193,7 +203,7 @@ class Handler(BaseHTTPRequestHandler):
     def redirect(self, where):
         self.send(303, b"", headers={"Location": where})
 
-    def static(self, name):
+    def static(self, name, cookie=None):
         path = os.path.realpath(os.path.join(STATIC, name))
         if not path.startswith(os.path.realpath(STATIC) + os.sep) or not os.path.isfile(path):
             return self.send(404, b"not found", "text/plain")
@@ -203,16 +213,23 @@ class Handler(BaseHTTPRequestHandler):
         with open(path, "rb") as f:
             body = f.read()
         cache = "no-cache" if name.endswith((".html", ".js", ".css")) else "max-age=86400"
-        self.send(200, body, ctype, cache=cache)
+        # Opening the page renews the cookie, so it lasts as long as the streamer keeps the browser.
+        headers = {"Set-Cookie": session_cookie(cookie)} if cookie else None
+        self.send(200, body, ctype, cache=cache, headers=headers)
 
     # ---- who is this
+    def token(self):
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except http.cookies.CookieError:
+            return ""
+        return jar[COOKIE].value if COOKIE in jar else ""
+
     def browser(self):
-        der = self.request.getpeercert(binary_form=True)
-        if not der:
-            return None, None
-        serial = format(x509.load_der_x509_certificate(der).serial_number, "x")
-        who = authorised(serial)
-        return (serial, who) if who else (None, None)
+        token = self.token()
+        who = authorised(token) if token else None
+        return (who["id"], who) if who else (None, None)
 
     def same_site(self):
         """POSTs must come from our own page (see the module notes)."""
@@ -247,21 +264,23 @@ class Handler(BaseHTTPRequestHandler):
         # Open to anyone on the network:
         if self.command in ("GET", "HEAD") and path.startswith("/static/"):
             return self.static(path[len("/static/"):])
-        if self.command in ("GET", "HEAD") and path == "/enrol":
-            return self.static("enrol.html")
+        if self.command in ("GET", "HEAD") and path in ("/signin", "/enrol"):
+            return self.static("signin.html")
         if self.command in ("GET", "HEAD") and path == "/root.crt":
             return self.root_cert("current")
-        if self.command == "POST" and path == "/api/enrol":
-            return self.enrol(body)
+        if self.command == "POST" and path == "/api/signin/request":
+            return self.signin_request(body)
+        if self.command == "POST" and path == "/api/signin":
+            return self.signin(body)
 
         serial, who = self.browser()
         if not who:
             if path.startswith("/api/"):
-                return self.send_json(401, {"error": "this browser isn't enrolled"})
-            return self.redirect("/enrol")
+                return self.send_json(401, {"error": "this browser isn't signed in"})
+            return self.redirect("/signin")
 
         if self.command in ("GET", "HEAD") and path in ("/", "/index.html"):
-            return self.static("index.html")
+            return self.static("index.html", cookie=self.token())
         if self.command in ("GET", "HEAD") and path == "/root-next.crt":
             return self.root_cert("next")
         if path == "/api/me" and self.command == "GET":
@@ -304,20 +323,31 @@ class Handler(BaseHTTPRequestHandler):
         self.send(200, der, "application/x-x509-ca-cert",
                   headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
-    def enrol(self, body):
+    def signin_request(self, body):
         if not self.same_site():
             return self.send_json(403, {"error": "cross-site request refused"})
         if not enrol_allowed(self.client_address[0]):
             return self.send_json(429, {"error": "too many tries; wait a minute"})
         try:
-            res = admin("enrol", code=str(body.get("code", "")), name=str(body.get("name", "")))
+            res = admin("signin.request", name=str(body.get("name", ""))[:64], address=self.client_address[0])
+        except OSError:
+            return self.send_json(503, {"error": "the control service isn't running"})
+        if not res.pop("ok", False):
+            return self.send_json(400, {"error": res.get("error", "refused")})
+        return self.send_json(200, res)
+
+    def signin(self, body):
+        if not self.same_site():
+            return self.send_json(403, {"error": "cross-site request refused"})
+        if not enrol_allowed(self.client_address[0]):
+            return self.send_json(429, {"error": "too many tries; wait a minute"})
+        try:
+            res = admin("signin.confirm", request=str(body.get("request", ""))[:64], pin=str(body.get("pin", ""))[:12])
         except OSError:
             return self.send_json(503, {"error": "the control service isn't running"})
         if not res.get("ok"):
             return self.send_json(403, {"error": res.get("error", "refused")})
-        host = socket.gethostname()
-        self.send(200, base64.b64decode(res["p12"]), "application/x-pkcs12",
-                  headers={"Content-Disposition": f'attachment; filename="{host}-browser.p12"'})
+        self.send(200, b'{"ok":true}', headers={"Set-Cookie": session_cookie(res["token"])})
 
     do_GET = handle_any
     do_HEAD = handle_any
@@ -357,23 +387,16 @@ class TLSContexts:
         self.lock = threading.Lock()
 
     def files(self):
-        return (os.path.join(WEB_DIR, "server.pem"), os.path.join(WEB_DIR, "server.key"),
-                os.path.join(WEB_DIR, "client-ca.pem"))
+        return os.path.join(WEB_DIR, "server.pem"), os.path.join(WEB_DIR, "server.key")
 
     def get(self):
-        cert, key, client_ca = self.files()
-        stamp = tuple(os.stat(p).st_mtime_ns for p in (cert, key, client_ca))
+        cert, key = self.files()
+        stamp = tuple(os.stat(p).st_mtime_ns for p in (cert, key))
         with self.lock:
             if stamp != self.stamp:
                 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                 ctx.minimum_version = ssl.TLSVersion.TLSv1_2
                 ctx.load_cert_chain(cert, key)
-                ctx.load_verify_locations(client_ca)
-                ctx.verify_mode = ssl.CERT_OPTIONAL   # the enrol page comes without one
-                # No session resumption: a browser that resumes a session from before it had a
-                # certificate would never be asked for one (a resumed session keeps "no cert").
-                ctx.options |= ssl.OP_NO_TICKET
-                ctx.num_tickets = 0
                 self.ctx, self.stamp = ctx, stamp
                 log.info("certificates loaded")
             return self.ctx

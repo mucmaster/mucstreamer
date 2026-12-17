@@ -12,7 +12,7 @@ async function api(path, body) {
   };
   const r = await fetch(path, opts);
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { location.href = "/enrol"; throw new Error("not enrolled"); }
+  if (r.status === 401) { location.href = "/signin"; throw new Error("not signed in"); }
   if (!r.ok) throw new Error(j.error || `Failed (${r.status})`);
   return j;
 }
@@ -236,7 +236,7 @@ pages.access = async () => {
   const a = await api("/api/access");
   const e = err();
   const codeBox = el("div", {class: "row"});
-  const getCode = el("button", {class: "primary"}, "Add phone or browser");
+  const getCode = el("button", {class: "primary"}, "Add phone");
   codeBox.append(el("span", {class: "v"}), el("span", {class: "end"}, getCode));
   getCode.addEventListener("click", busy(getCode, async () => {
     try {

@@ -1150,7 +1150,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
                                     Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(ph.name + if (ph.you) "  ·  this phone" else "", style = Body.copy(fontSize = 14.sp))
+                                    Text(ph.name + when { ph.you -> "  ·  this phone"; ph.browser -> "  ·  browser"; else -> "" },
+                                        style = Body.copy(fontSize = 14.sp))
                                     TextButton(onClick = { removing = ph }) { Text("REMOVE", style = Caps) }
                                 }
                             }
@@ -1195,6 +1196,27 @@ private fun ControlScreen(p: Provisioner, name: String) {
             confirmButton = { TextButton(onClick = { r.pairCode = null }) { Text("DONE", style = Caps) } },
         )
     }
+
+    // A browser asking to sign in to the web settings: show its PIN until it's used, expires or is dismissed.
+    var dismissedPins by remember { mutableStateOf(setOf<String>()) }
+    SignIn.parse(o?.status).firstOrNull { it.pin !in dismissedPins }?.let { s ->
+        AlertDialog(
+            onDismissRequest = { dismissedPins = dismissedPins + s.pin },
+            containerColor = Surface, shape = Shape,
+            title = { Text("Browser sign-in", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(s.pin, style = TextStyle(fontFamily = Mono, fontSize = 32.sp, letterSpacing = 4.sp, color = Ink))
+                    Text(listOf(s.browser, s.address).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                        style = Body.copy(color = Muted, fontSize = 14.sp))
+                }
+            },
+            confirmButton = { TextButton(onClick = { dismissedPins = dismissedPins + s.pin }) { Text("DONE", style = Caps) } },
+        )
+    }
+    // A browser that signed in shows up in the list.
+    val waiting = SignIn.parse(o?.status).size
+    androidx.compose.runtime.LaunchedEffect(name, waiting) { if (o?.paired == true) r.loadPhones(name) }
 
     removing?.let { ph ->
         AlertDialog(
