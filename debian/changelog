@@ -1,5 +1,16 @@
 mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
 
+  * Qobuz Connect removed (user decision): casting from the Qobuz app through
+    qobuz-proxy is gone; Qobuz plays through the app's own Qobuz sign-in
+    (upmpdcli). This version Conflicts/Replaces qobuz-proxy, so installing it
+    removes that package; postinst deletes /var/lib/qobuz-proxy (its settings
+    and Qobuz sign-in) and the old switch's flag. Gone with it: the app's
+    QOBUZ CONNECT row, the web settings' Qobuz Connect page, the HDMI screen's
+    Qobuz Connect cell, /qobuzconnect in the control API, the assistant tool
+    qobuz_connect, qobuz-proxy in the service list and logs, the qobuz-proxy
+    drop-in and packaging/qobuz-proxy. The "Unofficial" note now sits with
+    the Qobuz sign-in.
+
   * HDMI screen: on the wire progress line the burst's ripple now runs
     left to right, towards the playhead, headlong into the bits streaming
     in from the right (it ran away from them, leftwards).

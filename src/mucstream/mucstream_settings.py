@@ -1,10 +1,9 @@
 """Streamer settings for the web settings page: read from the live system, applied
 straight to it. Runs as root (inside mucstream-control).
 
-    name         hostname; also the UPnP renderer and Qobuz Connect names
+    name         hostname; also the UPnP renderer name
     country      Wi-Fi regulatory country (cmdline.txt + `iw reg set`)
     timezone     system time zone
-    qobuzConnect qobuz-proxy on/off (cast from the Qobuz app): stays as last set, reboots included
     phrases      what the HDMI screen's lines spell in bits (/etc/mucstream/phrases; [] = the package's)
 
 Audio output settings are not here on purpose: the format is passed through
@@ -21,14 +20,6 @@ import mucstream_music as music
 REBOOT_FLAG = "/run/mucstream/reboot-needed"
 CMDLINE = next((p for p in ("/boot/firmware/cmdline.txt", "/boot/cmdline.txt") if os.path.exists(p)),
                "/boot/firmware/cmdline.txt")
-# The qobuz-proxy package keeps its settings and sign-in here.
-QOBUZ_PROXY_DIR = "/var/lib/qobuz-proxy"
-QOBUZ_PROXY_CONF = QOBUZ_PROXY_DIR + "/config.yaml"
-TOGGLES = {"qobuzConnect": "qobuz-proxy"}
-# Qobuz Connect is on while this exists, reboots included: qobuz-proxy starts only while it exists (its
-# drop-in, ConditionPathExists), and the control service starts it once per boot when it does.
-QOBUZ_CONNECT_FLAG = "/var/lib/mucstream/qobuz-connect"
-QOBUZ_CONNECT_BOOTED = "/run/mucstream/qobuz-connect-booted"
 PHRASES_FILE = "/etc/mucstream/phrases"
 PHRASES_DEFAULT = "/usr/share/mucstream/phrases"
 MAX_PHRASES, MAX_PHRASE_LEN = 20, 100
@@ -80,16 +71,9 @@ def set_name(name):
     # MUCstreamer's own upmpdcli file takes the new name (mucstream_svcconf)
     restart += music.svcconf.write_all(name, os.path.isdir(music.QOBUZ_PLUGIN),
                                        os.path.exists("/proc/asound/sndrpihifiberry"))
-    conf = _read(QOBUZ_PROXY_CONF)
-    if conf:
-        new = re.sub(r"^(\s*-\s*name:\s*).*$", lambda m: m.group(1) + name, conf, count=1, flags=re.M)
-        if new != conf:
-            _write_inplace(QOBUZ_PROXY_CONF, new)
-            restart.append("qobuz-proxy")
     restart.append("avahi-daemon")   # announce the new .local name
     for unit in restart:
-        # try-restart: Qobuz Connect stays off if it was off (each start is a Qobuz sign-in)
-        run("systemctl", "try-restart" if unit == "qobuz-proxy" else "restart", unit, timeout=60)
+        run("systemctl", "restart", unit, timeout=60)
 
 
 # ---------------------------------------------------------------- country
@@ -148,76 +132,6 @@ def set_timezone(tz):
 
 # ---------------------------------------------------------------- toggles
 
-def _installed(unit):
-    return run("systemctl", "cat", unit)[0] == 0
-
-
-def _active(unit):
-    return run("systemctl", "is-active", unit)[1].strip() == "active"
-
-
-def _on(key):
-    """Qobuz Connect: running now."""
-    return _active(TOGGLES[key])
-
-
-def set_toggle(key, on):
-    unit = TOGGLES[key]
-    if not _installed(unit):
-        raise ValueError(f"{unit} is not installed")
-    return set_qobuz_connect(on)
-
-
-def set_qobuz_connect(on):
-    """Starts or stops qobuz-proxy and keeps the choice across reboots (the flag). Never enables the unit:
-    the control service starts it once per boot (start_qobuz_connect_at_boot), so nothing else signs in
-    to Qobuz. reset-failed: the drop-in's start limit is for crash loops, not for someone switching it on."""
-    if on:
-        os.makedirs(os.path.dirname(QOBUZ_CONNECT_FLAG), mode=0o755, exist_ok=True)
-        with open(QOBUZ_CONNECT_FLAG, "w"):
-            pass
-        run("systemctl", "reset-failed", "qobuz-proxy")
-        rc, _, err = run("systemctl", "start", "qobuz-proxy", timeout=60)
-    else:
-        try:
-            os.remove(QOBUZ_CONNECT_FLAG)
-        except FileNotFoundError:
-            pass
-        rc, _, err = run("systemctl", "stop", "qobuz-proxy", timeout=60)
-    if rc != 0:
-        raise ValueError(err.strip() or "systemctl failed")
-    if on and not _active("qobuz-proxy"):
-        raise ValueError("qobuz-proxy did not start")
-
-
-def start_qobuz_connect_at_boot():
-    """Called when the control service starts: starts qobuz-proxy if Qobuz Connect was left on. Once per boot
-    (the /run marker), so a restart of the control service (an upgrade) is never another Qobuz sign-in."""
-    if os.path.exists(QOBUZ_CONNECT_BOOTED):
-        return False
-    os.makedirs(os.path.dirname(QOBUZ_CONNECT_BOOTED), mode=0o755, exist_ok=True)
-    with open(QOBUZ_CONNECT_BOOTED, "w"):
-        pass
-    if not os.path.exists(QOBUZ_CONNECT_FLAG) or not _installed("qobuz-proxy"):
-        return False
-    run("systemctl", "start", "--no-block", "qobuz-proxy")   # waits for network-online (its unit)
-    return True
-
-
-def qobuz_proxy_port():
-    """qobuz-proxy's web port (its sign-in page), or None."""
-    m = re.search(r"^\s*http_port:\s*(\d+)", _read(QOBUZ_PROXY_CONF), re.M)
-    return int(m.group(1)) if m else None
-
-
-def qobuz_connect():
-    """{installed, on, signedIn, port} for the app's QOBUZ CONNECT row; port serves qobuz-proxy's sign-in."""
-    if not _installed("qobuz-proxy"):
-        return {"installed": False, "on": False, "signedIn": False, "port": None}
-    return {"installed": True, "on": _active("qobuz-proxy"),
-            "signedIn": os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json"), "port": qobuz_proxy_port()}
-
-
 # ------------------------------------------------------------------- phrases
 
 def _phrase_lines(text):
@@ -262,10 +176,6 @@ def set_phrases(value, path=None):
 def get():
     out = {"name": socket.gethostname(), "country": country(), "timezone": timezone(),
            "rebootNeeded": os.path.exists(REBOOT_FLAG)}
-    for key, unit in TOGGLES.items():
-        out[key] = _on(key) if _installed(unit) else None
-    out["qobuzConnectPort"] = qobuz_proxy_port()
-    out["qobuzConnectSignedIn"] = os.path.exists(QOBUZ_PROXY_DIR + "/credentials.json")
     out["phrases"] = phrases()
     return out
 
@@ -287,10 +197,6 @@ def apply(changes):
             set_timezone(str(value))
         elif key == "phrases":
             set_phrases(value)
-        elif key in TOGGLES:
-            if not isinstance(value, bool):
-                raise ValueError("on or off")
-            set_toggle(key, value)
         else:
             raise ValueError(f"unknown setting {key}")
     return get()

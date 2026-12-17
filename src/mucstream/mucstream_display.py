@@ -373,7 +373,7 @@ def system_stats():
     st["disk"] = f"{v.f_bavail * v.f_frsize / 2**30:.1f} GB"
     st["software"] = mucstream_buildinfo.read()["version"] or "unknown"
     services = {}
-    for name in ("mpd", "upmpdcli", "qobuz-proxy"):
+    for name in ("mpd", "upmpdcli"):
         if run("systemctl", "cat", name):   # installed
             services[name] = run("systemctl", "is-active", name).strip() == "active"
     st["services"] = services
@@ -659,7 +659,7 @@ class LiveStats:
         if v["util"] is not None:
             self.utils.append(v["util"])
 
-        v["services"] = self.every("services", 5, lambda: services_state(["mpd", "upmpdcli", "qobuz-proxy"]))
+        v["services"] = self.every("services", 5, lambda: services_state(["mpd", "upmpdcli"]))
         v["output"] = self.every("output", 300, music.output_kind)
         v["card"] = self.every("card", 300, sound_card)
         v["friends"] = self.friends() if friends else []
@@ -1660,8 +1660,7 @@ class Screen:
                          {"caption": "Traffic", "value": f"↓ {fmt_rate(v.get('rx'))}   ↑ {fmt_rate(v.get('tx'))}"
                           if v.get("rx") is not None else "–", "font": inter}]),
             ("Music", [dict(state("mpd"), caption="mpd"),
-                       dict(state("upmpdcli"), caption="upmpdcli"),
-                       dict(state("qobuz-proxy", "On", "Off"), caption="Qobuz Connect")]),
+                       dict(state("upmpdcli"), caption="upmpdcli")]),
             ("Audio", [{"caption": "Output", "font": inter,
                         "value": {"spdif": "S/PDIF", "analog": "Analogue"}.get(v.get("output") or "", "–")},
                        {"caption": "Sound card", "value": v.get("card") or "–", "font": inter},

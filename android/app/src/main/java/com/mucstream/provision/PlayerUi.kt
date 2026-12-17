@@ -124,7 +124,7 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
         }
     }
 
-    // Moving to another streamer: offered while the queue is playing (not Qobuz Connect) and another is online.
+    // Moving to another streamer: offered while the queue is playing (not another app) and another is online.
     val targets = r.pairedOnline(name)
     var qobuzOk by remember(name) { mutableStateOf(emptyMap<String, Boolean?>()) }
     val needsQobuz = music.queueHasQobuz

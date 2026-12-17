@@ -48,8 +48,6 @@ Endpoints (JSON):
     GET  /qobuz     -> {signedIn, link}: link is Qobuz's sign-in page, which hands upmpdcli a token
     POST /qobuz     {"signOut": true} -> forgets the token
                        and restarts upmpdcli
-    GET  /qobuzconnect -> {installed, on, signedIn}: Qobuz Connect (qobuz-proxy)
-    POST /qobuzconnect {"on": bool} -> starts or stops it, until the next reboot
     GET  /updates   -> {settings: {mode, window, every, autoRestart}, level, running, lastCheck,
                        lastUpdate, result, pending, securityPending, changed, check, waiting,
                        restartNeeded}: software updates (mucstream_update.py)
@@ -105,12 +103,12 @@ BOOT_START = 600    # ... and only if the service started within this long of po
 STARTED = time.monotonic()
 PAIR_CODE_SECONDS = 300
 MAX_BODY = 8192
-SERVICES = ["mpd", "upmpdcli", "qobuz-proxy"]
+SERVICES = ["mpd", "upmpdcli"]
 # What an assistant (a client paired with an assistant code) may do: play music and read status,
 # never change the network, pairing, updates or power. Everything else answers 403 for it.
 ASSISTANT_ROUTES = {
     ("GET", "/status"), ("GET", "/output"), ("GET", "/music"), ("GET", "/search"), ("GET", "/library"),
-    ("GET", "/qobuz"), ("GET", "/qobuzconnect"), ("POST", "/qobuzconnect"), ("GET", "/updates"),
+    ("GET", "/qobuz"), ("GET", "/updates"),
     ("GET", "/player"), ("POST", "/player"), ("POST", "/player/play"), ("GET", "/player/streamers"),
     ("POST", "/player/move"), ("POST", "/unpair"),
 }
@@ -358,21 +356,6 @@ class Handler(BaseHTTPRequestHandler):
             log.info("Qobuz signed out by phone %s", me)
             mucstream_music.qobuz_sign_out()
             return self.reply(200, mucstream_music.qobuz_status(self.connection.getsockname()[0]))
-        if route == ("GET", "/qobuzconnect"):
-            return self.reply(200, mucstream_settings.qobuz_connect())
-        if route == ("POST", "/qobuzconnect"):
-            on = body.get("on")
-            if not isinstance(on, bool):
-                return self.reply(400)
-            if not mucstream_settings.qobuz_connect()["installed"]:
-                return self.reply(404)
-            log.info("Qobuz Connect %s by phone %s", "on" if on else "off", me)
-            try:
-                mucstream_settings.set_qobuz_connect(on)
-            except ValueError as e:
-                log.warning("Qobuz Connect: %s", e)
-                return self.reply(500)
-            return self.reply(200, mucstream_settings.qobuz_connect())
         if route == ("GET", "/updates"):
             return self.reply(200, mucstream_update.status())
         if route == ("POST", "/updates"):
@@ -682,11 +665,6 @@ def main():
             log.info("%s: its file in /etc/mucstream changed; restarting it", unit)
     except Exception as e:   # the services keep their last file; the control service still starts
         log.warning("service configs: %s", e)
-    try:
-        if mucstream_settings.start_qobuz_connect_at_boot():
-            log.info("Qobuz Connect was left on: starting qobuz-proxy")
-    except Exception as e:
-        log.warning("Qobuz Connect at boot: %s", e)
     mucstream_music.INDEXER.start()
     server = make_server()
     log.info("version %s, listening on port %d (CA %s)", bundle_version() or "?", PORT, ca.ca_fingerprint()[:16])

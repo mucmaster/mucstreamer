@@ -304,21 +304,6 @@ paths:
             schema: {type: object, properties: {signOut: {const: true}}}
       responses:
         "200": {description: Signed out}
-  /qobuzconnect:
-    get:
-      tags: [assistant]
-      summary: Qobuz Connect state
-      responses:
-        "200": {description: "{installed, on, signedIn}"}
-    post:
-      tags: [assistant]
-      summary: Turn Qobuz Connect on or off (kept across reboots)
-      requestBody:
-        content:
-          application/json:
-            schema: {type: object, required: [on], properties: {on: {type: boolean}}}
-      responses:
-        "200": {description: The new state}
   /updates:
     get:
       tags: [system, assistant]
@@ -362,11 +347,11 @@ paths:
   /service/restart:
     post:
       tags: [system]
-      summary: Restart mpd, upmpdcli or qobuz-proxy
+      summary: Restart mpd or upmpdcli
       requestBody:
         content:
           application/json:
-            schema: {type: object, required: [name], properties: {name: {type: string, enum: [mpd, upmpdcli, qobuz-proxy]}}}
+            schema: {type: object, required: [name], properties: {name: {type: string, enum: [mpd, upmpdcli]}}}
       responses:
         "200": {description: Restarted}
   /shutdown:
@@ -414,7 +399,7 @@ components:
       properties:
         name: {type: string}
         state: {type: string, enum: [Playing, Paused, Stopped, Buffering]}
-        source: {type: string, enum: [playlist, other], description: "other: Qobuz Connect or another app is playing"}
+        source: {type: string, enum: [playlist, other], description: "other: another app is playing"}
         track: {oneOf: [{$ref: "#/components/schemas/Track"}, {type: "null"}]}
         seconds: {type: integer}
         duration: {type: integer}

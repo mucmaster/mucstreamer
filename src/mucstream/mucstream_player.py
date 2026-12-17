@@ -102,7 +102,7 @@ class Renderer:
         return {"title": uri.rsplit("/", 1)[-1]} if uri else None
 
     def playlist_active(self):
-        """False while something else plays (Qobuz Connect through AVTransport); None if unknown."""
+        """False while something else plays (another app through AVTransport); None if unknown."""
         if "Product" not in self.services:
             return None
         try:
@@ -236,7 +236,7 @@ def state(r=None):
     return {
         "name": r.name,
         "state": r.transport() if active is not False else "Playing" if output else "Stopped",
-        "source": "playlist" if active is not False else "other",   # other: Qobuz Connect or another app
+        "source": "playlist" if active is not False else "other",   # other: another app
         "track": plain(r.track()),
         "seconds": t.get("seconds", 0),
         "duration": t.get("duration", 0),
@@ -417,7 +417,7 @@ def move(to, r=None):
         raise PlayerError("to must name a streamer", 400)
     r = r or local()
     if r.playlist_active() is False:
-        raise PlayerError("Qobuz Connect or another app is playing: move it from that app")
+        raise PlayerError("another app is playing: move it from that app")
     t0 = time.time()
     tm = r.time() or {}
     playing = r.transport() in ("Playing", "Buffering")

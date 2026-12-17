@@ -13,7 +13,6 @@
 /boot/firmware/config.txt
 /var/lib/alsa/asound.state
 /var/cache/upmpdcli/qobuz
-/var/lib/qobuz-proxy/config.yaml
 
 # The distributions' files: only read now (the base of MUCstreamer's own), but 1.28 and older edited them,
 # and the first install carries those edits into settings.json
@@ -22,6 +21,9 @@
 
 # The avahi file (a conffile of this package)
 /etc/avahi/services/mucstream.service
+
+# qobuz-proxy's settings and sign-in: postinst deletes them once the package is gone (1.32 and older had it)
+/var/lib/qobuz-proxy
 
 # Removed on the first install over the old hand install (preinst, postinst)
 /etc/systemd/system/mucstream-provision.service
