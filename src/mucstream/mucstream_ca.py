@@ -7,7 +7,9 @@ each other with mutual TLS.
 Files in /var/lib/mucstream/ca (root only):
     ca.key, ca.pem          the CA, made on first use, valid ~30 years
     server.key, server.pem  this streamer's TLS certificate
-    phones.json             paired phones: {serial hex: {name, added, seen}}
+    phones.json             paired phones: {serial hex: {name, added, seen, role?}};
+                            role "assistant" marks a client with limited rights
+                            (mucstream_control.ASSISTANT_ROUTES), absent for a phone
     preauth.json            phone keys approved over Bluetooth setup,
                             waiting to collect their certificate over Wi-Fi
 
@@ -151,8 +153,13 @@ def take_preauth(spki: bytes) -> bool:
     return t is not None and time.time() - t < PREAUTH_SECONDS
 
 
-def issue_phone_cert(spki: bytes, phone_name: str) -> bytes:
-    """Certify a phone's public key. Returns the certificate (DER)."""
+ROLES = ("phone", "assistant")
+
+
+def issue_phone_cert(spki: bytes, phone_name: str, role: str = "phone") -> bytes:
+    """Certify a phone's (or an assistant's) public key. Returns the certificate (DER)."""
+    if role not in ROLES:
+        raise ValueError("unknown role")
     pub = serialization.load_der_public_key(spki)
     if not isinstance(pub, ec.EllipticCurvePublicKey):
         raise ValueError("phone key must be EC")
@@ -172,6 +179,8 @@ def issue_phone_cert(spki: bytes, phone_name: str) -> bytes:
         phones = _read_json("phones.json")
         now = int(time.time())
         phones[format(serial, "x")] = {"name": phone_name, "added": now, "seen": now}
+        if role != "phone":
+            phones[format(serial, "x")]["role"] = role
         _write("phones.json", json.dumps(phones).encode())
     return cert.public_bytes(serialization.Encoding.DER)
 
@@ -205,6 +214,11 @@ def phones():
         if len(live) != len(data):
             _write("phones.json", json.dumps(live).encode())
     return live
+
+
+def role_of(serial_hex: str) -> str:
+    """"phone" or "assistant" for a paired client (a client paired before roles is a phone)."""
+    return _read_json("phones.json").get(serial_hex, {}).get("role", "phone")
 
 
 def check_phone(serial_hex: str) -> bool:
