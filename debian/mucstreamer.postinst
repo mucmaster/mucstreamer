@@ -42,12 +42,8 @@ fi
 iw dev wlan0 set power_save off 2>/dev/null || true
 
 systemctl daemon-reload
-# Qobuz Connect (qobuz-proxy) is no longer part of MUCstreamer: Conflicts/Replaces removed the package before
-# this one was unpacked. Remove what it and the old switch left: its sign-in and settings (a Qobuz token) and
-# the switch's flag. The system user qobuz-proxy stays (Debian leaves system users behind).
-if ! dpkg-query -W -f='${Status}' qobuz-proxy 2>/dev/null | grep -q "ok installed"; then
-  rm -rf /var/lib/qobuz-proxy
-fi
+# Qobuz Connect (qobuz-proxy) is no longer part of MUCstreamer. The old switch's flag goes; an installed
+# qobuz-proxy and its data are left alone (removing it is up to the person).
 rm -f /var/lib/mucstream/qobuz-connect /run/mucstream/qobuz-connect /run/mucstream/qobuz-connect-booted
 # Debian 13 installs mpd disabled; upmpdcli needs it.
 systemctl enable mpd.service mpd.socket 2>/dev/null || true

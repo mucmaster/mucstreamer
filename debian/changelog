@@ -2,9 +2,9 @@ mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
 
   * Qobuz Connect removed (user decision): casting from the Qobuz app through
     qobuz-proxy is gone; Qobuz plays through the app's own Qobuz sign-in
-    (upmpdcli). This version Conflicts/Replaces qobuz-proxy, so installing it
-    removes that package; postinst deletes /var/lib/qobuz-proxy (its settings
-    and Qobuz sign-in) and the old switch's flag. Gone with it: the app's
+    (upmpdcli). MUCstreamer no longer depends on qobuz-proxy and leaves an
+    installed one alone (no Conflicts: it is removed by hand); postinst only
+    deletes the old switch's flag. Gone with it: the app's
     QOBUZ CONNECT row, the web settings' Qobuz Connect page, the HDMI screen's
     Qobuz Connect cell, /qobuzconnect in the control API, the assistant tool
     qobuz_connect, qobuz-proxy in the service list and logs, the qobuz-proxy

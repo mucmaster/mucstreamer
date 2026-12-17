@@ -214,17 +214,14 @@ class PackageFiles(unittest.TestCase):
             self.assertIn("os.chmod(QOBUZ_TOKEN, 0o600)", f.read())
 
     def test_qobuz_connect_removed(self):
-        """Qobuz Connect (qobuz-proxy) is gone: nothing depends on it, installing this version removes the
-        package (Conflicts + Replaces), and postinst deletes its sign-in and the old switch's flag."""
+        """Qobuz Connect (qobuz-proxy) is gone: nothing depends on or conflicts with it (an installed one is
+        removed by hand), postinst never touches its data and deletes only the old switch's flag."""
         with open(os.path.join(SRC, "debian", "control"), encoding="utf-8") as f:
             control = f.read()
-        depends = control.split("\nDepends:", 1)[1].split("\nConflicts:", 1)[0]
-        self.assertNotIn("qobuz-proxy", depends)
-        self.assertIn("\nConflicts: qobuz-proxy\n", control)
-        self.assertIn("\nReplaces: qobuz-proxy\n", control)
+        self.assertNotIn("qobuz-proxy", control)
         with open(os.path.join(SRC, "debian", "mucstreamer.postinst"), encoding="utf-8") as f:
             post = f.read()
-        self.assertIn("rm -rf /var/lib/qobuz-proxy\n", post)
+        self.assertNotIn("/var/lib/qobuz-proxy", post)
         self.assertIn("/var/lib/mucstream/qobuz-connect", post)
         self.assertFalse(os.path.exists(os.path.join(SRC, "systemd", "qobuz-proxy.service.d")))
         for root in (MODS, os.path.join(SRC, "www"), os.path.join(SRC, "tools")):
