@@ -16,6 +16,8 @@ mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
   * App: a move shows itself. The chosen streamer stays lit with its wave
     moving while the cover slides off; once it plays, its screen opens with
     the cover sliding in and its name in place of the tabs for a moment.
+  * App: while a move is under way, five gold lights chase across the
+    chosen streamer's row until it plays.
  -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:55:00 -0800
 
 mucstreamer (1.32.0-1) trixie; urgency=medium
