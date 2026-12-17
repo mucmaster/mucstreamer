@@ -23,6 +23,10 @@ fingerprints (below), brings the system up to date, installs mucstreamer (with q
 and reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING.md](BUILDING.md),
 "Apt repositories", then `sudo apt install mucstreamer` and a reboot.
 
+With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
+(cloud-init `user-data` and `network-config`) to copy onto a freshly written card's boot partition; at first boot
+the Pi joins your network, runs the same script and restarts once.
+
 To build everything yourself: [BUILDING.md](BUILDING.md).
 
 Licence: the code is MIT ([LICENSE](LICENSE)). The MUC name and logos are not; see [NOTICE.md](NOTICE.md).
