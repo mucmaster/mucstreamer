@@ -1,0 +1,422 @@
+openapi: 3.1.0
+info:
+  title: MUCstreamer control API
+  version: "1"
+  summary: Control a MUCstreamer over the local network.
+  description: |
+    Served by `mucstream-control` on every streamer, HTTPS on port 47120, found on the network by
+    mDNS (`_mucstream._tcp`). Every request except `POST /pair` needs mutual TLS with a client
+    certificate this streamer issued (see docs/developer-guide.md, "Pairing"). Trust the streamer by
+    its own CA (returned by `/pair`), not by its hostname.
+
+    Two kinds of client: a **phone** (the app) may use everything; an **assistant** (a voice
+    assistant or local AI, paired with a code from `sudo mucstream-pair --assistant`) may use only
+    the operations tagged `assistant`, and gets 403 for the rest.
+
+    All bodies are JSON. Errors are `{"error": "..."}` where the streamer has something to say.
+  license:
+    name: MIT
+servers:
+  - url: https://{streamer}:47120
+    variables:
+      streamer:
+        default: quintet.local
+        description: the streamer's name or address
+security:
+  - clientCertificate: []
+tags:
+  - name: assistant
+    description: allowed for assistants as well as phones
+  - name: player
+  - name: library
+  - name: pairing
+  - name: system
+paths:
+  /pair:
+    post:
+      tags: [pairing]
+      summary: Get a client certificate for a public key
+      security: []
+      description: |
+        Allowed with a one-time code (from a paired phone's `POST /pair/code` or
+        `sudo mucstream-pair [--assistant]` on the streamer), for a key approved during Bluetooth
+        setup, or within 3 minutes of power-on while no phone is paired. The code decides whether
+        the client becomes a phone or an assistant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pubkey]
+              properties:
+                pubkey: {type: string, description: "base64 DER SubjectPublicKeyInfo of a P-256 key"}
+                name: {type: string, maxLength: 64, description: "how the client appears in the paired list"}
+                code: {type: string, pattern: "^[0-9]{6}$"}
+      responses:
+        "200":
+          description: Paired
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cert: {type: string, description: base64 DER client certificate}
+                  ca: {type: string, description: base64 DER of this streamer's CA; pin it}
+        "403": {$ref: "#/components/responses/Error"}
+  /pair/code:
+    post:
+      tags: [pairing]
+      summary: Make a one-time pairing code (5 minutes)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: {type: string, enum: [phone, assistant], default: phone}
+      responses:
+        "200":
+          description: The code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  expires: {type: integer, description: unix time}
+  /unpair:
+    post:
+      tags: [pairing, assistant]
+      summary: Forget the calling client
+      responses:
+        "200": {description: Done}
+  /phones:
+    get:
+      tags: [pairing]
+      summary: Paired phones and assistants, then signed-in browsers
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string}
+                    name: {type: string}
+                    kind: {type: string, enum: [phone, assistant, browser]}
+                    added: {type: integer}
+                    seen: {type: integer}
+                    you: {type: boolean}
+  /phones/remove:
+    post:
+      tags: [pairing]
+      summary: Remove a phone, assistant or browser
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}}}
+      responses:
+        "200": {description: Removed}
+        "404": {description: No such id}
+  /player:
+    get:
+      tags: [player, assistant]
+      summary: What is playing
+      responses:
+        "200": {$ref: "#/components/responses/Player"}
+        "503": {$ref: "#/components/responses/Error"}
+    post:
+      tags: [player, assistant]
+      summary: Play, pause, stop, next, previous or seek
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [play, pause, stop, next, previous, seek]}
+                seconds: {type: integer, minimum: 0, description: for seek}
+      responses:
+        "200": {$ref: "#/components/responses/Player"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /player/play:
+    post:
+      tags: [player, assistant]
+      summary: Find music in the library and play it
+      description: |
+        Searches the streamer's index of its music libraries (the NAS; Qobuz isn't searchable here
+        yet). `auto` takes the best album, else artist, else track.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: {type: string}
+                kind: {type: string, enum: [auto, album, artist, track], default: auto}
+                mode:
+                  type: string
+                  enum: [replace, next, end]
+                  default: replace
+                  description: replace starts it now with a new queue; next plays it after the current track; end adds it at the end
+      responses:
+        "200":
+          description: Playing or queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matched: {$ref: "#/components/schemas/Track"}
+                  queued: {type: integer}
+                  player: {$ref: "#/components/schemas/Player"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /player/streamers:
+    get:
+      tags: [player, assistant]
+      summary: The other streamers' players on the network
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: {type: string}
+                    location: {type: string, description: UPnP description URL}
+  /player/move:
+    post:
+      tags: [player, assistant]
+      summary: Move the queue and place to another streamer
+      description: |
+        Answers once the other streamer plays; the rest of the queue fills in behind it. The
+        receiver's queue is replaced; this streamer keeps its own, stopped. Qobuz links are pointed at
+        the receiver's own Qobuz server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [to], properties: {to: {type: string}}}
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema: {type: object, properties: {to: {type: string}, tracks: {type: integer}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /music:
+    get:
+      tags: [library, assistant]
+      summary: This streamer's player and the media servers it knows
+      parameters:
+        - {name: fresh, in: query, schema: {type: integer, enum: [1]}}
+      responses:
+        "200":
+          description: Player and libraries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  renderer: {type: [object, "null"]}
+                  libraries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: {type: string}
+                        location: {type: string}
+                        udn: {type: string}
+                        local: {type: boolean, description: "true for the streamer's own Qobuz server (not indexed)"}
+  /search:
+    get:
+      tags: [library, assistant]
+      summary: Instant search in a library's index
+      parameters:
+        - {name: udn, in: query, required: true, schema: {type: string}}
+        - {name: q, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ready: {type: boolean}
+                  albums: {type: array, items: {type: object}}
+                  artists: {type: array, items: {type: object}}
+                  tracks: {type: array, items: {type: object}}
+        "404": {description: That library isn't indexed}
+  /library:
+    get:
+      tags: [library, assistant]
+      summary: A library's whole lists (albums, artists)
+      parameters:
+        - {name: udn, in: query, required: true, schema: {type: string}}
+        - {name: list, in: query, schema: {type: string, enum: [albums, artists]}}
+        - {name: v, in: query, schema: {type: string}, description: the version you have}
+      responses:
+        "200": {description: The summary, or the list (or unchanged true)}
+        "404": {description: Not indexed, or no such list}
+  /output:
+    get:
+      tags: [assistant]
+      summary: The format the sound card is being sent now ({} when idle)
+      responses:
+        "200":
+          description: Format
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Output"}
+  /status:
+    get:
+      tags: [system, assistant]
+      summary: Name, network, uptime, temperature, undervoltage, disk, services, version
+      description: "`signin` (browsers waiting for a PIN) is always empty for an assistant."
+      responses:
+        "200": {description: Status}
+  /qobuz:
+    get:
+      tags: [assistant]
+      summary: Qobuz sign-in state and sign-in link
+      responses:
+        "200": {description: "{signedIn, link}"}
+    post:
+      summary: Sign out of Qobuz
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {signOut: {const: true}}}
+      responses:
+        "200": {description: Signed out}
+  /qobuzconnect:
+    get:
+      tags: [assistant]
+      summary: Qobuz Connect state
+      responses:
+        "200": {description: "{installed, on, signedIn}"}
+    post:
+      tags: [assistant]
+      summary: Turn Qobuz Connect on or off (kept across reboots)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [on], properties: {on: {type: boolean}}}
+      responses:
+        "200": {description: The new state}
+  /updates:
+    get:
+      tags: [system, assistant]
+      summary: Software update status and settings
+      responses:
+        "200": {description: Status}
+    post:
+      tags: [system]
+      summary: Change update settings
+      responses:
+        "200": {description: Status}
+  /updates/run:
+    post:
+      tags: [system]
+      summary: Update now
+      responses:
+        "202": {description: Started}
+  /net:
+    get:
+      tags: [system]
+      summary: 1-second network samples while sampling is on
+      parameters:
+        - {name: after, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: Samples}
+  /net/start:
+    post: {tags: [system], summary: Start network sampling, responses: {"200": {description: Started}}}
+  /net/stop:
+    post: {tags: [system], summary: Stop network sampling, responses: {"200": {description: Stopped}}}
+  /wifi:
+    get: {tags: [system], summary: Visible Wi-Fi networks, responses: {"200": {description: The list}}}
+    post:
+      tags: [system]
+      summary: Switch Wi-Fi network
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [ssid, password], properties: {ssid: {type: string}, password: {type: string}}}
+      responses:
+        "202": {description: Switching}
+  /service/restart:
+    post:
+      tags: [system]
+      summary: Restart mpd, upmpdcli or qobuz-proxy
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, enum: [mpd, upmpdcli, qobuz-proxy]}}}
+      responses:
+        "200": {description: Restarted}
+  /shutdown:
+    post: {tags: [system], summary: Power off, responses: {"200": {description: Shutting down}}}
+  /reboot:
+    post: {tags: [system], summary: Restart, responses: {"200": {description: Restarting}}}
+components:
+  securitySchemes:
+    clientCertificate:
+      type: mutualTLS
+      description: A client certificate issued by this streamer's CA through /pair.
+  responses:
+    Error:
+      description: Refused
+      content:
+        application/json:
+          schema: {type: object, properties: {error: {type: string}}}
+    Player:
+      description: The player
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Player"}
+  schemas:
+    Track:
+      type: object
+      properties:
+        title: {type: string}
+        artist: {type: string}
+        album: {type: string}
+        art: {type: string}
+        track: {type: integer}
+        duration: {type: string}
+        sampleRate: {type: integer}
+        bitsPerSample: {type: integer}
+        kind: {type: string, enum: [album, artist, track], description: in /player/play's matched only}
+    Output:
+      type: object
+      properties:
+        rate: {type: integer}
+        bits: {type: integer}
+        format: {type: string}
+        owner: {type: string, description: the process holding the sound card}
+    Player:
+      type: object
+      properties:
+        name: {type: string}
+        state: {type: string, enum: [Playing, Paused, Stopped, Buffering]}
+        source: {type: string, enum: [playlist, other], description: "other: Qobuz Connect or another app is playing"}
+        track: {oneOf: [{$ref: "#/components/schemas/Track"}, {type: "null"}]}
+        seconds: {type: integer}
+        duration: {type: integer}
+        queue: {type: integer}
+        output: {$ref: "#/components/schemas/Output"}

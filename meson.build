@@ -16,7 +16,7 @@ modules = files(
   'src/mucstream/mucstream_admin.py', 'src/mucstream/mucstream_browsers.py', 'src/mucstream/mucstream_buildinfo.py',
   'src/mucstream/mucstream_ca.py',
   'src/mucstream/mucstream_control.py', 'src/mucstream/mucstream_display.py', 'src/mucstream/mucstream_music.py',
-  'src/mucstream/mucstream_mdnsname.py', 'src/mucstream/mucstream_netmon.py',
+  'src/mucstream/mucstream_mdnsname.py', 'src/mucstream/mucstream_netmon.py', 'src/mucstream/mucstream_player.py',
   'src/mucstream/mucstream_settings.py', 'src/mucstream/mucstream_svcconf.py',
   'src/mucstream/mucstream_update.py',
   'src/mucstream/mucstream_web.py', 'src/mucstream/mucstream_webca.py',

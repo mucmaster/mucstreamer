@@ -42,10 +42,11 @@ class Failure(Exception):
 
 
 def device_list(me=None):
-    """Paired phones, then signed-in browsers: [{id, name, kind, added, seen, you}]."""
+    """Paired phones and assistants, then signed-in browsers: [{id, name, kind, added, seen, you}];
+    kind is "phone", "assistant" (mucstream_control.ASSISTANT_ROUTES) or "browser"."""
     out = []
     for kind, items in (("phone", ca.phones()), ("browser", browsers.browsers())):
-        out += [{"id": k, "name": v.get("name", ""), "kind": kind,
+        out += [{"id": k, "name": v.get("name", ""), "kind": v.get("role", kind),
                  "added": v.get("added", 0), "seen": v.get("seen", 0), "you": k == me}
                 for k, v in sorted(items.items(), key=lambda kv: kv[1].get("added", 0))]
     return out

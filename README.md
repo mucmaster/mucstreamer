@@ -256,6 +256,14 @@ browsers warn until its root is trusted, which is optional.
 | `POST /updates/run` | Update now |
 | `POST /service/restart` | mpd, upmpdcli or qobuz-proxy |
 | `POST /shutdown`, `POST /reboot` | |
+| `GET /player`, `POST /player` | what's playing; play, pause, stop, next, previous, seek (for clients other than the app) |
+| `POST /player/play`, `POST /player/move`, `GET /player/streamers` | find music in the library and play it; move the queue to another streamer |
+
+Assistants (a voice assistant or local AI) pair with `sudo mucstream-pair --assistant` and may use
+only the player, library, status and Qobuz Connect. The [developer guide](docs/developer-guide.md)
+describes the API for other software, with its OpenAPI description
+([docs/control-api.yaml](docs/control-api.yaml)) and `tools/mucstream-mcp`, which offers the
+streamers to an AI as MCP tools.
 
 ## Software updates
 

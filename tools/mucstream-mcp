@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""mucstream-mcp: MUCstreamers as tools for an AI assistant, over MCP (Model Context Protocol).
+
+Runs on the computer where the assistant runs (not on a streamer). It pairs with each streamer as an
+"assistant": a client the streamer lets play music and read status, but not change Wi-Fi, pairing,
+updates or power (mucstream_control.ASSISTANT_ROUTES). Everything stays on the local network.
+
+    mucstream-mcp pair HOST CODE [--name NAME]   pair with a streamer (HOST: name or address, optional
+                                                 :port); make the code on the streamer with
+                                                 `sudo mucstream-pair --assistant`
+    mucstream-mcp list                           the streamers this computer is paired with
+    mucstream-mcp forget NAME                    unpair from one (tells the streamer, then deletes the keys)
+    mucstream-mcp                                serve MCP on stdin/stdout (what an MCP client runs)
+
+Keys and certificates: $XDG_CONFIG_HOME/mucstream-mcp/<streamer>/ (default ~/.config), mode 600.
+Needs Python 3.9+ and python3-cryptography (only to make the key when pairing).
+See docs/developer-guide.md.
+"""
+import base64
+import http.client
+import json
+import os
+import socket
+import ssl
+import sys
+
+PORT = 47120
+VERSION = "1"
+PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "mucstream-mcp")
+
+
+# ------------------------------------------------------------- streamers
+
+def streamer_dir(name):
+    return os.path.join(CONFIG, name)
+
+
+def paired():
+    """{name: host} of every streamer this computer is paired with."""
+    out = {}
+    if os.path.isdir(CONFIG):
+        for name in sorted(os.listdir(CONFIG)):
+            try:
+                with open(os.path.join(streamer_dir(name), "host")) as f:
+                    out[name] = f.read().strip()
+            except OSError:
+                pass
+    return out
+
+
+def context(name=None):
+    """TLS for talking to a streamer: our client certificate, and only its own CA is trusted.
+    Its certificate names it by hostname, but the assistant may reach it by address: the CA
+    pin is the check (as in the app)."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.check_hostname = False
+    if name is None:   # pairing: we don't know its CA yet
+        ctx.verify_mode = ssl.CERT_NONE
+        return ctx
+    d = streamer_dir(name)
+    ctx.verify_mode = ssl.CERT_REQUIRED
+    ctx.load_verify_locations(os.path.join(d, "ca.pem"))
+    ctx.load_cert_chain(os.path.join(d, "cert.pem"), os.path.join(d, "key.pem"))
+    return ctx
+
+
+def split_host(host):
+    """"name", "192.0.2.7", "[fe80::1]" or any of them with ":port" (default 47120) -> (host, port)."""
+    if host.startswith("["):
+        h, _, rest = host[1:].partition("]")
+        return h, int(rest[1:]) if rest.startswith(":") else PORT
+    if host.count(":") == 1:
+        h, _, p = host.partition(":")
+        return h, int(p)
+    return host, PORT
+
+
+def request(host, method, path, body=None, name=None, timeout=60):
+    """(status, JSON) from a streamer."""
+    host, port = split_host(host)
+    conn = http.client.HTTPSConnection(host, port, context=context(name), timeout=timeout)
+    try:
+        data = json.dumps(body).encode() if body is not None else None
+        conn.request(method, path, body=data, headers={"Content-Type": "application/json"} if data else {})
+        r = conn.getresponse()
+        raw = r.read()
+        try:
+            return r.status, json.loads(raw or b"{}")
+        except ValueError:
+            return r.status, {"error": raw[:200].decode("utf-8", "replace")}
+    finally:
+        conn.close()
+
+
+def call(streamer, method, path, body=None):
+    hosts = paired()
+    if streamer not in hosts:
+        raise ToolError(f"not paired with {streamer!r}; paired: {', '.join(hosts) or 'none'}")
+    try:
+        status, out = request(hosts[streamer], method, path, body, name=streamer)
+    except (OSError, ssl.SSLError) as e:
+        raise ToolError(f"{streamer} didn't answer: {e}")
+    if status == 401:
+        raise ToolError(f"{streamer} no longer knows this assistant: pair again")
+    if status >= 400:
+        raise ToolError(f"{streamer}: {out.get('error') or 'HTTP %d' % status}")
+    return out
+
+
+# ------------------------------------------------------------- pairing
+
+def pair(host, code, label):
+    try:
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+    except ImportError:
+        print("pairing needs python3-cryptography (sudo apt install python3-cryptography)", file=sys.stderr)
+        return 1
+    key = ec.generate_private_key(ec.SECP256R1())
+    spki = key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
+    status, out = request(host, "POST", "/pair", {"pubkey": base64.b64encode(spki).decode(), "name": label,
+                                                 "code": code})
+    if status != 200:
+        print(f"pairing refused: {out.get('error') or status}", file=sys.stderr)
+        return 1
+    pem = lambda der: (b"-----BEGIN CERTIFICATE-----\n" + base64.encodebytes(base64.b64decode(der))
+                       + b"-----END CERTIFICATE-----\n")
+    tmp = streamer_dir(".pairing")
+    os.makedirs(tmp, mode=0o700, exist_ok=True)
+    files = {"key.pem": key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                          serialization.NoEncryption()),
+             "cert.pem": pem(out["cert"]), "ca.pem": pem(out["ca"]), "host": host.encode() + b"\n"}
+    for fname, data in files.items():
+        fd = os.open(os.path.join(tmp, fname), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+    # From here on every request checks the streamer against the CA it just gave us.
+    status, st = request(host, "GET", "/status", name=".pairing")
+    if status != 200:
+        print(f"paired, but the first request failed ({status})", file=sys.stderr)
+        return 1
+    name = st["name"]
+    final = streamer_dir(name)
+    if os.path.isdir(final):
+        for f in os.listdir(final):
+            os.remove(os.path.join(final, f))
+        os.rmdir(final)
+    os.rename(tmp, final)
+    print(f"Paired with {name} as {label!r} (an assistant: music and status only).")
+    return 0
+
+
+def forget(name):
+    try:
+        call(name, "POST", "/unpair", {})
+    except ToolError as e:
+        print(f"{e} (deleting the keys anyway)", file=sys.stderr)
+    d = streamer_dir(name)
+    if os.path.isdir(d):
+        for f in os.listdir(d):
+            os.remove(os.path.join(d, f))
+        os.rmdir(d)
+    print(f"Forgot {name}.")
+    return 0
+
+
+# ------------------------------------------------------------- tools
+
+class ToolError(Exception):
+    pass
+
+
+def S(desc, **props):
+    """A JSON schema for a tool's arguments; a property whose name ends in '_' is optional."""
+    required = [k for k in props if not k.endswith("_")]
+    return {"type": "object", "description": desc,
+            "properties": {k.rstrip("_"): v for k, v in props.items()},
+            "required": required, "additionalProperties": False}
+
+
+STREAMER = {"type": "string", "description": "the streamer's name, as list_streamers gives it"}
+
+TOOLS = [
+    {"name": "list_streamers", "description": "The MUCstreamers (network music players) this assistant can control.",
+     "inputSchema": S("no arguments")},
+    {"name": "now_playing",
+     "description": "What a streamer is playing: state (Playing, Paused, Stopped, Buffering), track (title, artist, "
+                    "album), position and duration in seconds, queue length, and the format sent to the sound card. "
+                    "source 'other' means Qobuz Connect or another app is playing it.",
+     "inputSchema": S("which streamer", streamer=STREAMER)},
+    {"name": "player_control",
+     "description": "Play, pause, stop, skip to the next or previous track, or seek within the current track.",
+     "inputSchema": S("what to do", streamer=STREAMER,
+                      action={"type": "string", "enum": ["play", "pause", "stop", "next", "previous", "seek"]},
+                      seconds_={"type": "integer", "minimum": 0, "description": "for seek: position in seconds"})},
+    {"name": "play_music",
+     "description": "Find an album, artist or track in the streamer's music library (the NAS; not Qobuz) and play "
+                    "it. mode replace (default) starts it now with a new queue; next plays it after the current "
+                    "track; end adds it to the end of the queue.",
+     "inputSchema": S("what to play", streamer=STREAMER,
+                      query={"type": "string", "description": "words from the title or artist"},
+                      kind_={"type": "string", "enum": ["auto", "album", "artist", "track"]},
+                      mode_={"type": "string", "enum": ["replace", "next", "end"]})},
+    {"name": "search_library",
+     "description": "Search the streamer's music library (the NAS) without playing: albums, artists and tracks.",
+     "inputSchema": S("what to look for", streamer=STREAMER, query={"type": "string"})},
+    {"name": "move_playback",
+     "description": "Move what one streamer is playing (its whole queue, from the same second) to another streamer. "
+                    "The receiving streamer's queue is replaced; the first one stops.",
+     "inputSchema": S("from where to where", streamer=STREAMER,
+                      to={"type": "string", "description": "the streamer to move it to"})},
+    {"name": "qobuz_connect",
+     "description": "Whether Qobuz Connect (playing from the Qobuz app to this streamer) is on, or turn it on or off.",
+     "inputSchema": S("which streamer; give on to change it", streamer=STREAMER, on_={"type": "boolean"})},
+    {"name": "streamer_status",
+     "description": "A streamer's health: network, uptime, temperature, undervoltage, disk, music services, version.",
+     "inputSchema": S("which streamer", streamer=STREAMER)},
+]
+
+
+def search(streamer, query):
+    libs = [l for l in call(streamer, "GET", "/music").get("libraries", []) if not l.get("local")]
+    out = []
+    for lib in libs:
+        q = "/search?" + "&".join(f"{k}={v}" for k, v in (("udn", quote(lib["udn"])), ("q", quote(query))))
+        try:
+            hits = call(streamer, "GET", q)
+        except ToolError:
+            continue   # not indexed (yet)
+        trim = lambda rows, n: [{k: e[k] for k in ("title", "artist", "album") if e.get(k)} for e in rows[:n]]
+        out.append({"library": lib["name"], "albums": trim(hits.get("albums", []), 10),
+                    "artists": trim(hits.get("artists", []), 10), "tracks": trim(hits.get("tracks", []), 15)})
+    return out
+
+
+def quote(s):
+    import urllib.parse
+    return urllib.parse.quote(s, safe="")
+
+
+def run_tool(name, a):
+    s = a.get("streamer")
+    if name == "list_streamers":
+        return [{"name": n, "host": h} for n, h in paired().items()]
+    if name == "now_playing":
+        return call(s, "GET", "/player")
+    if name == "player_control":
+        body = {"action": a["action"]}
+        if "seconds" in a:
+            body["seconds"] = a["seconds"]
+        return call(s, "POST", "/player", body)
+    if name == "play_music":
+        return call(s, "POST", "/player/play", {"query": a["query"], "kind": a.get("kind", "auto"),
+                                                "mode": a.get("mode", "replace")})
+    if name == "search_library":
+        return search(s, a["query"])
+    if name == "move_playback":
+        return call(s, "POST", "/player/move", {"to": a["to"]})
+    if name == "qobuz_connect":
+        if "on" in a:
+            return call(s, "POST", "/qobuzconnect", {"on": bool(a["on"])})
+        return call(s, "GET", "/qobuzconnect")
+    if name == "streamer_status":
+        st = call(s, "GET", "/status")
+        st.pop("signin", None)
+        return st
+    raise ToolError(f"no tool called {name!r}")
+
+
+# ------------------------------------------------------------- MCP over stdio
+
+def serve():
+    """JSON-RPC 2.0, one message per line (MCP's stdio transport)."""
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            send({"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "parse error"}})
+            continue
+        if "id" not in msg:
+            continue   # a notification (initialized, cancelled): nothing to answer
+        mid, method, params = msg["id"], msg.get("method"), msg.get("params") or {}
+        if method == "initialize":
+            want = params.get("protocolVersion")
+            result = {"protocolVersion": want if want in PROTOCOLS else PROTOCOLS[0],
+                      "capabilities": {"tools": {}},
+                      "serverInfo": {"name": "mucstream", "version": VERSION},
+                      "instructions": "Controls MUCstreamer network music players on the local network. "
+                                      "Call list_streamers first to learn their names."}
+        elif method == "ping":
+            result = {}
+        elif method == "tools/list":
+            result = {"tools": TOOLS}
+        elif method == "tools/call":
+            try:
+                out = run_tool(params.get("name"), params.get("arguments") or {})
+                result = {"content": [{"type": "text", "text": json.dumps(out, ensure_ascii=False)}],
+                          "isError": False}
+            except (ToolError, KeyError) as e:
+                result = {"content": [{"type": "text", "text": str(e)}], "isError": True}
+        else:
+            send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": f"no method {method}"}})
+            continue
+        send({"jsonrpc": "2.0", "id": mid, "result": result})
+
+
+def send(obj):
+    sys.stdout.write(json.dumps(obj, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def main(argv):
+    if not argv:
+        return serve()
+    if argv[0] == "pair" and len(argv) >= 3:
+        label = argv[argv.index("--name") + 1] if "--name" in argv[:-1] else f"assistant on {socket.gethostname()}"
+        return pair(argv[1], argv[2], label)
+    if argv[0] == "list":
+        for n, h in paired().items():
+            print(f"{n}\t{h}")
+        return 0
+    if argv[0] == "forget" and len(argv) == 2:
+        return forget(argv[1])
+    print(__doc__.split("\n\n")[2], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
