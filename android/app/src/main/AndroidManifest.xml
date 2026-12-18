@@ -40,6 +40,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mucstream" android:host="dropbox-callback" />
             </intent-filter>
+            <!-- A Dropbox App key handed over as a link (mucbits.ca/dropbox-key.html); the app asks before using it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="mucstream" android:host="dropbox-key" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>

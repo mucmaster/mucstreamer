@@ -15,7 +15,7 @@ developer verification rolls out beyond the first countries
 Build the APK yourself (`BUILDING.md`, "Android app"); no ready-made APK is published for now. Android updates
 an app only with an APK signed by the same key, so keep building with the same key. To switch keys, uninstall
 first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
-each streamer again. For Dropbox, build with your Dropbox app key.
+each streamer again. For Dropbox, build with your Dropbox app key, or open a Dropbox key link again.
 
 ## Start screen
 
@@ -138,7 +138,10 @@ was removed, with the app's Spotify tab.
 
 ### Dropbox
 
-Dropbox appears only in an app built with a Dropbox app key of your own (BUILDING.md). Library ›
+Dropbox appears in an app built with a Dropbox app key (BUILDING.md), or once you are given a key. A key
+comes as a link, `https://mucbits.ca/dropbox-key.html#k=…`: open it on the phone, tap **OPEN IN MUCSTREAMER**,
+then **TURN ON**. The key stays in the app through updates, but not after an uninstall or on a new phone. A
+newer key link replaces it (**REPLACE**), and you sign in to Dropbox again. Library ›
 **Dropbox › SIGN IN** (with **PRIVACY POLICY** below it) opens Dropbox's sign-in page; tap Allow. Each phone signs in to its own
 Dropbox, and the streamer never gets the sign-in.
 
@@ -149,7 +152,9 @@ Dropbox, and the streamer never gets the sign-in.
 - Dropbox tracks are queued as links that last four hours. While the player is open, the app renews them.
   With the phone away, a Dropbox track that starts more than about four hours after it was queued or last
   renewed won't play.
-- Long-press the Dropbox row to sign out.
+- Long-press the Dropbox row to sign out, or (for a key given by link) to **Remove Dropbox key**.
+- "This Dropbox key no longer works. Ask for a new one." means the Dropbox app behind the key is gone;
+  open a new key link.
 
 ### Queue
 

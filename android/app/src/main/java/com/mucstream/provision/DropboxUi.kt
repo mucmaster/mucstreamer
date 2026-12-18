@@ -64,14 +64,14 @@ private fun signIn(ctx: Context, db: Dropbox) {
     }
 }
 
-/** The Dropbox row on the Library page; a long press signs out. */
+/** The Dropbox row on the Library page; a long press signs out, or removes a key given by link. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DropboxRow(db: Dropbox, onOpen: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = { if (db.signedIn) menu = true })
+            Modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = { if (db.signedIn || !Dropbox.builtIn) menu = true })
                 .padding(vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -80,8 +80,11 @@ internal fun DropboxRow(db: Dropbox, onOpen: () -> Unit) {
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MenuGround, shape = Shape,
             border = androidx.compose.foundation.BorderStroke(1.dp, Brass), shadowElevation = 12.dp) {
-            DropdownMenuItem(text = { Text("Sign out", style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) },
+            if (db.signedIn) DropdownMenuItem(text = { Text("Sign out", style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) },
                 onClick = { menu = false; db.signOut() })
+            if (!Dropbox.builtIn) DropdownMenuItem(
+                text = { Text("Remove Dropbox key", style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) },
+                onClick = { menu = false; db.removeKey() })
         }
     }
 }
@@ -242,4 +245,29 @@ private fun Found(m: Music, db: Dropbox, q: String) {
             FileRow(m, db, tracks[i], f, where = DbParse.parent(f.path).ifEmpty { "/" }) { m.playNow(tracks, i, db::prepare) }
         }
     }
+}
+
+/** A Dropbox key link was tapped: ask before using it (and before replacing a key already here). */
+@Composable
+internal fun DropboxKeyOffer(db: Dropbox) {
+    db.offered ?: return
+    val replacing = db.available
+    val note: (@Composable () -> Unit)? = if (replacing || db.signedIn) {
+        { Text("You'll sign in to Dropbox again.", style = Body.copy(color = Muted, fontSize = 14.sp)) }
+    } else null
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = { db.dismissOffer() },
+        containerColor = Surface, shape = Shape,
+        title = {
+            Text(if (replacing) "Replace Dropbox key?" else "Turn on Dropbox?",
+                style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
+        },
+        text = note,
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = { db.acceptOffer() }) {
+                Text(if (replacing) "REPLACE" else "TURN ON", style = Caps.copy(color = Brass))
+            }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { db.dismissOffer() }) { Text("CANCEL", style = Caps) } },
+    )
 }

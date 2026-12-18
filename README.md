@@ -67,7 +67,7 @@ sudo mucstream-qobuz --off    # signs out
 
 ### Dropbox
 
-Play music from your own Dropbox, in an app built with your own Dropbox app key (`BUILDING.md`; without one there is no Dropbox entry). In the player, **Library › Dropbox › SIGN IN** opens Dropbox's own sign-in page; sign in and tap Allow, and the app comes back with your Dropbox's top folder. Each person signs in on their own phone and sees only their own Dropbox; nothing is set up on the streamer.
+Play music from your own Dropbox, in an app built with a Dropbox app key, or given one by link (`BUILDING.md`, "Dropbox key by link"; without a key there is no Dropbox entry). In the player, **Library › Dropbox › SIGN IN** opens Dropbox's own sign-in page; sign in and tap Allow, and the app comes back with your Dropbox's top folder. Each person signs in on their own phone and sees only their own Dropbox; nothing is set up on the streamer.
 
 - Folders first, then the files the streamer can play (FLAC, WAV, AIFF, M4A, MP3, Ogg, DSF/DFF); other files are hidden. Track names are the file names (Dropbox's listing has no tags), and a folder's `cover.jpg` or `folder.jpg` is its picture.
 - Tap a track to play it and the rest of its folder. A folder with tracks has PLAY, NEXT and QUEUE; long-press a folder to play everything under it, or a track for Play next and Add to queue. Search finds files by name anywhere in your Dropbox.

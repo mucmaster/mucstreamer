@@ -184,6 +184,14 @@ build. No key is kept in this repository, and the APKs published here carry none
 others links their Dropbox to your Dropbox app (a Dropbox app in development status allows 500 users, and
 needs Dropbox's production approval once 50 have linked).
 
+**Dropbox key by link.** A build without `DROPBOX_APP_KEY` shows no Dropbox until it is given a key. Send
+`https://mucbits.ca/dropbox-key.html#k=YOUR_APP_KEY` (the page turns it into `mucstream://dropbox-key?k=…`;
+the key after `#` never reaches a server). The app asks before using it and keeps it in its private data,
+which survives updates but not an uninstall; a new link replaces it and drops the old Dropbox sign-in;
+long-press Dropbox › **Remove Dropbox key** removes it. Anyone holding the key can use it and pass it on,
+and every person who signs in counts against your Dropbox app's limits. A build with its own key ignores
+key links.
+
 **Privacy policy.** The app links MUC's policy ([mucbits.ca/privacy.html](https://mucbits.ca/privacy.html),
 `PRIVACY_POLICY` in `DropboxUi.kt`) next to Dropbox's SIGN IN. Anyone who distributes their own build with
 their own Dropbox key (or any other service's key) is that service's developer and needs their own privacy
