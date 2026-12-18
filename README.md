@@ -12,13 +12,20 @@ and its Android app.
 The Pi package comes from MUC's signed apt repository, https://apt.mucbits.ca/. The app's APK is on each
 [release](https://github.com/mucmaster/mucstreamer/releases/latest) (`mucstreamer-X.Y.Z.apk` with its `.sha256`),
 and https://apt.mucbits.ca/app/mucstreamer/ always leads to the newest. It has no Dropbox App key, so no Dropbox
-until you are given a key link (see Dropbox below). The release also has the source tarball with its `.sha256`;
+until you add a Dropbox key in the app (see Dropbox below). The release also has the source tarball with its `.sha256`;
 to build the app yourself, see [BUILDING.md](BUILDING.md), "Android app".
 
-1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
-2. Add the upmpdcli and MUC apt repositories ([BUILDING.md](BUILDING.md), "Apt repositories").
-3. Run `sudo apt install mucstreamer`.
-4. Reboot once.
+1. Flash Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2) with SSH on.
+2. On the Pi: `curl -fsSL https://mucbits.ca/install.sh | sudo sh`
+
+The script ([docs/install.sh](docs/install.sh)) adds the upmpdcli and MUC apt sources after checking their keys'
+fingerprints (below), brings the system up to date, installs mucstreamer and
+reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING.md](BUILDING.md),
+"Apt repositories", then `sudo apt install mucstreamer` and a reboot.
+
+With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
+(cloud-init `user-data` and `network-config`) to copy onto a freshly written card's boot partition; at first boot
+the Pi joins your network, runs the same script and restarts once.
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
 
@@ -69,7 +76,7 @@ sudo mucstream-qobuz --off    # signs out
 
 ### Dropbox
 
-Play music from your own Dropbox, in an app built with a Dropbox app key, or given one by link (`BUILDING.md`, "Dropbox key by link"; without a key there is no Dropbox entry). In the player, **Library › Dropbox › SIGN IN** opens Dropbox's own sign-in page; sign in and tap Allow, and the app comes back with your Dropbox's top folder. Each person signs in on their own phone and sees only their own Dropbox; nothing is set up on the streamer.
+Play music from your own Dropbox, in an app built with a Dropbox app key, or with a key added in the app (`BUILDING.md`, "Dropbox key in the app"). In the player, **Library › Dropbox › SIGN IN** opens Dropbox's own sign-in page; sign in and tap Allow, and the app comes back with your Dropbox's top folder. Each person signs in on their own phone and sees only their own Dropbox; nothing is set up on the streamer.
 
 - Folders first, then the files the streamer can play (FLAC, WAV, AIFF, M4A, MP3, Ogg, DSF/DFF); other files are hidden. Track names are the file names (Dropbox's listing has no tags), and a folder's `cover.jpg` or `folder.jpg` is its picture.
 - Tap a track to play it and the rest of its folder. A folder with tracks has PLAY, NEXT and QUEUE; long-press a folder to play everything under it, or a track for Play next and Add to queue. Search finds files by name anywhere in your Dropbox.

@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
         provisioner = Provisioner(this)
         // Back where you were after Android recreated the app (rotation is handled in place).
         savedInstanceState?.getString("player")?.let { provisioner.remote.player = it }
-        intent?.data?.let { provisioner.dropbox.onRedirect(it); provisioner.dropbox.onKeyLink(it) }
+        intent?.data?.let { provisioner.dropbox.onRedirect(it) }
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -159,10 +159,10 @@ class MainActivity : ComponentActivity() {
         provisioner.remote.player?.let { outState.putString("player", it) }
     }
 
-    /** Dropbox's sign-in page comes back here (mucstream://dropbox-callback), and key links arrive (mucstream://dropbox-key). */
+    /** Dropbox's sign-in page comes back here (mucstream://dropbox-callback). */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.data?.let { provisioner.dropbox.onRedirect(it); provisioner.dropbox.onKeyLink(it) }
+        intent.data?.let { provisioner.dropbox.onRedirect(it) }
     }
 
     override fun onStart() {
@@ -209,7 +209,6 @@ fun App(p: Provisioner) {
         p.phase == Phase.Connecting -> ConnectingScreen(p)
         else -> FindScreen(p, granted, search)
     }
-    DropboxKeyOffer(p.dropbox)
 }
 
 // --------------------------------------------------------------- pieces

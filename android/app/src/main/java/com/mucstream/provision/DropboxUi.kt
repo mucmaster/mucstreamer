@@ -58,31 +58,36 @@ internal class DropboxNav {
  * needs their own policy and should point this at it (BUILDING.md). */
 internal const val PRIVACY_POLICY = "https://mucbits.ca/privacy.html"
 
+/** Where people ask MUC for a Dropbox key: the MUC WhatsApp group (mucbits.ca/join.html). */
+internal const val GET_A_KEY = "https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW"
+
 private fun signIn(ctx: Context, db: Dropbox) {
     runCatching {
         CustomTabsIntent.Builder().setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK).build().launchUrl(ctx, db.signInUri())
     }
 }
 
-/** The Dropbox row on the Library page; a long press signs out, or removes a key given by link. */
+/** The Dropbox row on the Library page; a long press signs out, or removes a typed key. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DropboxRow(db: Dropbox, onOpen: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     Box {
         Row(
-            Modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = { if (db.signedIn || !Dropbox.builtIn) menu = true })
+            Modifier.fillMaxWidth().combinedClickable(onClick = onOpen, onLongClick = { if (db.signedIn || (db.available && !Dropbox.builtIn)) menu = true })
                 .padding(vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Dropbox", style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
-            Chevron()
+            // Without a key it is not a source yet: greyed, and opening it asks for the key.
+            Text("Dropbox", style = Body.copy(fontWeight = FontWeight.Medium, color = if (db.available) Ink else Muted),
+                modifier = Modifier.weight(1f))
+            Chevron(color = if (db.available) Muted else Line)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MenuGround, shape = Shape,
             border = androidx.compose.foundation.BorderStroke(1.dp, Brass), shadowElevation = 12.dp) {
             if (db.signedIn) DropdownMenuItem(text = { Text("Sign out", style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) },
                 onClick = { menu = false; db.signOut() })
-            if (!Dropbox.builtIn) DropdownMenuItem(
+            if (db.available && !Dropbox.builtIn) DropdownMenuItem(
                 text = { Text("Remove Dropbox key", style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) },
                 onClick = { menu = false; db.removeKey() })
         }
@@ -92,6 +97,7 @@ internal fun DropboxRow(db: Dropbox, onOpen: () -> Unit) {
 @Composable
 internal fun DropboxLibrary(m: Music, db: Dropbox, nav: DropboxNav) {
     val ctx = LocalContext.current
+    if (!db.available) { KeyEntry(db); return }
     if (!db.signedIn) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Pill("SIGN IN", filled = true) { signIn(ctx, db) }
@@ -247,27 +253,34 @@ private fun Found(m: Music, db: Dropbox, q: String) {
     }
 }
 
-/** A Dropbox key link was tapped: ask before using it (and before replacing a key already here). */
+
+/** A build with no Dropbox key of its own: type or paste the key MUC gave you. */
 @Composable
-internal fun DropboxKeyOffer(db: Dropbox) {
-    db.offered ?: return
-    val replacing = db.available
-    val note: (@Composable () -> Unit)? = if (replacing || db.signedIn) {
-        { Text("You'll sign in to Dropbox again.", style = Body.copy(color = Muted, fontSize = 14.sp)) }
-    } else null
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { db.dismissOffer() },
-        containerColor = Surface, shape = Shape,
-        title = {
-            Text(if (replacing) "Replace Dropbox key?" else "Turn on Dropbox?",
-                style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
-        },
-        text = note,
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { db.acceptOffer() }) {
-                Text(if (replacing) "REPLACE" else "TURN ON", style = Caps.copy(color = Brass))
-            }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { db.dismissOffer() }) { Text("CANCEL", style = Caps) } },
+private fun KeyEntry(db: Dropbox) {
+    val ctx = LocalContext.current
+    var typed by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Surface, unfocusedContainerColor = Surface,
+        focusedBorderColor = Brass, unfocusedBorderColor = Line,
+        focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Brass,
     )
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        androidx.compose.material3.OutlinedTextField(
+            value = typed, onValueChange = { typed = it; wrong = false }, singleLine = true,
+            placeholder = { Text("Dropbox key", style = Body.copy(color = Muted)) },
+            textStyle = Body.copy(fontFamily = Mono, fontSize = 16.sp),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None,
+                autoCorrectEnabled = false,
+                keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii,
+            ),
+            shape = Shape, colors = colors, modifier = Modifier.fillMaxWidth(),
+        )
+        Pill("ADD", filled = true) { if (!db.enterKey(typed)) wrong = true }
+        if (wrong) Message("That isn't a Dropbox key")
+        Text("GET A KEY", style = Caps.copy(color = Muted), modifier = Modifier.clickable {
+            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GET_A_KEY))) }
+        }.padding(vertical = 8.dp))
+    }
 }

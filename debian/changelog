@@ -11,6 +11,11 @@ mucstreamer (1.33.0-1) trixie; urgency=medium
     drop-in and packaging/qobuz-proxy. The "Unofficial" note now sits with
     the Qobuz sign-in.
 
+  * Software updates: Update now no longer pushes back the nightly run.
+    A press in the afternoon counted as the day's run, so the next daily
+    run fell due after the 03:00-05:00 window and that night's run was
+    skipped (seen on quintet, Dec 16-17).
+
   * HDMI screen: on the wire progress line the burst's ripple now runs
     left to right, towards the playhead, headlong into the bits streaming
     in from the right (it ran away from them, leftwards).

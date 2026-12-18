@@ -142,7 +142,7 @@ class StreamerStore(context: Context) {
         if (token == null) prefs.edit().remove("db-refresh").commit() else writeSecret("db-refresh", token.toByteArray())
     }
 
-    /** A Dropbox App key given to this phone by link (mucstream://dropbox-key), for a build with none of its own.
+    /** A Dropbox App key typed into this phone's app (Library › Dropbox), for a build with none of its own.
      * Kept in the app's private data, so it survives updates; like everything else here it is not backed up. */
     fun dropboxKey(): String? = prefs.getString("db-key", null)
     fun saveDropboxKey(key: String?) {

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prepare a card &middot; MUC</title>
+<meta name="description" content="Make the two first-boot files that turn a fresh Raspberry Pi OS card into a MUCstreamer.">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="index.html"><img src="assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="index.html">Home</a><a href="us.html">Us</a><a href="streamer.html">MUCstreamer</a><a href="app.html">App</a><a href="router.html">MUCrouter</a><a href="download.html">Download</a><a href="join.html">Join</a></div>
+</nav>
+
+<main>
+
+<section class="product first prep">
+  <p class="eyebrow">New streamer</p>
+  <h2>A fresh card that becomes a MUCstreamer by itself.</h2>
+  <ol class="howto">
+    <li>Write Raspberry Pi OS Lite (64-bit; 32-bit on a Pi 2) to a card with Raspberry Pi Imager. When it offers to customise the OS, choose No.</li>
+    <li>Fill in below and make the files.</li>
+    <li>Open the card's boot drive (bootfs) and copy both files onto it, replacing the ones there.</li>
+    <li>Put the card in the Pi and power it on. It installs MUCstreamer and restarts once (about 15 minutes); then pair it in the app.</li>
+  </ol>
+  <form id="make" autocomplete="off">
+    <label>Name<input id="name" required placeholder="quartet" spellcheck="false"></label>
+    <label>Wi-Fi network<input id="ssid" placeholder="none: Ethernet" spellcheck="false"></label>
+    <label>Wi-Fi password<input id="password" type="password"></label>
+    <label>Country<input id="country" value="CA" maxlength="2" spellcheck="false"></label>
+    <label>Time zone<input id="timezone" spellcheck="false"></label>
+    <label>User<input id="user" value="muc" spellcheck="false"></label>
+    <label class="wide">SSH key (optional)<textarea id="key" rows="2" placeholder="ssh-ed25519 AAAA&hellip;" spellcheck="false"></textarea></label>
+    <button class="cta" type="submit">Make files</button>
+    <p id="problems" class="note" role="alert"></p>
+    <p id="files" hidden><a id="user-data" class="cta" download="user-data">user-data</a> <a id="network-config" class="cta" download="network-config">network-config</a></p>
+  </form>
+  <p class="note">Made in this browser; nothing is sent. Without an SSH key nobody can log in to the streamer, and it doesn't need it. The first boot runs <a href="install.sh">install.sh</a>; its log is /var/log/mucstreamer-install.log.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="privacy.html">Privacy</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Qobuz, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+<script src="prepare.js"></script>
+</body>
+</html>
