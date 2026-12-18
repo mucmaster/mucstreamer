@@ -17,6 +17,34 @@ Download the APK from the [Download page](https://mucbits.ca/download.html), or 
 switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
 each streamer again. For Dropbox, build with your Dropbox app key, or open a Dropbox key link again.
 
+## Make a new streamer
+
+You need a Raspberry Pi with a HiFiBerry board, a microSD card and a computer with
+[Raspberry Pi Imager](https://www.raspberrypi.com/software/). Two ways; both end with the same streamer.
+
+**No SSH (recommended):**
+
+1. In Imager, write **Raspberry Pi OS Lite (64-bit)** to the card (32-bit on a Pi 2). When Imager offers to
+   customise the OS, choose **No**.
+2. Open [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html). Type the streamer's name, your Wi-Fi network
+   and password (leave them empty if the Pi is on a cable), and **Make files**. Download **user-data** and
+   **network-config**. Nothing you type leaves your browser.
+3. Open the card's boot drive (it shows up as **bootfs**) and copy both files onto it, replacing the ones there.
+4. Put the card in the Pi and power it on. It joins your network, installs MUCstreamer and restarts once. Allow
+   about 15 minutes; it needs the internet the whole time.
+
+**With SSH:** write the card in Imager with SSH on (and your Wi-Fi), then on the Pi run
+
+```
+curl -fsSL https://mucbits.ca/install.sh | sudo sh
+```
+
+It checks the package keys, installs MUCstreamer and restarts.
+
+Either way, the streamer then appears under **STREAMERS NEARBY** as **Wi-Fi**: tap it to pair (below). From then
+on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, check the Wi-Fi name and
+password and start again from step 2. With SSH, the install's log is `/var/log/mucstreamer-install.log`.
+
 ## Start screen
 
 <p><img src="assets/app/07-my-streamers.webp" width="240" alt="Start screen with a paired streamer"></p>
