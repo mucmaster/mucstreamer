@@ -102,9 +102,9 @@ android {
 
     defaultConfig {
         // The app's permanent ID on Android and in Google's developer registration: MUC's own domain,
-        // mucstream.ca, reversed. Changing it makes a different app (uninstall, pair again). The Kotlin
+        // mucbits.ca, reversed. Changing it makes a different app (uninstall, pair again). The Kotlin
         // namespace below is only the code's package and stays.
-        applicationId = "ca.mucstream.streamer"
+        applicationId = "ca.mucbits.mucstreamer"
         minSdk = 36          // Android 16
         targetSdk = 36
         versionCode = appVersionCode   // from the release tag (top of this file)
