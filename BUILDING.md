@@ -77,6 +77,9 @@ slower; `debian/rules` already allows ten times the normal time limit.
 
 ## Apt repositories (on the Pi, once)
 
+`docs/install.sh` (served as https://mucbits.ca/install.sh) does all of this section and the next one in one
+go. By hand:
+
 upmpdcli (1.10 or newer, with its Qobuz plugin) comes from its author's apt repository:
 
 ```sh

@@ -15,10 +15,17 @@ and https://apt.mucbits.ca/app/mucstreamer/ always leads to the newest. It has n
 until you are given a key link (see Dropbox below). The release also has the source tarball with its `.sha256`;
 to build the app yourself, see [BUILDING.md](BUILDING.md), "Android app".
 
-1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
-2. Add the upmpdcli and MUC apt repositories ([BUILDING.md](BUILDING.md), "Apt repositories").
-3. Run `sudo apt install mucstreamer`.
-4. Reboot once.
+1. Flash Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2) with SSH on.
+2. On the Pi: `curl -fsSL https://mucbits.ca/install.sh | sudo sh`
+
+The script ([docs/install.sh](docs/install.sh)) adds the upmpdcli and MUC apt sources after checking their keys'
+fingerprints (below), brings the system up to date, installs mucstreamer and
+reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING.md](BUILDING.md),
+"Apt repositories", then `sudo apt install mucstreamer` and a reboot.
+
+With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
+(cloud-init `user-data` and `network-config`) to copy onto a freshly written card's boot partition; at first boot
+the Pi joins your network, runs the same script and restarts once.
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
 
