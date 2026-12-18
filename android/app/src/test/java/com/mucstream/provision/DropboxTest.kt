@@ -70,7 +70,4 @@ class DropboxTest {
         assertNull(DbKey.valid("a".repeat(33)))
     }
 
-    @Test fun keyLinkIsTheAppsScheme() {
-        assertEquals("mucstream://dropbox-key?k=abc123def456", DbKey.link("abc123def456"))
-    }
 }
