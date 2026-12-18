@@ -83,8 +83,6 @@ class Dropbox(context: Context, private val store: StreamerStore) {
     /** The Dropbox App key in use: the build's own, else one given by link; "" = no Dropbox in the app. */
     var appKey by mutableStateOf(BUILT_IN.ifEmpty { store.dropboxKey().orEmpty() }); private set
     val available: Boolean get() = appKey.isNotEmpty()
-    /** A key from a tapped link, waiting for the person to accept it. */
-    var offered by mutableStateOf<String?>(null); private set
 
     var signedIn by mutableStateOf(store.dropboxRefresh() != null); private set
     /** Short problem text from sign-in, "" when fine. */
@@ -143,23 +141,6 @@ class Dropbox(context: Context, private val store: StreamerStore) {
 
     // ------------------------------------------------------------ the key
 
-    /** Handles mucstream://dropbox-key?k=KEY: offers the key, unless this build has its own. */
-    fun onKeyLink(uri: Uri) {
-        if (uri.scheme != "mucstream" || uri.host != "dropbox-key") return
-        val k = DbKey.valid(uri.getQueryParameter("k")) ?: run { problem = "That Dropbox key link is broken"; return }
-        if (BUILT_IN.isNotEmpty() || k == appKey) return
-        offered = k
-    }
-
-    fun dismissOffer() { offered = null }
-
-    /** Uses the offered key. */
-    fun acceptOffer() {
-        val k = offered ?: return
-        offered = null
-        useKey(k)
-    }
-
     /** Uses a key typed on the Dropbox screen; false if it isn't shaped like a Dropbox App key. */
     fun enterKey(typed: String): Boolean {
         val k = DbKey.valid(typed.lowercase()) ?: return false
@@ -175,7 +156,7 @@ class Dropbox(context: Context, private val store: StreamerStore) {
         problem = ""
     }
 
-    /** Forgets a key given by link, and the sign-in made with it; Dropbox leaves the Library. */
+    /** Forgets a typed key, and the sign-in made with it; Dropbox goes grey again. */
     fun removeKey() {
         if (BUILT_IN.isNotEmpty()) return
         signOut()
@@ -331,10 +312,10 @@ class Dropbox(context: Context, private val store: StreamerStore) {
         /**
          * The builder's own Dropbox app key, a build setting (dropboxAppKey / DROPBOX_APP_KEY; see
          * BUILDING.md), never kept in the source. Public, PKCE: there is no app secret, and there must
-         * never be one. Empty: Dropbox appears only once someone is given a key by link.
+         * never be one. Empty: Dropbox asks for a key when opened (typed into the app).
          */
         private val BUILT_IN: String = DbKey.valid(BuildConfig.DROPBOX_APP_KEY).orEmpty()
-        /** This build carries its own key, so a key link is not needed and the key can't be removed. */
+        /** This build carries its own key, so it never asks for one and the key can't be removed. */
         val builtIn: Boolean get() = BUILT_IN.isNotEmpty()
         const val DEAD_KEY = "This Dropbox key no longer works. Ask for a new one."
         const val REDIRECT = "mucstream://dropbox-callback"
@@ -351,15 +332,12 @@ class Dropbox(context: Context, private val store: StreamerStore) {
     }
 }
 
-/** Dropbox App keys as given by link. */
+/** Dropbox App keys as typed into the app. */
 object DbKey {
     private val SHAPE = Regex("^[a-z0-9]{10,32}$")
 
     /** The key, trimmed, if it looks like a Dropbox App key (lower-case letters and digits); else null. */
     fun valid(k: String?): String? = k?.trim()?.takeIf { SHAPE.matches(it) }
-
-    /** The link that hands [key] to the app. */
-    fun link(key: String) = "mucstream://dropbox-key?k=$key"
 }
 
 class DropboxException(message: String, val code: Int = 0) : Exception(message)

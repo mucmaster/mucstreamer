@@ -67,7 +67,7 @@ private fun signIn(ctx: Context, db: Dropbox) {
     }
 }
 
-/** The Dropbox row on the Library page; a long press signs out, or removes a key given by link. */
+/** The Dropbox row on the Library page; a long press signs out, or removes a typed key. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DropboxRow(db: Dropbox, onOpen: () -> Unit) {
@@ -78,8 +78,10 @@ internal fun DropboxRow(db: Dropbox, onOpen: () -> Unit) {
                 .padding(vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Dropbox", style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
-            Chevron()
+            // Without a key it is not a source yet: greyed, and opening it asks for the key.
+            Text("Dropbox", style = Body.copy(fontWeight = FontWeight.Medium, color = if (db.available) Ink else Muted),
+                modifier = Modifier.weight(1f))
+            Chevron(color = if (db.available) Muted else Line)
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = MenuGround, shape = Shape,
             border = androidx.compose.foundation.BorderStroke(1.dp, Brass), shadowElevation = 12.dp) {
@@ -251,30 +253,6 @@ private fun Found(m: Music, db: Dropbox, q: String) {
     }
 }
 
-/** A Dropbox key link was tapped: ask before using it (and before replacing a key already here). */
-@Composable
-internal fun DropboxKeyOffer(db: Dropbox) {
-    db.offered ?: return
-    val replacing = db.available
-    val note: (@Composable () -> Unit)? = if (replacing || db.signedIn) {
-        { Text("You'll sign in to Dropbox again.", style = Body.copy(color = Muted, fontSize = 14.sp)) }
-    } else null
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { db.dismissOffer() },
-        containerColor = Surface, shape = Shape,
-        title = {
-            Text(if (replacing) "Replace Dropbox key?" else "Turn on Dropbox?",
-                style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold))
-        },
-        text = note,
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = { db.acceptOffer() }) {
-                Text(if (replacing) "REPLACE" else "TURN ON", style = Caps.copy(color = Brass))
-            }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(onClick = { db.dismissOffer() }) { Text("CANCEL", style = Caps) } },
-    )
-}
 
 /** A build with no Dropbox key of its own: type or paste the key MUC gave you. */
 @Composable

@@ -166,7 +166,7 @@ was removed, with the app's Spotify tab.
 
 ### Dropbox
 
-In an app with no Dropbox key of its own (the published APK has none), **Dropbox** asks for one: type or
+In an app with no Dropbox key of its own (the published APK has none), **Dropbox** is grey and asks for one: type or
 paste it and tap **ADD**. **GET A KEY** opens the [MUC WhatsApp group](https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW);
 ask there. The key stays in the app through updates, but not after an uninstall or on a new phone. To change
 it, long-press Dropbox › **Remove Dropbox key** and add the new one; you sign in to Dropbox again. Library ›

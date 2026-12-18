@@ -189,13 +189,10 @@ needs Dropbox's production approval once 50 have linked).
 
 **Dropbox key in the app.** A build without `DROPBOX_APP_KEY` asks for a key when Dropbox is opened: the
 person types or pastes it and taps **ADD** (**GET A KEY** opens the MUC WhatsApp group, `GET_A_KEY` in
-`DropboxUi.kt`; point it elsewhere for your own build). A link also works,
-`https://mucbits.ca/dropbox-key.html#k=YOUR_APP_KEY` (the page turns it into `mucstream://dropbox-key?k=…`;
-the key after `#` never reaches a server), and the app asks before using it. The key is kept in the app's
+`DropboxUi.kt`; point it elsewhere for your own build). The key is kept in the app's
 private data, which survives updates but not an uninstall; a new key drops the old Dropbox sign-in;
 long-press Dropbox › **Remove Dropbox key** removes it. Anyone holding the key can use it and pass it on,
-and every person who signs in counts against your Dropbox app's limits. A build with its own key never asks
-and ignores key links.
+and every person who signs in counts against your Dropbox app's limits. A build with its own key never asks.
 
 **Privacy policy.** The app links MUC's policy ([mucbits.ca/privacy.html](https://mucbits.ca/privacy.html),
 `PRIVACY_POLICY` in `DropboxUi.kt`) next to Dropbox's SIGN IN. Anyone who distributes their own build with

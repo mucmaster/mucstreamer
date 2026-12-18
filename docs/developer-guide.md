@@ -139,6 +139,68 @@ The tools: `list_streamers`, `now_playing`, `player_control`, `play_music`, `sea
 - The UPnP player itself (upmpdcli) answers anyone on the local network without a login, as every
   UPnP renderer does. The control API adds no new exposure there; it adds a checked way in.
 
+## Dropbox in the app
+
+How the Android app reaches a person's own Dropbox. The streamer takes no part except playing the links it
+is given. Code: `android/.../Dropbox.kt` (key, sign-in, calls), `DropboxUi.kt` (screens), `StreamerStore.kt`
+(storage).
+
+### The App key
+
+A Dropbox App key is the public ID of a Dropbox app (in the [App Console](https://www.dropbox.com/developers/apps):
+scoped access, Full Dropbox, permissions `files.metadata.read` and `files.content.read`, redirect URI
+`mucstream://dropbox-callback`). It is not a secret: the sign-in uses PKCE, so there is no App secret and the
+app must never carry one. The app takes its key from, in order:
+
+1. The build: `DROPBOX_APP_KEY` / `-PdropboxAppKey` (BUILDING.md). With one, the app never asks and there is
+   nothing to remove. The APK published on the Releases has none.
+2. A key typed into the app: with no build key, **Dropbox** shows grey in the Library and opening it asks for
+   the key (field, **ADD**; **GET A KEY** opens `GET_A_KEY`, the MUC WhatsApp group). The text is trimmed and
+   lower-cased and must be 10 to 32 letters `a-z` and digits (`DbKey.valid`); anything else is refused with
+   "That isn't a Dropbox key". It is stored in the app's private preferences (`db-key`), which survive app
+   updates signed with the same key but not an uninstall, clearing the app's data, or a new phone (the app's
+   data is excluded from backup and device transfer).
+
+Long-press **Dropbox › Remove Dropbox key** deletes a typed key (only when there is no build key). Adding or
+removing a key first signs out (below), because a Dropbox sign-in belongs to one Dropbox app.
+
+### Sign-in (OAuth 2 with PKCE)
+
+1. **SIGN IN** makes a random verifier (48 characters) and state (16), keeps them encrypted on the phone
+   (`db-pending`), and opens in a Custom Tab
+   `https://www.dropbox.com/oauth2/authorize?client_id=KEY&response_type=code&redirect_uri=mucstream://dropbox-callback&code_challenge_method=S256&code_challenge=…&state=…&token_access_type=offline&scope=files.metadata.read files.content.read`.
+2. Dropbox returns to `mucstream://dropbox-callback?code=…&state=…`. The app accepts it only if the state
+   matches the pending one and the sign-in started less than 15 minutes ago; the pending entry is used once.
+3. The app POSTs `grant_type=authorization_code`, the code, the redirect URI, `client_id=KEY` and the verifier
+   to `https://api.dropboxapi.com/oauth2/token`. The refresh token it gets back is stored encrypted with an
+   Android keystore key (`db-refresh`, like the saved Wi-Fi passwords) and never leaves the phone. The
+   short-lived access token (Dropbox: 4 hours) is kept in memory only and renewed with
+   `grant_type=refresh_token` and `client_id=KEY`.
+
+### Calls and what the streamer gets
+
+The app calls `files/list_folder` (+ `/continue`), `files/search_v2` and `files/get_temporary_link` on
+`https://api.dropboxapi.com/2/`. For each track it puts in a streamer's queue it asks for a temporary link to
+that one file (Dropbox: valid 4 hours); mpd fetches the file straight from Dropbox. The app reuses a link for
+an hour and, while the player is open, renews queued ones older than three hours. The streamer never gets the
+App key, the refresh token or the access token.
+
+### Sign-out and failures
+
+- **Sign out** (long-press Dropbox) forgets the refresh token and pending sign-in, clears cached folders and
+  links, and asks Dropbox to revoke the token (`auth/token/revoke`).
+- A refresh answered with `invalid_grant` (the person removed MUCstreamer from Dropbox's Connected apps)
+  shows "Signed out of Dropbox".
+- A refresh answered with `invalid_client` shows "This Dropbox key no longer works. Ask for a new one." (for
+  a typed key). Expected when the Dropbox app behind the key is deleted or disabled; not yet seen in a test.
+
+### Limits
+
+Everyone who signs in with a key links their Dropbox to that key's Dropbox app. A Dropbox app in
+development status allows 500 users and needs Dropbox's production approval once 50 have linked
+(BUILDING.md). Anyone holding a key can pass it on, and it can't be withdrawn from one person: the only
+way to cut people off is to disable the Dropbox app, which cuts off everyone using that key.
+
 ## Developing
 
 - Code: `src/mucstream/mucstream_control.py` (the API and pairing), `mucstream_player.py` (the player
