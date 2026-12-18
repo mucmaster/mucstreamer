@@ -258,11 +258,11 @@ class Ops:
     def op_reset_confirm(self, a):
         if not reset.confirm(str(a.get("browser", "")), str(a.get("pin", "")).replace(" ", "")):
             raise Failure("wrong or expired PIN")
-        try:
-            reset.start()
-        except ValueError as e:
-            raise Failure(str(e))
+        if not reset.can_start():
+            raise Failure("systemd-run is missing")
         log.info("factory reset started from the web settings")
+        # After the answer has reached the browser: the reset stops the web service at once.
+        threading.Timer(1.5, reset.start_logged).start()
         return {}
 
     def op_power(self, a):

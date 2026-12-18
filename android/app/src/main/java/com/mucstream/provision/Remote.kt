@@ -120,6 +120,9 @@ class Remote(context: Context, private val store: StreamerStore) {
     fun messageFor(name: String) = if (messageName == name) message else ""
 
     private fun say(name: String, text: String) { messageName = name; message = text }
+
+    /** Clears an old message for [name] (one left by an earlier request). */
+    fun clearMessage(name: String) { if (messageName == name) message = "" }
     var busy by mutableStateOf(false); private set
     /** Last 5 minutes of 1 s network samples for the open streamer, by interface (plus [MPD]). */
     val net = mutableStateMapOf<String, List<NetPoint>>()

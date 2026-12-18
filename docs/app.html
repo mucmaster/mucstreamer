@@ -214,12 +214,15 @@ settings (name, display, update choices), the update backup, and SSH: new host k
 streamer login's authorized keys removed and its own key pair reissued. The name goes back to
 <strong>mucstreamer</strong>, with new certificates. It keeps the installed software, the Wi-Fi country, the time zone, the
 sound card setting and Ethernet.</p>
-<p>The streamer restarts into Bluetooth setup (above). This phone forgets it: its pairing and the lists saved
+<p>The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
+<strong>mucstreamer</strong> under STREAMERS NEARBY and tap <strong>Pair</strong> within 3 minutes of it starting (no code is
+needed while no phone is paired), then <strong>RENAME</strong> it. This phone forgets it: its pairing and the lists saved
 from it. Other phones keep it under its old name, offline; long-press it there to <strong>FORGET</strong>. A computer that used SSH
 to it warns that the host key changed: remove the old key (<code>ssh-keygen -R name.local</code>).</p>
 <p>From the web settings: <strong>System › Factory reset</strong>. The app shows a PIN on the streamer's page; type it in
 the browser within 2 minutes. <strong>DENY</strong> in the app ends the request. On the streamer itself:
 <code>sudo mucstream-reset --factory</code>.</p>
+
 <h3>Player</h3>
 <p>Three tabs: <strong>NOW</strong>, <strong>LIBRARY</strong>, <strong>QUEUE</strong>. The queue lives on the streamer, so music keeps playing when
 the phone sleeps or leaves. There is no volume control: the amplifier sets the level.</p>

@@ -468,12 +468,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(400, {"error": "type the streamer's name"})
             if mucstream_update.running():
                 return self.reply(409, {"error": "an update is running; try again when it's done"})
-            try:
-                mucstream_reset.start()
-            except ValueError as e:
-                return self.reply(500, {"error": str(e)})
+            if not mucstream_reset.can_start():
+                return self.reply(500, {"error": "systemd-run is missing"})
             log.info("factory reset started by phone %s", me)
-            return self.reply(202, {"ok": True})
+            # Answer first: the reset stops this service at once, and the phone must hear 202 to forget the streamer.
+            self.reply(202, {"ok": True})
+            threading.Timer(1.5, mucstream_reset.start_logged).start()
+            return
         if route == ("POST", "/factory-reset/deny"):
             mucstream_reset.cancel()
             return self.reply(200, {"ok": True})

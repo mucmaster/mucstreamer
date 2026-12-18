@@ -289,6 +289,18 @@ def start(runner=run):
         raise ValueError(err.strip() or "could not start the reset")
 
 
+def can_start():
+    return shutil.which("systemd-run") is not None
+
+
+def start_logged():
+    """start(), for a timer thread: logs a failure instead of raising."""
+    try:
+        start()
+    except Exception:
+        log.exception("factory reset: could not start")
+
+
 # --------------------------------------------- asked from the web settings
 
 class _Lock:

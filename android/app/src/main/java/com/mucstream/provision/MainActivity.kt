@@ -1448,6 +1448,7 @@ private fun ResetScreen(p: Provisioner, name: String, onClose: () -> Unit) {
     val r = p.remote
     var typed by rememberSaveable { mutableStateOf("") }
     BackHandler { onClose() }
+    androidx.compose.runtime.LaunchedEffect(name) { r.clearMessage(name) }
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedContainerColor = Surface, unfocusedContainerColor = Surface,
         focusedBorderColor = LogoRed, unfocusedBorderColor = Line,

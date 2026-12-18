@@ -73,7 +73,7 @@ A phone unused for 60 days is dropped. Reinstalling the app means pairing again.
 
 ## Status page
 
-<p><img src="assets/app/11-status.webp" width="240" alt="Status page"> <img src="assets/app/12-status-more.webp" width="240" alt="Status page, further down"> <img src="assets/app/13-music-quality.webp" width="240" alt="Music quality"></p>
+<p><img src="assets/app/17-status-identify.webp" width="240" alt="Status page with Identify, Rename and Factory reset"> <img src="assets/app/12-status-more.webp" width="240" alt="Status page, further down"> <img src="assets/app/13-music-quality.webp" width="240" alt="Music quality"></p>
 
 Open it with the streamer button at the top right of the player.
 
@@ -118,7 +118,11 @@ streamer login's authorized keys removed and its own key pair reissued. The name
 **mucstreamer**, with new certificates. It keeps the installed software, the Wi-Fi country, the time zone, the
 sound card setting and Ethernet.
 
-The streamer restarts into Bluetooth setup (above). This phone forgets it: its pairing and the lists saved
+<p><img src="assets/app/18-pair-after-reset.webp" width="240" alt="A reset streamer waiting to be paired"></p>
+
+The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
+**mucstreamer** under STREAMERS NEARBY and tap **Pair** within 3 minutes of it starting (no code is
+needed while no phone is paired), then **RENAME** it. This phone forgets it: its pairing and the lists saved
 from it. Other phones keep it under its old name, offline; long-press it there to **FORGET**. A computer that used SSH
 to it warns that the host key changed: remove the old key (`ssh-keygen -R name.local`).
 
