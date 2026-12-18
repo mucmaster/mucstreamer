@@ -59,4 +59,18 @@ class DropboxTest {
             {".tag":"file","name":"b.wav","path_display":"/x/b.wav","size":3}}}""")
         assertEquals("/x/b.wav", DbParse.item(m.getJSONObject("metadata").getJSONObject("metadata"))?.path)
     }
+
+    @Test fun acceptsOnlyKeyShapedText() {
+        assertEquals("abc123def456", DbKey.valid(" abc123def456\n"))
+        assertNull(DbKey.valid(null))
+        assertNull(DbKey.valid(""))
+        assertNull(DbKey.valid("short"))                          // under 10
+        assertNull(DbKey.valid("ABC123DEF456"))                   // Dropbox keys are lower case
+        assertNull(DbKey.valid("abc123def456&x=1"))
+        assertNull(DbKey.valid("a".repeat(33)))
+    }
+
+    @Test fun keyLinkIsTheAppsScheme() {
+        assertEquals("mucstream://dropbox-key?k=abc123def456", DbKey.link("abc123def456"))
+    }
 }

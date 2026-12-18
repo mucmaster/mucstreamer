@@ -438,7 +438,7 @@ private fun Libraries(m: Music, db: Dropbox, nav: LibraryNav) {
                 Chevron()
             }
         }
-        if (Dropbox.configured) item {
+        if (db.available) item {
             if (m.libraries.isNotEmpty()) Divider()
             DropboxRow(db) { nav.dropbox = true }
         }

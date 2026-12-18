@@ -1,7 +1,7 @@
 # Building and installing MUCstreamer
 
-To install without building, use the files on the [Releases](https://github.com/mucmaster/mucstreamer/releases/latest)
-page; see README.md, "Quick install".
+To install without building: the Pi package comes from the MUC apt repository, and the app's APK is on the
+[Releases](https://github.com/mucmaster/mucstreamer/releases/latest) page; see README.md, "Quick install".
 
 Building needs a Linux shell, `git` and `apt`, and SSH to the Pi (or its own keyboard and screen) to copy and
 install the packages.
@@ -184,6 +184,14 @@ build. No key is kept in this repository, and the APKs published here carry none
 others links their Dropbox to your Dropbox app (a Dropbox app in development status allows 500 users, and
 needs Dropbox's production approval once 50 have linked).
 
+**Dropbox key by link.** A build without `DROPBOX_APP_KEY` shows no Dropbox until it is given a key. Send
+`https://mucbits.ca/dropbox-key.html#k=YOUR_APP_KEY` (the page turns it into `mucstream://dropbox-key?k=…`;
+the key after `#` never reaches a server). The app asks before using it and keeps it in its private data,
+which survives updates but not an uninstall; a new link replaces it and drops the old Dropbox sign-in;
+long-press Dropbox › **Remove Dropbox key** removes it. Anyone holding the key can use it and pass it on,
+and every person who signs in counts against your Dropbox app's limits. A build with its own key ignores
+key links.
+
 **Privacy policy.** The app links MUC's policy ([mucbits.ca/privacy.html](https://mucbits.ca/privacy.html),
 `PRIVACY_POLICY` in `DropboxUi.kt`) next to Dropbox's SIGN IN. Anyone who distributes their own build with
 their own Dropbox key (or any other service's key) is that service's developer and needs their own privacy
@@ -196,5 +204,16 @@ Spotify gives unofficial Connect clients no audio.
 
 `.github/workflows/android.yml` runs only when started by hand (Actions, "Check Android app", Run workflow):
 it compiles the app and runs its unit tests. It never runs on commits, signs nothing, keeps no APK and
-publishes nothing; build the app you install yourself, as above, with your own key (and your Dropbox key,
-if you use Dropbox).
+publishes nothing.
+
+### Published APK
+
+Each release `vX.Y.Z` carries `mucstreamer-X.Y.Z.apk` and its `.sha256`, built by MUCbuilder on the tag
+(not by CI) and uploaded after `deb.yml` has created the release. It has no Dropbox App key, so Dropbox
+appears only after a key link ("Dropbox key by link"). It is signed with the MUC key; check it with
+`apksigner verify --print-certs mucstreamer-X.Y.Z.apk`, whose certificate SHA-256 digest must be
+`f4ca461830e7bccc2b6038f0c726e1bf0bb64ed3b28e8938c14c6af4b50395f1`.
+
+An APK signed with any other key (your own build) won't install over it, nor it over yours: uninstall
+first, which deletes the app's pairings. Android also refuses an older version code: a phone running a
+build made after a tag (version `X.Y.Z+gitN`) won't take the `X.Y.Z` APK and moves on at the next release.

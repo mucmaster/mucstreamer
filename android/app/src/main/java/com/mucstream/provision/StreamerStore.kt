@@ -116,6 +116,13 @@ class StreamerStore(context: Context) {
         if (token == null) prefs.edit().remove("db-refresh").commit() else writeSecret("db-refresh", token.toByteArray())
     }
 
+    /** A Dropbox App key given to this phone by link (mucstream://dropbox-key), for a build with none of its own.
+     * Kept in the app's private data, so it survives updates; like everything else here it is not backed up. */
+    fun dropboxKey(): String? = prefs.getString("db-key", null)
+    fun saveDropboxKey(key: String?) {
+        if (key == null) prefs.edit().remove("db-key").commit() else prefs.edit().putString("db-key", key).commit()
+    }
+
     /** PKCE verifier and state while a Dropbox sign-in is open in the browser. */
     fun dropboxPending(): String? = readSecret("db-pending")?.let { String(it) }
     fun saveDropboxPending(json: String?) {

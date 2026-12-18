@@ -80,6 +80,12 @@ class Dropbox(context: Context, private val store: StreamerStore) {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** The Dropbox App key in use: the build's own, else one given by link; "" = no Dropbox in the app. */
+    var appKey by mutableStateOf(BUILT_IN.ifEmpty { store.dropboxKey().orEmpty() }); private set
+    val available: Boolean get() = appKey.isNotEmpty()
+    /** A key from a tapped link, waiting for the person to accept it. */
+    var offered by mutableStateOf<String?>(null); private set
+
     var signedIn by mutableStateOf(store.dropboxRefresh() != null); private set
     /** Short problem text from sign-in, "" when fine. */
     var problem by mutableStateOf(""); private set
@@ -103,7 +109,7 @@ class Dropbox(context: Context, private val store: StreamerStore) {
         store.saveDropboxPending(JSONObject().put("v", verifier).put("s", state).put("t", System.currentTimeMillis()).toString())
         problem = ""
         return Uri.parse(AUTHORIZE).buildUpon()
-            .appendQueryParameter("client_id", APP_KEY)
+            .appendQueryParameter("client_id", appKey)
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("redirect_uri", REDIRECT)
             .appendQueryParameter("code_challenge_method", "S256")
@@ -128,11 +134,42 @@ class Dropbox(context: Context, private val store: StreamerStore) {
             runCatching {
                 withContext(Dispatchers.IO) {
                     tokenCall("grant_type=authorization_code&code=${enc(code)}&redirect_uri=${enc(REDIRECT)}" +
-                        "&client_id=$APP_KEY&code_verifier=${enc(pending.optString("v"))}")
+                        "&client_id=$appKey&code_verifier=${enc(pending.optString("v"))}")
                 }
             }.onSuccess { signedIn = true; problem = "" }
              .onFailure { problem = "Dropbox sign-in failed" }
         }
+    }
+
+    // ------------------------------------------------------------ the key
+
+    /** Handles mucstream://dropbox-key?k=KEY: offers the key, unless this build has its own. */
+    fun onKeyLink(uri: Uri) {
+        if (uri.scheme != "mucstream" || uri.host != "dropbox-key") return
+        val k = DbKey.valid(uri.getQueryParameter("k")) ?: run { problem = "That Dropbox key link is broken"; return }
+        if (BUILT_IN.isNotEmpty() || k == appKey) return
+        offered = k
+    }
+
+    fun dismissOffer() { offered = null }
+
+    /** Uses the offered key. A sign-in belongs to one Dropbox app, so any old one goes and SIGN IN shows again. */
+    fun acceptOffer() {
+        val k = offered ?: return
+        offered = null
+        signOut()
+        store.saveDropboxKey(k)
+        appKey = k
+        problem = ""
+    }
+
+    /** Forgets a key given by link, and the sign-in made with it; Dropbox leaves the Library. */
+    fun removeKey() {
+        if (BUILT_IN.isNotEmpty()) return
+        signOut()
+        store.saveDropboxKey(null)
+        appKey = ""
+        problem = ""
     }
 
     /** Forgets the sign-in on this phone and asks Dropbox to revoke it. */
@@ -147,11 +184,11 @@ class Dropbox(context: Context, private val store: StreamerStore) {
         if (token != null) scope.launch(Dispatchers.IO) { runCatching { post(API + "auth/token/revoke", null, token) } }
     }
 
-    private fun lostSignIn() = main.post {
+    private fun lostSignIn(why: String = "Signed out of Dropbox") = main.post {
         store.saveDropboxRefresh(null)
         access = null
         signedIn = false
-        problem = "Signed out of Dropbox"
+        problem = why
     }
 
     /** POSTs to the token endpoint and keeps what comes back. Blocking. */
@@ -167,6 +204,11 @@ class Dropbox(context: Context, private val store: StreamerStore) {
             val j = runCatching { JSONObject(body) }.getOrNull()
             if (code != 200 || j == null) {
                 if (j?.optString("error") == "invalid_grant") { lostSignIn(); throw DropboxException("Signed out of Dropbox", 401) }
+                if (j?.optString("error") == "invalid_client") {
+                    // The Dropbox app behind this key is gone or switched off.
+                    val msg = if (BUILT_IN.isEmpty()) DEAD_KEY else "Dropbox sign-in failed"
+                    lostSignIn(msg); throw DropboxException(msg, code)
+                }
                 throw DropboxException("Dropbox sign-in failed", code)
             }
             access = j.getString("access_token")
@@ -180,7 +222,7 @@ class Dropbox(context: Context, private val store: StreamerStore) {
             access?.takeIf { System.currentTimeMillis() < expires }?.let { return it }
             val refresh = store.dropboxRefresh() ?: throw DropboxException("Not signed in to Dropbox", 401)
             // A PKCE app refreshes with its app key alone: there is no app secret, and there must never be one.
-            tokenCall("grant_type=refresh_token&refresh_token=${enc(refresh)}&client_id=$APP_KEY")
+            tokenCall("grant_type=refresh_token&refresh_token=${enc(refresh)}&client_id=$appKey")
             return access ?: throw DropboxException("Dropbox sign-in failed", 401)
         }
     }
@@ -277,10 +319,12 @@ class Dropbox(context: Context, private val store: StreamerStore) {
         /**
          * The builder's own Dropbox app key, a build setting (dropboxAppKey / DROPBOX_APP_KEY; see
          * BUILDING.md), never kept in the source. Public, PKCE: there is no app secret, and there must
-         * never be one. Empty: Dropbox is not offered in the app.
+         * never be one. Empty: Dropbox appears only once someone is given a key by link.
          */
-        private val APP_KEY: String = BuildConfig.DROPBOX_APP_KEY
-        val configured: Boolean get() = APP_KEY.isNotEmpty()
+        private val BUILT_IN: String = DbKey.valid(BuildConfig.DROPBOX_APP_KEY).orEmpty()
+        /** This build carries its own key, so a key link is not needed and the key can't be removed. */
+        val builtIn: Boolean get() = BUILT_IN.isNotEmpty()
+        const val DEAD_KEY = "This Dropbox key no longer works. Ask for a new one."
         const val REDIRECT = "mucstream://dropbox-callback"
         private const val AUTHORIZE = "https://www.dropbox.com/oauth2/authorize"
         private const val TOKEN = "https://api.dropboxapi.com/oauth2/token"
@@ -293,6 +337,17 @@ class Dropbox(context: Context, private val store: StreamerStore) {
         private const val MAX_LIST = 20_000
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
     }
+}
+
+/** Dropbox App keys as given by link. */
+object DbKey {
+    private val SHAPE = Regex("^[a-z0-9]{10,32}$")
+
+    /** The key, trimmed, if it looks like a Dropbox App key (lower-case letters and digits); else null. */
+    fun valid(k: String?): String? = k?.trim()?.takeIf { SHAPE.matches(it) }
+
+    /** The link that hands [key] to the app. */
+    fun link(key: String) = "mucstream://dropbox-key?k=$key"
 }
 
 class DropboxException(message: String, val code: Int = 0) : Exception(message)

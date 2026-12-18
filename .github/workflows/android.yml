@@ -2,8 +2,8 @@ name: Check Android app
 
 # Runs only when started by hand (Actions > Check Android app > Run workflow, or the API): a compile and
 # unit-test check, for example after changing app code. It never runs on commits, signs nothing, keeps
-# no APK and publishes nothing. The app people install is built locally by MUCbuilder with the owner's key
-# (mucbuild-apk-local; BUILDING.md, "Android app"). The version still comes from the release tags.
+# no APK and publishes nothing. The APK on each release is built locally by MUCbuilder with the MUC key and
+# no Dropbox key (mucbuild-apk-local --no-dropbox; BUILDING.md, "Published APK"). The version still comes from the release tags.
 
 on:
   workflow_dispatch:
