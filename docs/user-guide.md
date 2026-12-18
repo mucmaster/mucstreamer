@@ -139,7 +139,7 @@ was removed, with the app's Spotify tab.
 ### Dropbox
 
 Dropbox appears in an app built with a Dropbox app key (BUILDING.md), or once you are given a key. To get
-one, join the [MUC WhatsApp group](https://mucbits.ca/join.html) and ask for a Dropbox key link. A key
+one, join the [MUC WhatsApp group](https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW) and ask for a Dropbox key link. A key
 comes as a link, `https://mucbits.ca/dropbox-key.html#k=…`: open it on the phone, tap **OPEN IN MUCSTREAMER**,
 then **TURN ON**. The key stays in the app through updates, but not after an uninstall or on a new phone. A
 newer key link replaces it (**REPLACE**), and you sign in to Dropbox again. Library ›
