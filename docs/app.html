@@ -219,8 +219,15 @@ sound card setting and Ethernet.</p>
 <p>The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
 <strong>mucstreamer</strong> under STREAMERS NEARBY and tap <strong>Pair</strong> within 3 minutes of it starting (no code is
 needed while no phone is paired), then <strong>RENAME</strong> it. This phone forgets it: its pairing and the lists saved
-from it. Other phones keep it under its old name, offline; long-press it there to <strong>FORGET</strong>. A computer that used SSH
-to it warns that the host key changed: remove the old key (<code>ssh-keygen -R name.local</code>).</p>
+from it. Other phones keep it under its old name, offline; long-press it there to <strong>FORGET</strong>.</p>
+<p>SSH after a factory reset (only if you use SSH):</p>
+<ol>
+<li>Sign in to the web settings and add your public key again under <strong>Access › SSH</strong>: the reset removed it.</li>
+<li>On your computer, <code>ssh</code> now warns "REMOTE HOST IDENTIFICATION HAS CHANGED", because the streamer has
+new host keys. That is expected. Remove the old entry: <code>ssh-keygen -R name.local</code> (with the name you
+use, also its address if you connect by address).</li>
+<li><code>ssh login@name.local</code> again and answer <strong>yes</strong> to the new fingerprint.</li>
+</ol>
 <p>From the web settings: <strong>System › Factory reset</strong>. The app shows a PIN on the streamer's page; type it in
 the browser within 2 minutes. <strong>DENY</strong> in the app ends the request. On the streamer itself:
 <code>sudo mucstream-reset --factory</code>.</p>
