@@ -210,6 +210,15 @@ signed by that streamer's CA.
    restart doesn't let other devices on the network pair.
 
 `sudo mucstream-reset` makes a new CA and forgets every phone and browser.
+`sudo mucstream-reset --factory` (or FACTORY RESET in the app, or the web
+settings with a PIN from the app) is a factory reset (`mucstream_reset.py`):
+it empties `/var/lib/mucstream`, `/etc/mucstream` (keeping the board choice)
+and the caches, deletes Wi-Fi connections and the cloud-init seed files,
+makes new SSH host keys, removes the login's authorized keys, names the host
+`mucstreamer` and reboots into Bluetooth setup. Packages, the apt keyring and
+sources, country, time zone and Ethernet stay. The cloud-init seed files
+(`user-data`, `network-config`, which can hold a Wi-Fi password and a password
+hash) are also removed once after first boot, when the control service starts.
 
 ### Web settings sign-in
 
