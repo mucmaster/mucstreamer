@@ -153,10 +153,22 @@ class Dropbox(context: Context, private val store: StreamerStore) {
 
     fun dismissOffer() { offered = null }
 
-    /** Uses the offered key. A sign-in belongs to one Dropbox app, so any old one goes and SIGN IN shows again. */
+    /** Uses the offered key. */
     fun acceptOffer() {
         val k = offered ?: return
         offered = null
+        useKey(k)
+    }
+
+    /** Uses a key typed on the Dropbox screen; false if it isn't shaped like a Dropbox App key. */
+    fun enterKey(typed: String): Boolean {
+        val k = DbKey.valid(typed.lowercase()) ?: return false
+        if (BUILT_IN.isEmpty() && k != appKey) useKey(k)
+        return true
+    }
+
+    /** A sign-in belongs to one Dropbox app, so any old one goes and SIGN IN shows again. */
+    private fun useKey(k: String) {
         signOut()
         store.saveDropboxKey(k)
         appKey = k

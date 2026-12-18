@@ -125,7 +125,7 @@ the <a href="https://github.com/mucmaster/mucstreamer/blob/main/README.md" rel="
 flow" or adb (<code>adb install mucstreamer-X.Y.Z.apk</code>) to install apps from unverified developers, as Google's
 developer verification rolls out beyond the first countries
 (<a href="https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together" rel="noopener">Android developer verification</a>).</p>
-<p>Download the APK from the <a href="download.html">Download page</a>, or build it yourself (<a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md#android-app" rel="noopener">BUILDING.md</a>). Android updates an app only with an APK signed by the same key, so stay with one source. To switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with each streamer again. For Dropbox, build with your Dropbox app key, or open a Dropbox key link again.</p>
+<p>Download the APK from the <a href="download.html">Download page</a>, or build it yourself (<a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md#android-app" rel="noopener">BUILDING.md</a>). Android updates an app only with an APK signed by the same key, so stay with one source. To switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with each streamer again. For Dropbox, build with your Dropbox app key, or add your Dropbox key again.</p>
 <h3>Start screen</h3>
 <ul>
 <li><strong>MY STREAMERS</strong>: streamers set up or paired from this phone. Each shows its streamer's note:
@@ -208,11 +208,10 @@ page removes the streamer's Qobuz sign-in.</p>
 longer gives audio (<a href="https://github.com/librespot-org/librespot/issues/1649" rel="noopener">librespot #1649</a>), so it
 was removed, with the app's Spotify tab.</p>
 <h4>Dropbox</h4>
-<p>Dropbox appears in an app built with a Dropbox app key (BUILDING.md), or once you are given a key. To get
-one, join the <a href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">MUC WhatsApp group</a> and ask for a Dropbox key link. A key
-comes as a link, <code>https://mucbits.ca/dropbox-key.html#k=…</code>: open it on the phone, tap <strong>OPEN IN MUCSTREAMER</strong>,
-then <strong>TURN ON</strong>. The key stays in the app through updates, but not after an uninstall or on a new phone. A
-newer key link replaces it (<strong>REPLACE</strong>), and you sign in to Dropbox again. Library ›
+<p>In an app with no Dropbox key of its own (the published APK has none), <strong>Dropbox</strong> asks for one: type or
+paste it and tap <strong>ADD</strong>. <strong>GET A KEY</strong> opens the <a href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">MUC WhatsApp group</a>;
+ask there. The key stays in the app through updates, but not after an uninstall or on a new phone. To change
+it, long-press Dropbox › <strong>Remove Dropbox key</strong> and add the new one; you sign in to Dropbox again. Library ›
 <strong>Dropbox › SIGN IN</strong> (with <strong>PRIVACY POLICY</strong> below it) opens Dropbox's sign-in page; tap Allow. Each phone signs in to its own
 Dropbox, and the streamer never gets the sign-in.</p>
 <ul>
@@ -223,9 +222,9 @@ Dropbox, and the streamer never gets the sign-in.</p>
 <li>Dropbox tracks are queued as links that last four hours. While the player is open, the app renews them.
   With the phone away, a Dropbox track that starts more than about four hours after it was queued or last
   renewed won't play.</li>
-<li>Long-press the Dropbox row to sign out, or (for a key given by link) to <strong>Remove Dropbox key</strong>.</li>
+<li>Long-press the Dropbox row to sign out, or (for a key you added) to <strong>Remove Dropbox key</strong>.</li>
 <li>"This Dropbox key no longer works. Ask for a new one." means the Dropbox app behind the key is gone;
-  open a new key link.</li>
+  remove the key and add a new one.</li>
 </ul>
 <h4>Queue</h4>
 <p>Tap a track to jump to it; long-press to <strong>Remove</strong>. <strong>CLEAR</strong> empties the queue.</p>
