@@ -502,10 +502,11 @@ class Remote(context: Context, private val store: StreamerStore) {
                     selected = null
                     resetting = name
                     main.postDelayed({ if (resetting == name) resetting = null }, RESET_SCREEN_MS)
-                } else if (rc == 400 || rc == 409) {
-                    say(name, runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
-                        .replaceFirstChar { it.uppercase() })
-                } else failed(name, rc)
+                } else {
+                    val why = runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
+                    if (rc in listOf(400, 409, 500) && why.isNotEmpty()) say(name, why.replaceFirstChar { it.uppercase() })
+                    else failed(name, rc)
+                }
             }
         }
     }
@@ -698,7 +699,10 @@ class Remote(context: Context, private val store: StreamerStore) {
         say(name, when (rc) {
             401 -> "Not paired"
             -2 -> "This isn't the streamer you paired with"
-            else -> "Couldn't reach $name"
+            // An older streamer doesn't know the route (factory reset, identify, rename, libraries).
+            404 -> "Update $name first: its software can't do this yet"
+            -1 -> "Couldn't reach $name"
+            else -> "$name couldn't do it (error $rc)"
         })
         if (rc == 401) online[name]?.let { online[name] = it.copy(paired = false) }
     }
