@@ -1474,7 +1474,11 @@ private fun ResetScreen(p: Provisioner, name: String, onClose: () -> Unit) {
                 Panel { Column { RESET_KEEPS.forEachIndexed { i, t -> if (i > 0) Divider(); InfoRow(t, "", dot = Live) } } }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("TYPE $name".uppercase(), style = Caps)
+                // The name as it is (Caps would show it in capitals); typing it in either case is fine.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("TYPE", style = Caps)
+                    Text(name, style = TextStyle(fontFamily = Mono, fontSize = 14.sp, color = Ink))
+                }
                 OutlinedTextField(
                     value = typed, onValueChange = { typed = it.trim() }, singleLine = true,
                     textStyle = TextStyle(fontFamily = Mono, fontSize = 16.sp, color = Ink),
@@ -1484,9 +1488,9 @@ private fun ResetScreen(p: Provisioner, name: String, onClose: () -> Unit) {
             }
             Message(r.messageFor(name))
         }
-        val match = typed == name
+        val match = typed.equals(name, ignoreCase = true)
         Button(
-            onClick = { r.factoryReset(name, typed) }, enabled = match && !r.busy,
+            onClick = { r.factoryReset(name, name) }, enabled = match && !r.busy,
             modifier = Modifier.fillMaxWidth().height(52.dp), shape = Shape,
             colors = ButtonDefaults.buttonColors(containerColor = LogoRed, contentColor = Ink,
                 disabledContainerColor = Surface, disabledContentColor = Muted),
