@@ -1,7 +1,7 @@
 # Building and installing MUCstreamer
 
-To install without building, use the files on the [Releases](https://github.com/mucmaster/mucstreamer/releases/latest)
-page; see README.md, "Quick install".
+To install without building: the Pi package comes from the MUC apt repository, and the app's APK is on the
+[Releases](https://github.com/mucmaster/mucstreamer/releases/latest) page; see README.md, "Quick install".
 
 Building needs a Linux shell, `git` and `apt`, and SSH to the Pi (or its own keyboard and screen) to copy and
 install the packages.
@@ -204,5 +204,16 @@ Spotify gives unofficial Connect clients no audio.
 
 `.github/workflows/android.yml` runs only when started by hand (Actions, "Check Android app", Run workflow):
 it compiles the app and runs its unit tests. It never runs on commits, signs nothing, keeps no APK and
-publishes nothing; build the app you install yourself, as above, with your own key (and your Dropbox key,
-if you use Dropbox).
+publishes nothing.
+
+### Published APK
+
+Each release `vX.Y.Z` carries `mucstreamer-X.Y.Z.apk` and its `.sha256`, built by MUCbuilder on the tag
+(not by CI) and uploaded after `deb.yml` has created the release. It has no Dropbox App key, so Dropbox
+appears only after a key link ("Dropbox key by link"). It is signed with the MUC key; check it with
+`apksigner verify --print-certs mucstreamer-X.Y.Z.apk`, whose certificate SHA-256 digest must be
+`f4ca461830e7bccc2b6038f0c726e1bf0bb64ed3b28e8938c14c6af4b50395f1`.
+
+An APK signed with any other key (your own build) won't install over it, nor it over yours: uninstall
+first, which deletes the app's pairings. Android also refuses an older version code: a phone running a
+build made after a tag (version `X.Y.Z+gitN`) won't take the `X.Y.Z` APK and moves on at the next release.

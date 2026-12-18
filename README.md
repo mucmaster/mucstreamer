@@ -9,9 +9,11 @@ and its Android app.
 
 ## Quick install
 
-The Pi package comes from MUC's signed apt repository, https://apt.mucbits.ca/. Build the app yourself
-([BUILDING.md](BUILDING.md), "Android app"); the [latest release](https://github.com/mucmaster/mucstreamer/releases/latest)
-has the source tarball with its `.sha256`.
+The Pi package comes from MUC's signed apt repository, https://apt.mucbits.ca/. The app's APK is on each
+[release](https://github.com/mucmaster/mucstreamer/releases/latest) (`mucstreamer-X.Y.Z.apk` with its `.sha256`),
+and https://apt.mucbits.ca/app/mucstreamer/ always leads to the newest. It has no Dropbox App key, so no Dropbox
+until you are given a key link (see Dropbox below). The release also has the source tarball with its `.sha256`;
+to build the app yourself, see [BUILDING.md](BUILDING.md), "Android app".
 
 1. Flash Raspberry Pi OS 13 Lite (64-bit) with SSH on.
 2. Add the upmpdcli and MUC apt repositories ([BUILDING.md](BUILDING.md), "Apt repositories").

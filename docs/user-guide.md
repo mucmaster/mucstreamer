@@ -12,9 +12,9 @@ flow" or adb (`adb install mucstreamer-X.Y.Z.apk`) to install apps from unverifi
 developer verification rolls out beyond the first countries
 ([Android developer verification](https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together)).
 
-Build the APK yourself (`BUILDING.md`, "Android app"); no ready-made APK is published for now. Android updates
-an app only with an APK signed by the same key, so keep building with the same key. To switch keys, uninstall
-first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
+Download the APK from the [Download page](https://mucbits.ca/download.html), or build it yourself (`BUILDING.md`,
+"Android app"). Android updates an app only with an APK signed by the same key, so stay with one source. To
+switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
 each streamer again. For Dropbox, build with your Dropbox app key, or open a Dropbox key link again.
 
 ## Start screen
