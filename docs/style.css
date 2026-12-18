@@ -92,6 +92,8 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .ref a:hover { color: var(--brass); }
 .ref .soon a { display: inline; padding: 0; border: 0; color: var(--muted); text-decoration: underline; }
 .ref .soon { color: var(--muted); font-style: italic; }
+.ref .qr { display: block; margin: .8rem 0 .4rem; image-rendering: pixelated; border-radius: 4px; }
+@media (pointer: coarse) { .ref .qr { display: none; } }
 .ref ol.steps { margin: 0; padding-left: 1.2rem; font-size: .95rem; }
 .ref ol.steps li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
 .ref ol.steps a { display: inline; padding: 0; border: 0; color: var(--ink); text-decoration: underline; }
