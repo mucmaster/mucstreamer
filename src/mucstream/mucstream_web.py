@@ -153,6 +153,11 @@ API_OPS = {   # (method, path) -> admin op; everything here needs a signed-in br
     ("GET", "/api/logs"): "logs",
     ("POST", "/api/service/restart"): "service.restart",
     ("POST", "/api/power"): "power",
+    ("GET", "/api/ssh"): "ssh",
+    ("POST", "/api/ssh/add"): "ssh.add",
+    ("POST", "/api/ssh/remove"): "ssh.remove",
+    ("POST", "/api/reset/request"): "reset.request",
+    ("POST", "/api/reset/confirm"): "reset.confirm",
 }
 
 
@@ -296,6 +301,8 @@ class Handler(BaseHTTPRequestHandler):
             args["address"] = local_address(self.connection)
         if op == "access":
             args["me"] = serial
+        if op in ("reset.request", "reset.confirm"):   # only the browser that asked can finish it
+            args.update(browser=serial, name=who.get("name", ""), address=self.client_address[0])
         if op == "libraries":
             args["fresh"] = "fresh=1" in query
         if op == "logs":

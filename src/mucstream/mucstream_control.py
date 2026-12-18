@@ -57,6 +57,15 @@ Endpoints (JSON):
     POST /wifi      {"ssid", "password"} -> switches network (202)
     POST /service/restart {"name"}
     POST /shutdown, POST /reboot
+    POST /identify  {"seconds"?: 30} -> {until}: blinks the green light and shows the name on an
+                       HDMI screen (mucstream_identify); 0 stops it
+    POST /name      {"name"} -> {name}: renames the streamer (hostname, player, .local name)
+    GET  /libraries -> {libraries: [{name, location, udn, local, added, offline?}]}: media servers;
+                       "added" ones were added by address (the web settings' Library page, shared)
+    POST /libraries/add {"host"} -> {name, location}; POST /libraries/remove {"location"}
+    POST /factory-reset {"name"} -> 202: [name] must be this streamer's name; it forgets everything
+                       of its owner's and restarts as a new "mucstreamer" (mucstream_reset)
+    POST /factory-reset/deny  ends a reset the web settings asked for (its PIN is in GET /status "reset")
     GET  /player    -> {name, state, source, track, seconds, duration, queue, output}
     POST /player    {"action": play|pause|stop|next|previous|seek, "seconds"?} -> the same
     POST /player/play {"query", "kind"?: auto|album|artist|track, "mode"?: replace|next|end}
@@ -87,10 +96,12 @@ import mucstream_admin
 import mucstream_browsers as browsers
 import mucstream_buildinfo
 import mucstream_ca as ca
+import mucstream_identify
 import mucstream_mdnsname
 import mucstream_music
 import mucstream_netmon
 import mucstream_player as player
+import mucstream_reset
 import mucstream_settings
 import mucstream_update
 
@@ -341,8 +352,11 @@ class Handler(BaseHTTPRequestHandler):
                 "uptime": uptime(), "temperature": temperature(), "power": power(),
                 "disk": disk(), "services": services(), "version": bundle_version(), "build": build_info(),
                 "output": mucstream_music.output_kind(),
-                # Browser sign-in PINs are for the owner's phone only.
+                # Browser sign-in PINs are for the owner's phone only, and so is the PIN of a
+                # factory reset asked for in the web settings.
                 "signin": [] if assistant else browsers.pending(),
+                "reset": [] if assistant else mucstream_reset.pending(),
+                "identify": int(mucstream_identify.until()),
             })
         if path == "/player" or path.startswith("/player/"):
             return self.player(route, body)
@@ -433,6 +447,37 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(404)
             rc, _, err = run("systemctl", "restart", name, timeout=30)
             return self.reply(200 if rc == 0 else 500, {"ok": rc == 0, "error": err.strip()})
+        if route == ("POST", "/identify"):
+            seconds = body.get("seconds", mucstream_identify.SECONDS)
+            return self.reply(200, {"until": mucstream_identify.start(seconds)})
+        if route == ("POST", "/name"):
+            try:
+                mucstream_settings.set_name(str(body.get("name", "")))
+            except ValueError as e:
+                return self.reply(400, {"error": str(e)})
+            try:
+                mucstream_admin.webca.ensure()   # the web page's certificate for the new .local name
+            except Exception:
+                log.exception("web certificate")
+            log.info("renamed to %s by phone %s", socket.gethostname(), me)
+            return self.reply(200, {"name": socket.gethostname()})
+        if path in ("/libraries", "/libraries/add", "/libraries/remove"):
+            return self.libraries(route, body)
+        if route == ("POST", "/factory-reset"):
+            if str(body.get("name", "")).strip().lower() != socket.gethostname().lower():
+                return self.reply(400, {"error": "type the streamer's name"})
+            if mucstream_update.running():
+                return self.reply(409, {"error": "an update is running; try again when it's done"})
+            if not mucstream_reset.can_start():
+                return self.reply(500, {"error": "systemd-run is missing"})
+            log.info("factory reset started by phone %s", me)
+            # Answer first: the reset stops this service at once, and the phone must hear 202 to forget the streamer.
+            self.reply(202, {"ok": True})
+            threading.Timer(1.5, mucstream_reset.start_logged).start()
+            return
+        if route == ("POST", "/factory-reset/deny"):
+            mucstream_reset.cancel()
+            return self.reply(200, {"ok": True})
         if self.command == "POST" and path in ("/shutdown", "/reboot"):
             action = "poweroff" if path == "/shutdown" else "reboot"
             log.info("%s requested by phone %s", action, me)
@@ -440,6 +485,20 @@ class Handler(BaseHTTPRequestHandler):
             threading.Timer(1.5, run, ("systemctl", action)).start()
             return
         self.reply(404)
+
+    def libraries(self, route, body):
+        """The web settings' Library page, for the app: mucstream_admin does the work."""
+        ops = mucstream_admin.Ops(sys.modules[__name__])
+        try:
+            if route == ("GET", "/libraries"):
+                return self.reply(200, ops.op_libraries({"fresh": "fresh=1" in self.path}))
+            if route == ("POST", "/libraries/add"):
+                return self.reply(200, ops.op_library_add({"host": body.get("host", "")}))
+            if route == ("POST", "/libraries/remove"):
+                return self.reply(200, ops.op_library_remove({"location": body.get("location", "")}))
+        except mucstream_admin.Failure as e:
+            return self.reply(400, {"error": str(e)})
+        return self.reply(404)
 
     def player(self, route, body):
         """GET/POST /player...: mucstream_player.py does the UPnP work."""
@@ -610,8 +669,20 @@ def revoke_main(which):
     return 0
 
 
-def reset_main():
-    """`mucstream-reset`: new CA, forget all paired phones and signed-in browsers."""
+def reset_main(args=()):
+    """`mucstream-reset`: new CA, forget all paired phones and signed-in browsers.
+    `mucstream-reset --factory`: the factory reset (mucstream_reset)."""
+    if list(args) == ["--factory"]:
+        if mucstream_update.running():
+            print("An update is running; try again when it's done.")
+            return 1
+        mucstream_reset.start()
+        print(f"Factory reset started: the streamer restarts as {mucstream_reset.NAME} and waits for "
+              "Bluetooth setup. Follow it with: journalctl -fu " + mucstream_reset.UNIT)
+        return 0
+    if args:
+        print("usage: mucstream-reset [--factory]")
+        return 2
     ca.reset()
     browsers.remove_all()
     browsers.cancel_all_requests()
@@ -637,7 +708,7 @@ def main():
             return 2
         return pair_main()
     if cmd == "reset":
-        return reset_main()
+        return reset_main(sys.argv[2:])
     if cmd == "qobuz":
         return mucstream_music.qobuz_main(sys.argv[2:])
     if cmd == "library":
@@ -647,6 +718,12 @@ def main():
     if cmd == "write-service-configs":
         mucstream_music.write_service_configs()
         return 0
+    try:   # cloud-init's first-boot files hold the Wi-Fi password and the login: gone once it's done
+        gone = mucstream_reset.scrub_after_first_boot()
+        if gone:
+            log.info("first boot is over: deleted cloud-init's files (%s)", ", ".join(gone))
+    except Exception:
+        log.exception("cloud-init files")
     ca.ensure_ca()
     mucstream_admin.start(sys.modules[__name__])   # local socket for the web settings page
     global NET

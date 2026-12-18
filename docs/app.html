@@ -63,8 +63,8 @@
       [0,"Start screen. MUCstreamers on your network show up by themselves. Tap Search to find a new one.",[50,92]],
       [0,"A new MUCstreamer waits in Bluetooth setup. Tap it.",[50,41.3]],
       [0,"The phone links to it over Bluetooth.",null],
-      [0,"Choose your Wi-Fi network&hellip;",[50,36.3]],
-      [0,"&hellip;type its password, then tap Connect streamer.",[50,91.9]],
+      [0,"Tap Identify: its green light blinks, so you know it is the right one. Give it a name&hellip;",[82.5,20.2]],
+      [0,"&hellip;choose your Wi-Fi network, type its password, then tap Connect streamer.",[50,91.9]],
       [0,"The streamer joins your network, and this phone is paired with it.",[50,92]],
       [0,"It is now one of My streamers. Its mark is red while it is online. Tap it to play.",[50,31.6]],
       [1,"Now: the art, the track, and the format the sound card is actually sent. Here, FLAC 44.1/16, untouched.",[48.3,10.6]],
@@ -137,16 +137,31 @@ developer verification rolls out beyond the first countries
   setup; <strong>Wi-Fi</strong> means it is on your network and can be paired.</li>
 <li><strong>Search</strong> looks for streamers in Bluetooth setup. The first time, Android asks for Nearby devices.</li>
 </ul>
-<h3>Set up Wi-Fi (Bluetooth)</h3>
-<p>A streamer opens Bluetooth setup at power-on when none of its saved networks works.</p>
+<h3>Set up a streamer</h3>
+<p>A streamer waits in Bluetooth setup at power-on when none of its saved networks works: a new one, or one
+that was factory reset (then it is called <strong>mucstreamer</strong>). Keep the phone
+within a few metres of it.</p>
 <ol>
-<li>Tap it under STREAMERS NEARBY (marked Bluetooth).</li>
-<li>Pick the <strong>NETWORK</strong> (WPA/WPA2 personal only; hidden and open networks aren't listed) and type the
-   <strong>PASSWORD</strong>. The setup PIN is read from the streamer and filled in; a <strong>SETUP PIN</strong> field appears only
-   if the app couldn't read it (then: <code>journalctl -u mucstream-provision -b | grep PIN</code> on the streamer).</li>
-<li>Tap <strong>Connect streamer</strong>. When it has joined, the phone is paired with it too.</li>
-<li><strong>Join <em>network</em> on this phone</strong> if the phone is on another network; <strong>Done</strong> to finish.</li>
+<li><strong>Power the streamer on</strong> and wait about a minute.</li>
+<li><strong>Open the app and tap Search.</strong> The first time, Android asks for Nearby devices: allow it.</li>
+<li><strong>Tap New streamer</strong> under STREAMERS NEARBY (marked Bluetooth). Every streamer in Bluetooth setup is
+listed as New streamer until the phone links to it; then its name shows (<strong>mucstreamer</strong> after a factory
+reset).</li>
+<li><strong>Check it is the right one: tap IDENTIFY.</strong> That streamer's green light blinks fast for 30 seconds,
+and a screen on its HDMI port shows its name. <strong>STOP</strong> ends it sooner. Useful when two new streamers
+are both called mucstreamer.</li>
+<li><strong>Name it.</strong> <strong>NAME</strong> starts as its current name. Type a new one if you like (lower-case letters,
+digits and hyphens, such as <code>lounge</code> or <code>pi-5</code>); a name already in My streamers is refused. It becomes
+the streamer's name on the network (<code>lounge.local</code>) and in every app.</li>
+<li><strong>Pick the NETWORK</strong> (WPA/WPA2 personal only; hidden and open networks aren't listed) and type the
+<strong>PASSWORD</strong>. The setup PIN is read from the streamer and filled in; a <strong>SETUP PIN</strong> field appears only
+if the app couldn't read it (then: <code>journalctl -u mucstream-provision -b | grep PIN</code> on the streamer).</li>
+<li><strong>Tap Connect streamer.</strong> The streamer takes the name, joins the network, and pairs this phone. If
+the name can't be used, the app says so and nothing else changes: pick another.</li>
+<li><strong>Join <em>network</em> on this phone</strong> if the phone is on another network; <strong>Done</strong> to finish. The streamer
+is now in MY STREAMERS.</li>
 </ol>
+<p>The <strong>SETUP TOUR</strong> on the start screen plays these steps.</p>
 <h3>Pair a phone</h3>
 <p>Every phone needs pairing before it can control a streamer. Pairing gives the phone its own key; the
 streamer accepts only phones it has paired.</p>
@@ -164,6 +179,10 @@ streamer accepts only phones it has paired.</p>
 <ul>
 <li><strong>Power button</strong> (top right): shuts the streamer down, after a confirm. <strong>Restart <em>name</em></strong> and
   <strong>Shutdown <em>name</em></strong> are at the bottom.</li>
+<li><strong>IDENTIFY</strong> (next to the name): the streamer's green light blinks fast for 30 seconds and an HDMI
+  screen shows its name. <strong>STOP</strong> ends it.</li>
+<li><strong>RENAME</strong>: a new name (letters, digits, hyphens). The streamer renews its certificates for the new
+  name; this phone follows it. Other phones find it under the new name in STREAMERS NEARBY.</li>
 <li><strong>Online / Offline</strong>, the network, its addresses, <strong>Temperature</strong>, <strong>Power</strong> (OK or Undervoltage),
   <strong>Disk free</strong>.</li>
 <li><strong>Software</strong>: the streamer's version. Shown as a warning, with the app's version, when the streamer is
@@ -180,8 +199,39 @@ streamer accepts only phones it has paired.</p>
 <li><strong>WI-FI › CHANGE</strong>: move the streamer to another network. It leaves this one, so the phone must be able
   to reach it on the new one.</li>
 <li><strong>QOBUZ</strong>: the sign-in for browsing Qobuz in the Library (below).</li>
+<li><strong>LIBRARIES</strong>: media servers (a NAS) added by address. Servers on the streamer's own network are found
+  by themselves and need nothing here. <strong>ADD</strong> takes a host name, address or URL; <strong>REMOVE</strong> drops one.</li>
 <li><strong>PHONES</strong>: phones paired with this streamer. <strong>ADD</strong> makes a pairing code; <strong>REMOVE</strong> unpairs one.</li>
+<li><strong>FACTORY RESET</strong> (bottom, red): see below.</li>
 </ul>
+<h3>Factory reset</h3>
+<p>Makes the streamer as it was on its first start, so it can be set up again, by you or by someone else,
+as a new streamer.</p>
+<ol>
+<li>Open the streamer's status page on a paired phone and tap <strong>FACTORY RESET</strong>.</li>
+<li>Read what it clears and keeps, type the streamer's name, and tap <strong>Reset *name</em></strong>.</li>
+</ol>
+<p>It clears: every phone and browser and their keys, Wi-Fi, the Qobuz sign-in, libraries added by address,
+settings (name, display, update choices), the update backup, and SSH: new host keys, the
+streamer login's authorized keys removed and its own key pair reissued. The name goes back to
+<strong>mucstreamer</strong>, with new certificates. It keeps the installed software, the Wi-Fi country, the time zone, the
+sound card setting and Ethernet.</p>
+<p>The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
+<strong>mucstreamer</strong> under STREAMERS NEARBY and tap <strong>Pair</strong> within 3 minutes of it starting (no code is
+needed while no phone is paired), then <strong>RENAME</strong> it. This phone forgets it: its pairing and the lists saved
+from it. Other phones keep it under its old name, offline; long-press it there to <strong>FORGET</strong>.</p>
+<p>SSH after a factory reset (only if you use SSH):</p>
+<ol>
+<li>Sign in to the web settings and add your public key again under <strong>Access › SSH</strong>: the reset removed it.</li>
+<li>On your computer, <code>ssh</code> now warns "REMOTE HOST IDENTIFICATION HAS CHANGED", because the streamer has
+new host keys. That is expected. Remove the old entry: <code>ssh-keygen -R name.local</code> (with the name you
+use, also its address if you connect by address).</li>
+<li><code>ssh login@name.local</code> again and answer <strong>yes</strong> to the new fingerprint.</li>
+</ol>
+<p>From the web settings: <strong>System › Factory reset</strong>. The app shows a PIN on the streamer's page; type it in
+the browser within 2 minutes. <strong>DENY</strong> in the app ends the request. On the streamer itself:
+<code>sudo mucstream-reset --factory</code>.</p>
+
 <h3>Player</h3>
 <p>Three tabs: <strong>NOW</strong>, <strong>LIBRARY</strong>, <strong>QUEUE</strong>. The queue lives on the streamer, so music keeps playing when
 the phone sleeps or leaves. There is no volume control: the amplifier sets the level.</p>
@@ -244,7 +294,11 @@ PHONES in the app (marked browser) and under <strong>Access</strong> in the web 
 <p>Pages: <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>, <strong>Qobuz
 Connect</strong>, <strong>Library</strong> (servers found and added; add a NAS),
 <strong>Device</strong> (name, Wi-Fi country, time zone), <strong>Network</strong>, <strong>Access</strong> (paired phones and signed-in browsers, a code
-to add a phone, certificates and their renewal), <strong>System</strong> (restart, shut down, logs).</p>
+to add a phone, certificates and their renewal, SSH keys), <strong>System</strong> (restart, shut down, logs, factory
+reset).</p>
+<p><strong>SSH</strong> (Access page): paste a public key (one line, <code>ssh-ed25519 AAAA… you@computer</code>) and click **Add
+key<strong> to sign in as the streamer's login (<code>ssh login@name.local</code>, shown on the page). </strong>Remove** drops a
+key. After a factory reset, add your key here again.</p>
 <h3>Sound</h3>
 <p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
 its configuration. Now shows the format the sound card is sent.</p>

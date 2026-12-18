@@ -57,8 +57,8 @@ internal val SETUP_TOUR = listOf(
     TourStep("assets/app/01-start.webp", "Start screen. MUCstreamers on your network show up by themselves. Tap Search to find a new one.", 0.50f, 0.92f),
     TourStep("assets/app/02-search.webp", "A new MUCstreamer waits in Bluetooth setup. Tap it.", 0.50f, 0.413f),
     TourStep("assets/app/03-bt-connect.webp", "The phone links to it over Bluetooth."),
-    TourStep("assets/app/04-wifi.webp", "Choose your Wi-Fi network…", 0.50f, 0.363f),
-    TourStep("assets/app/05-wifi-filled.webp", "…type its password, then tap Connect streamer.", 0.50f, 0.919f),
+    TourStep("assets/app/04-wifi.webp", "Tap Identify: its green light blinks, so you know it is the right one. Give it a name…", 0.825f, 0.202f),
+    TourStep("assets/app/05-wifi-filled.webp", "…choose your Wi-Fi network, type its password, then tap Connect streamer.", 0.50f, 0.919f),
     TourStep("assets/app/06-connected.webp", "The streamer joins your network, and this phone is paired with it.", 0.50f, 0.92f),
     TourStep("assets/app/07-my-streamers.webp", "It is now one of My streamers. Its mark is red while it is online. Tap it to play.", 0.50f, 0.316f),
 )

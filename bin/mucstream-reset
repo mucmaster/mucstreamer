@@ -1,3 +1,4 @@
 #!/bin/sh
-# Make a new certificate authority for this streamer; every phone must pair again.
-exec /usr/bin/python3 /usr/lib/mucstream/mucstream_control.py reset
+# mucstream-reset: a new certificate authority for this streamer; every phone must pair again.
+# mucstream-reset --factory: factory reset (forgets everything of its owner's; see mucstream_reset.py).
+exec /usr/bin/python3 /usr/lib/mucstream/mucstream_control.py reset "$@"

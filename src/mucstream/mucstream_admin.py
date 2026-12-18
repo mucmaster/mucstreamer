@@ -25,7 +25,9 @@ import time
 import mucstream_browsers as browsers
 import mucstream_ca as ca
 import mucstream_music as music
+import mucstream_reset as reset
 import mucstream_settings as settings
+import mucstream_sshkeys as sshkeys
 import mucstream_update as update
 import mucstream_webca as webca
 
@@ -222,6 +224,45 @@ class Ops:
         rc, _, err = self.ctl.run("systemctl", "restart", name, timeout=60)
         if rc != 0:
             raise Failure(err.strip() or "restart failed")
+        return {}
+
+    # ---- SSH keys for the login (a factory reset removes them all)
+    def op_ssh(self, a):
+        _, out, _ = self.ctl.run("systemctl", "is-active", "ssh")
+        return dict(sshkeys.keys(), running=out.strip() == "active")
+
+    def op_ssh_add(self, a):
+        try:
+            sshkeys.add(str(a.get("key", "")))
+        except sshkeys.BadKey as e:
+            raise Failure(str(e))
+        log.info("SSH key added from the web settings")
+        return self.op_ssh(a)
+
+    def op_ssh_remove(self, a):
+        try:
+            sshkeys.remove(str(a.get("fingerprint", "")))
+        except sshkeys.BadKey as e:
+            raise Failure(str(e))
+        log.info("SSH key removed from the web settings")
+        return self.op_ssh(a)
+
+    # ---- factory reset: the browser asks, a paired phone shows the PIN, the browser types it
+    def op_reset_request(self, a):
+        if update.running():
+            raise Failure("an update is running; try again when it's done")
+        expires = reset.request(str(a.get("browser", "")), str(a.get("name", "")), str(a.get("address", "")))
+        log.info("factory reset asked from the web settings (%s)", a.get("address", "?"))
+        return {"expires": expires}
+
+    def op_reset_confirm(self, a):
+        if not reset.confirm(str(a.get("browser", "")), str(a.get("pin", "")).replace(" ", "")):
+            raise Failure("wrong or expired PIN")
+        if not reset.can_start():
+            raise Failure("systemd-run is missing")
+        log.info("factory reset started from the web settings")
+        # After the answer has reached the browser: the reset stops the web service at once.
+        threading.Timer(1.5, reset.start_logged).start()
         return {}
 
     def op_power(self, a):

@@ -287,7 +287,7 @@ paths:
     get:
       tags: [system, assistant]
       summary: Name, network, uptime, temperature, undervoltage, disk, services, version
-      description: "`signin` (browsers waiting for a PIN) is always empty for an assistant."
+      description: "`signin` (browsers waiting for a PIN) and `reset` (a factory reset asked for in the web settings, with its PIN) are always empty for an assistant. `identify`: when Identify ends (Unix time), 0 if it is off."
       responses:
         "200": {description: Status}
   /qobuz:
@@ -358,6 +358,71 @@ paths:
     post: {tags: [system], summary: Power off, responses: {"200": {description: Shutting down}}}
   /reboot:
     post: {tags: [system], summary: Restart, responses: {"200": {description: Restarting}}}
+  /identify:
+    post:
+      tags: [system]
+      summary: Blink the green light and show the name on an HDMI screen, so the person can find this streamer
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {seconds: {type: integer, minimum: 0, maximum: 120, default: 30, description: "0 stops it"}}}
+      responses:
+        "200": {description: "{until}: when it stops (Unix time; 0 if stopped)"}
+  /name:
+    post:
+      tags: [system]
+      summary: Rename the streamer (hostname, player name, .local name)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, pattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"}}}
+      responses:
+        "200": {description: "{name}: the new name"}
+        "400": {$ref: "#/components/responses/Error"}
+  /libraries:
+    get:
+      tags: [system]
+      summary: Media servers the streamer knows; "added" ones were added by address
+      responses:
+        "200": {description: "{libraries: [{name, location, udn, local, added, offline?}]}"}
+  /libraries/add:
+    post:
+      tags: [system]
+      summary: Add a media server by host name, address or description URL
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [host], properties: {host: {type: string}}}
+      responses:
+        "200": {description: "{name, location}"}
+        "400": {$ref: "#/components/responses/Error"}
+  /libraries/remove:
+    post:
+      tags: [system]
+      summary: Remove a media server that was added by address
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [location], properties: {location: {type: string}}}
+      responses:
+        "200": {description: Removed}
+        "400": {$ref: "#/components/responses/Error"}
+  /factory-reset:
+    post:
+      tags: [system]
+      summary: >-
+        Factory reset: forget every pairing, sign-in, Wi-Fi network, setting and SSH key, take the name
+        "mucstreamer" and restart, waiting for Bluetooth setup. The software stays.
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, description: "This streamer's current name, typed by the person"}}}
+      responses:
+        "202": {description: Started}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /factory-reset/deny:
+    post: {tags: [system], summary: "End a factory reset asked for in the web settings (its PIN is in /status reset)", responses: {"200": {description: Ended}}}
 components:
   securitySchemes:
     clientCertificate:

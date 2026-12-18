@@ -77,6 +77,21 @@ data class SignIn(val pin: String, val browser: String, val address: String, val
     }
 }
 
+/** A factory reset asked for in the streamer's web settings: the person types [pin] there. */
+data class ResetAsk(val pin: String, val browser: String, val address: String) {
+    companion object {
+        /** From GET /status's "reset" (absent on older streamers). */
+        fun parse(status: JSONObject?): ResetAsk? {
+            val o = status?.optJSONArray("reset")?.optJSONObject(0) ?: return null
+            val pin = o.optString("pin")
+            return if (pin.length == 6) ResetAsk(pin, o.optString("name").ifEmpty { "Browser" }, o.optString("address")) else null
+        }
+    }
+}
+
+/** A media server the streamer was given by address (GET /libraries, "added"). */
+data class AddedLibrary(val name: String, val location: String, val offline: Boolean)
+
 /**
  * Finds streamers on the local network (mDNS `_mucstream._tcp`) and talks to
  * them over HTTPS with mutual TLS. Each streamer is its own CA: it certified
@@ -105,6 +120,9 @@ class Remote(context: Context, private val store: StreamerStore) {
     fun messageFor(name: String) = if (messageName == name) message else ""
 
     private fun say(name: String, text: String) { messageName = name; message = text }
+
+    /** Clears an old message for [name] (one left by an earlier request). */
+    fun clearMessage(name: String) { if (messageName == name) message = "" }
     var busy by mutableStateOf(false); private set
     /** Last 5 minutes of 1 s network samples for the open streamer, by interface (plus [MPD]). */
     val net = mutableStateMapOf<String, List<NetPoint>>()
@@ -182,7 +200,9 @@ class Remote(context: Context, private val store: StreamerStore) {
                 val (rc, _) = call(o, "GET", "/status")
                 main.post {
                     if (name !in pendingGone) return@post   // found again meanwhile
-                    if (rc == -1) {
+                    // -2: something else answers at that address now (another streamer took it, or this one was
+                    // factory reset and came back as mucstreamer): the one we knew is gone.
+                    if (rc == -1 || rc == -2) {
                         pendingGone.remove(name); online.remove(name)
                         if (name in powerAction) sawDown += name
                     } else scheduleProbe(name, PROBE_MS)
@@ -402,6 +422,103 @@ class Remote(context: Context, private val store: StreamerStore) {
         }
     }
 
+    /** Until when (ms) each streamer blinks for Identify, as far as this phone knows. */
+    val identifying = mutableStateMapOf<String, Long>()
+
+    /** Identify: [name] blinks its green light (and shows its name on an HDMI screen) for 30 s; [on] false stops it. */
+    fun identify(name: String, on: Boolean) =
+        post(name, "/identify", JSONObject().put("seconds", if (on) IDENTIFY_SECONDS else 0)) {
+            if (on) identifying[name] = System.currentTimeMillis() + IDENTIFY_SECONDS * 1000L else identifying.remove(name)
+        }
+
+    /** Renames [old] to [new]; this phone's pairing and rows follow the name. */
+    fun rename(old: String, new: String) = post(old, "/name", JSONObject().put("name", new)) {
+        store.rename(old, new)
+        online.remove(old)?.let { online[new] = it.copy(name = new) }
+        nameOf.entries.filter { it.value == old }.forEach { it.setValue(new) }
+        if (selected == old) selected = new
+        if (player == old) player = null
+        refresh(new)
+    }
+
+    /** Media servers added to the selected streamer by address. */
+    val libraries = mutableStateListOf<AddedLibrary>()
+
+    fun loadLibraries(name: String) = get(name, "/libraries") { body ->
+        val arr = JSONObject(body).optJSONArray("libraries") ?: JSONArray()
+        libraries.clear()
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            if (o.optBoolean("added")) libraries += AddedLibrary(
+                o.optString("name").ifEmpty { hostOf(o.optString("location")) }, o.optString("location"), o.optBoolean("offline"))
+        }
+    }
+
+    /** Adds a media server by host name, address or URL; the streamer says why if it finds none. */
+    fun addLibrary(name: String, host: String) {
+        val o = online[name] ?: return
+        say(name, ""); busy = true
+        io.execute {
+            val (rc, body) = call(o, "POST", "/libraries/add", JSONObject().put("host", host.trim()).toString())
+            main.post {
+                busy = false
+                when (rc) {
+                    200 -> loadLibraries(name)
+                    400 -> say(name, runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
+                        .replaceFirstChar { it.uppercase() }.ifEmpty { "No library found there" })
+                    else -> failed(name, rc)
+                }
+            }
+        }
+    }
+
+    fun removeLibrary(name: String, location: String) =
+        post(name, "/libraries/remove", JSONObject().put("location", location)) { loadLibraries(name) }
+
+    /** The streamer being factory reset from this phone (its screen shows until it has gone), or null. */
+    var resetting by mutableStateOf<String?>(null)
+
+    /**
+     * Factory reset: [typed] must be [name]. Once the streamer has started it, this phone forgets
+     * everything about it: its row, pairing, pinned CA, and the lists it saved from the streamer's own
+     * media server (Qobuz). The streamer comes back as "mucstreamer", waiting for Bluetooth setup.
+     */
+    fun factoryReset(name: String, typed: String) {
+        val o = online[name] ?: return
+        say(name, ""); busy = true
+        io.execute {
+            // Its own media servers, to drop the lists saved from them.
+            val own = runCatching {
+                val (rc, body) = call(o, "GET", "/music")
+                val libs = if (rc == 200) JSONObject(body).optJSONArray("libraries") else null
+                (0 until (libs?.length() ?: 0)).mapNotNull { i ->
+                    libs!!.getJSONObject(i).takeIf { it.optBoolean("local") }?.optString("udn")?.ifEmpty { null }
+                }
+            }.getOrDefault(emptyList())
+            val (rc, body) = call(o, "POST", "/factory-reset", JSONObject().put("name", typed.trim()).toString())
+            if (rc == 202) own.forEach { ListStore.forget("$it|") }
+            main.post {
+                busy = false
+                if (rc == 202) {
+                    store.forgetAll(name)
+                    online.remove(name)
+                    identifying.remove(name)
+                    if (player == name) player = null
+                    selected = null
+                    resetting = name
+                    main.postDelayed({ if (resetting == name) resetting = null }, RESET_SCREEN_MS)
+                } else {
+                    val why = runCatching { JSONObject(body).optString("error") }.getOrNull().orEmpty()
+                    if (rc in listOf(400, 409, 500) && why.isNotEmpty()) say(name, why.replaceFirstChar { it.uppercase() })
+                    else failed(name, rc)
+                }
+            }
+        }
+    }
+
+    /** Ends a factory reset that the web settings asked for. */
+    fun denyReset(name: String) = post(name, "/factory-reset/deny", JSONObject()) { refresh(name) }
+
     fun loadNetworks(name: String) = get(name, "/wifi") { body ->
         val arr = JSONObject(body).optJSONArray("networks") ?: JSONArray()
         networks.clear()
@@ -587,7 +704,10 @@ class Remote(context: Context, private val store: StreamerStore) {
         say(name, when (rc) {
             401 -> "Not paired"
             -2 -> "This isn't the streamer you paired with"
-            else -> "Couldn't reach $name"
+            // An older streamer doesn't know the route (factory reset, identify, rename, libraries).
+            404 -> "Update $name first: its software can't do this yet"
+            -1 -> "Couldn't reach $name"
+            else -> "$name couldn't do it (error $rc)"
         })
         if (rc == 401) online[name]?.let { online[name] = it.copy(paired = false) }
     }
@@ -674,6 +794,10 @@ class Remote(context: Context, private val store: StreamerStore) {
         private const val POWER_POLL_MS = 2_000L
         private const val POWER_WATCH_MS = 90_000L
         private const val ALIAS = "phone"
+        /** How long the "Resetting" screen shows after a factory reset started. */
+        private const val RESET_SCREEN_MS = 20_000L
+        /** The host of a description URL, for a library with no name yet (offline). */
+        fun hostOf(location: String) = runCatching { URL(location).host }.getOrNull()?.ifEmpty { null } ?: location
         fun sha256(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
         private fun parse(der: ByteArray) =
             CertificateFactory.getInstance("X.509").generateCertificate(der.inputStream()) as X509Certificate
