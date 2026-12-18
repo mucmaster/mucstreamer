@@ -1,4 +1,4 @@
-mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
+mucstreamer (1.33.0-1) trixie; urgency=medium
 
   * Qobuz Connect removed (user decision): casting from the Qobuz app through
     qobuz-proxy is gone; Qobuz plays through the app's own Qobuz sign-in
@@ -35,12 +35,13 @@ mucstreamer (1.32.1-1) UNRELEASED; urgency=medium
     the queue to another streamer), done on the streamer instead of over
     UPnP by the client (mucstream_player.py). A new kind of paired client,
     "assistant" (`sudo mucstream-pair --assistant`, or POST /pair/code with
-    role assistant), may use only the player, library, status and Qobuz
-    Connect, and gets 403 for Wi-Fi, pairing, updates and power. Documented
+    role assistant), may use only the player, library and status, and
+    gets 403 for Wi-Fi, pairing, updates and power. Documented
     in docs/developer-guide.md with an OpenAPI description
     (docs/control-api.yaml); tools/mucstream-mcp (not packaged) offers the
     streamers to an AI over MCP.
- -- MUCstreamer <faqenright@gmail.com>  Wed, 16 Dec 2026 15:55:00 -0800
+
+ -- MUCstreamer <faqenright@gmail.com>  Thu, 17 Dec 2026 16:55:00 -0800
 
 mucstreamer (1.32.0-1) trixie; urgency=medium
 
