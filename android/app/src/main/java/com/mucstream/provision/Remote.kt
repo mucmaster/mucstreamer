@@ -200,7 +200,9 @@ class Remote(context: Context, private val store: StreamerStore) {
                 val (rc, _) = call(o, "GET", "/status")
                 main.post {
                     if (name !in pendingGone) return@post   // found again meanwhile
-                    if (rc == -1) {
+                    // -2: something else answers at that address now (another streamer took it, or this one was
+                    // factory reset and came back as mucstreamer): the one we knew is gone.
+                    if (rc == -1 || rc == -2) {
                         pendingGone.remove(name); online.remove(name)
                         if (name in powerAction) sawDown += name
                     } else scheduleProbe(name, PROBE_MS)
