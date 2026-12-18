@@ -68,7 +68,9 @@ within a few metres of it.
 
 1. **Power the streamer on** and wait about a minute.
 2. **Open the app and tap Search.** The first time, Android asks for Nearby devices: allow it.
-3. **Tap the streamer** under STREAMERS NEARBY (marked Bluetooth). The phone links to it.
+3. **Tap New streamer** under STREAMERS NEARBY (marked Bluetooth). Every streamer in Bluetooth setup is
+   listed as New streamer until the phone links to it; then its name shows (**mucstreamer** after a factory
+   reset).
 4. **Check it is the right one: tap IDENTIFY.** That streamer's green light blinks fast for 30 seconds,
    and a screen on its HDMI port shows its name. **STOP** ends it sooner. Useful when two new streamers
    are both called mucstreamer.

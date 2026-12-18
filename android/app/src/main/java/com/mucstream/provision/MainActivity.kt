@@ -1513,7 +1513,7 @@ private fun ResettingScreen(p: Provisioner, name: String) {
         ) {
             CircularProgressIndicator(color = LogoRed, strokeWidth = 2.dp, modifier = Modifier.size(56.dp))
             Text("Resetting $name", style = Body.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold))
-            Text("It comes back as mucstreamer, ready for setup.", style = Body.copy(color = Muted, fontSize = 14.sp), textAlign = TextAlign.Center)
+            Text("It comes back as New streamer under Streamers nearby, ready for setup.", style = Body.copy(color = Muted, fontSize = 14.sp), textAlign = TextAlign.Center)
         }
         SecondaryButton("Done") { done() }
     }
