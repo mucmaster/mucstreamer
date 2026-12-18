@@ -25,6 +25,7 @@ import time
 from dbus_next import BusType, DBusError, Variant
 
 import mucstream_ca as ca  # installed alongside this script
+import mucstream_identify as identify
 from dbus_next.aio import MessageBus
 from dbus_next.constants import PropertyAccess
 from dbus_next.service import ServiceInterface, dbus_property, method
@@ -40,15 +41,16 @@ PROFILE_PREFIX = "mucstream-"
 ADV_MIN_MS, ADV_MAX_MS = 100, 150  # fast advertising so phones find us quickly
 MANUFACTURER_ID = 0xFFFF  # "no company" ID, reserved for testing / internal use
 PIN_KEY_PREFIX = b"mucstream-provision-pin:"
+HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")   # as mucstream_settings.set_name
 MAX_PIN_FAILURES = 5     # wrong PINs in a row before a lockout
 LOCKOUT_SECONDS = 60
 
 SERVICE_UUID = "8f1d0001-6c2b-4c9e-9a3f-6d7563737472"
 NETWORKS_UUID = "8f1d0002-6c2b-4c9e-9a3f-6d7563737472"  # read: JSON array of SSIDs
-CREDS_UUID = "8f1d0003-6c2b-4c9e-9a3f-6d7563737472"     # write: {"ssid":..,"password":..}
+CREDS_UUID = "8f1d0003-6c2b-4c9e-9a3f-6d7563737472"     # write: {"ssid":..,"password":..,"pin":..,"name"?:..}
 STATUS_UUID = "8f1d0004-6c2b-4c9e-9a3f-6d7563737472"    # read/notify: status text
 NAME_UUID = "8f1d0005-6c2b-4c9e-9a3f-6d7563737472"      # read: the streamer's hostname
-COMMAND_UUID = "8f1d0006-6c2b-4c9e-9a3f-6d7563737472"   # write: {"cmd":"shutdown","pin":..}
+COMMAND_UUID = "8f1d0006-6c2b-4c9e-9a3f-6d7563737472"   # write: {"cmd":"shutdown"|"identify","pin":..,"seconds"?:..}
 CA_UUID = "8f1d0007-6c2b-4c9e-9a3f-6d7563737472"        # read: sha256 of this streamer's CA certificate, hex
 
 BLUEZ = "org.bluez"
@@ -470,6 +472,7 @@ class Provisioner:
             msg = json.loads(raw.decode())
             ssid, password = str(msg["ssid"]), str(msg["password"])
             pin = str(msg.get("pin", ""))
+            name = str(msg.get("name") or "").strip().lower()
         except (ValueError, KeyError, TypeError, AttributeError):
             log.warning("credentials payload is not valid JSON")
             self.set_status("failed: bad request from app")
@@ -488,10 +491,13 @@ class Provisioner:
         if not (8 <= len(password) <= 63 or re.fullmatch(r"[0-9a-fA-F]{64}", password)):
             self.set_status("failed: password must be 8-63 characters")
             return
+        if name and not HOST_RE.match(name):
+            self.set_status("failed: the name must be letters, digits and hyphens")
+            return
         if self.busy:
             raise DBusError("org.bluez.Error.InProgress", "already connecting")
         self.busy = True
-        asyncio.get_running_loop().create_task(self.connect(ssid, password))
+        asyncio.get_running_loop().create_task(self.connect(ssid, password, name))
 
     def check_pin(self, pin):
         if time.monotonic() < self.locked_until:
@@ -514,6 +520,10 @@ class Provisioner:
         except (ValueError, KeyError, TypeError, AttributeError):
             raise DBusError("org.bluez.Error.InvalidValueLength", "bad command")
         self.check_pin(pin)
+        if cmd == "identify":   # blink, so the person knows which box this is
+            identify.start(msg.get("seconds", identify.SECONDS))
+            log.info("identify from the app")
+            return
         if cmd != "shutdown":
             raise DBusError("org.bluez.Error.NotSupported", "unknown command")
         log.info("shutdown requested from the app")
@@ -527,8 +537,27 @@ class Provisioner:
         if rc != 0:
             log.error("poweroff failed: %s", err.strip())
 
-    async def connect(self, ssid, password):
+    async def rename(self, name):
+        """The name chosen in the app, before joining Wi-Fi: the network then hears the new name
+        (DHCP, .local) from the start."""
+        if not name or name == socket.gethostname():
+            return True
+        import mucstream_settings   # heavier imports; only needed here
+        try:
+            await asyncio.get_running_loop().run_in_executor(None, mucstream_settings.set_name, name)
+        except Exception as e:   # keeps the old name; the app says so and the person tries again
+            log.warning("could not rename to %s: %s", name, e)
+            return False
+        log.info("renamed to %s", name)
+        self.name.set_value(name.encode()[:MAX_VALUE])
+        return True
+
+    async def connect(self, ssid, password, name=""):
         self.set_status("connecting: " + ssid)
+        if not await self.rename(name):
+            self.busy = False
+            self.set_status("failed: could not take the name " + name)
+            return
         try:
             ok, err = await try_connect(self.ifname, ssid, password)
         finally:

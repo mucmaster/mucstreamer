@@ -197,6 +197,7 @@ fun App(p: Provisioner) {
 
     when {
         p.shuttingDown -> ShutdownScreen(p)
+        p.remote.resetting != null -> ResettingScreen(p, p.remote.resetting!!)
         p.remote.selected != null && p.phase != Phase.Ready && p.phase != Phase.Connecting ->
             ControlScreen(p, p.remote.selected!!)
         p.remote.player != null && p.phase != Phase.Ready && p.phase != Phase.Connecting -> {
@@ -624,6 +625,9 @@ private fun NetworkScreen(p: Provisioner) {
     var pin by rememberSaveable { mutableStateOf(p.pin) }
     var expanded by remember { mutableStateOf(false) }
     var showPassword by remember { mutableStateOf(false) }
+    // The streamer's name, chosen here: it takes it before joining Wi-Fi.
+    var name by rememberSaveable(p.deviceName) { mutableStateOf(p.deviceName) }
+    val nameWarning = nameProblem(name, p.deviceName, p.store.streamers.map { it.name } + p.remote.online.keys)
     val busy = p.deviceStatus.startsWith("connecting")
 
     BackHandler { p.disconnect() }
@@ -649,9 +653,15 @@ private fun NetworkScreen(p: Provisioner) {
                 Modifier.padding(horizontal = 16.dp, vertical = 14.dp).fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Dot(); Text("Bluetooth link to ${p.deviceName}", style = Body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Dot(if (p.identifying) Live else Brass)
+                    Text("Bluetooth link to ${p.deviceName}", style = Body.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                // Identify: the streamer blinks its green light, so the person knows which box this is.
+                Text(if (p.identifying) "STOP" else "IDENTIFY", style = Caps.copy(color = if (p.identifying) Live else Brass),
+                    modifier = Modifier.clickable(enabled = pin.length == 6) { p.identify(pin) }
+                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp))
             }
         }
 
@@ -659,7 +669,16 @@ private fun NetworkScreen(p: Provisioner) {
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 28.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Text("Join a Wi-Fi network", style = Body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("NAME", style = Caps)
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it.lowercase().filter { c -> !c.isWhitespace() }.take(63) },
+                    singleLine = true, textStyle = Body.copy(fontSize = 16.sp),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                    shape = Shape, colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                )
+                nameWarning?.let { Text(it, style = Body.copy(color = Caution, fontSize = 13.sp)) }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("NETWORK", style = Caps)
@@ -730,11 +749,21 @@ private fun NetworkScreen(p: Provisioner) {
 
         PrimaryButton(
             if (busy) "Connecting…" else "Connect streamer",
-            enabled = !busy && ssid.isNotEmpty() && password.length >= 8 && pin.length == 6,
+            enabled = !busy && ssid.isNotEmpty() && password.length >= 8 && pin.length == 6 && nameWarning == null,
         ) {
             showPassword = false
-            p.sendCredentials(ssid, password, pin)
+            p.sendCredentials(ssid, password, pin, name)
         }
+    }
+}
+
+/** Why [name] can't be a streamer's name, or null if it can: a valid hostname not used by another of [taken]. */
+internal fun nameProblem(name: String, current: String, taken: Collection<String>): String? {
+    val n = name.trim().lowercase()
+    return when {
+        !STREAMER_NAME.matches(n) -> "Letters, digits and hyphens"
+        n != current && n in taken -> "$n is already in My streamers"
+        else -> null
     }
 }
 
@@ -900,11 +929,15 @@ private fun ControlScreen(p: Provisioner, name: String) {
     var newPassword by rememberSaveable { mutableStateOf("") }
     var ssidMenu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<Phone?>(null) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
+    var addingLibrary by rememberSaveable { mutableStateOf(false) }
+    var resetOpen by rememberSaveable { mutableStateOf(false) }
     val close = { r.selected = null; code = ""; wifiOpen = false }
+    if (resetOpen && o?.paired == true) { ResetScreen(p, name, onClose = { resetOpen = false }); return }
     BackHandler { close() }
 
     androidx.compose.runtime.LaunchedEffect(name, o?.paired) {
-        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadUpdates(name) }
+        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadUpdates(name); r.loadLibraries(name) }
     }
     // Keep the status live while this page is open (e.g. services coming
     // back after a restart).
@@ -957,10 +990,22 @@ private fun ControlScreen(p: Provisioner, name: String) {
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 28.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Text(name, style = Body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
+            val st = o?.status
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(name, style = Body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (o?.paired == true) {
+                    // Blinking: as the streamer reports it (another phone may have started it), or as this phone asked.
+                    val now = System.currentTimeMillis()
+                    val blinking = (st?.optLong("identify") ?: 0L) * 1000 > now || (r.identifying[name] ?: 0L) > now
+                    Text(if (blinking) "STOP" else "IDENTIFY", style = Caps.copy(color = Brass),
+                        modifier = Modifier.clickable(enabled = !r.busy) { r.identify(name, !blinking) }.padding(8.dp))
+                    Text("RENAME", style = Caps.copy(color = Brass),
+                        modifier = Modifier.clickable(enabled = !r.busy) { renaming = true }.padding(8.dp))
+                }
+            }
 
             // Status
-            val st = o?.status
             Panel {
                 Column {
                     InfoRow(
@@ -1116,6 +1161,32 @@ private fun ControlScreen(p: Provisioner, name: String) {
                     }
                 }
 
+                // Media servers the streamer was given by address (ones it finds by itself need nothing).
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text("LIBRARIES", style = Caps)
+                        TextButton(onClick = { addingLibrary = true }, enabled = !r.busy) { Text("ADD", style = Caps.copy(color = Brass)) }
+                    }
+                    if (r.libraries.isNotEmpty()) Panel {
+                        Column {
+                            r.libraries.forEachIndexed { i, lib ->
+                                if (i > 0) Divider()
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Box(Modifier.size(8.dp).background(if (lib.offline) LineStrong else Live, CircleShape))
+                                        Text(lib.name, style = Body.copy(fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    TextButton(onClick = { r.removeLibrary(name, lib.location) }, enabled = !r.busy) { Text("REMOVE", style = Caps) }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Phones
                 if (r.phones.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
@@ -1155,8 +1226,82 @@ private fun ControlScreen(p: Provisioner, name: String) {
             }
             else -> {}
         }
-        Text("GUIDE", style = Caps, modifier = Modifier.align(Alignment.CenterHorizontally)
-            .clickable { guide = true }.padding(horizontal = 16.dp, vertical = 14.dp))
+        Row(Modifier.align(Alignment.CenterHorizontally)) {
+            Text("GUIDE", style = Caps, modifier = Modifier.clickable { guide = true }.padding(horizontal = 16.dp, vertical = 14.dp))
+            if (o?.paired == true) Text("FACTORY RESET", style = Caps.copy(color = LogoRed),
+                modifier = Modifier.clickable(enabled = !r.busy) { resetOpen = true }.padding(horizontal = 16.dp, vertical = 14.dp))
+        }
+    }
+
+    if (renaming) {
+        var newName by rememberSaveable { mutableStateOf(name) }
+        val taken = p.store.streamers.map { it.name } + r.online.keys
+        val problem = if (newName == name) null else nameProblem(newName, name, taken)
+        AlertDialog(
+            onDismissRequest = { renaming = false },
+            containerColor = Surface, shape = Shape,
+            title = { Text("Rename $name", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newName, onValueChange = { newName = it.lowercase().filterNot(Char::isWhitespace).take(63) },
+                        singleLine = true, textStyle = Body.copy(fontSize = 16.sp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                        shape = Shape, colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                    )
+                    problem?.let { Text(it, style = Body.copy(color = Caution, fontSize = 13.sp)) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { r.rename(name, newName.trim()); renaming = false },
+                    enabled = problem == null && newName != name && !r.busy) { Text("RENAME", style = Caps.copy(color = Brass)) }
+            },
+            dismissButton = { TextButton(onClick = { renaming = false }) { Text("CANCEL", style = Caps) } },
+        )
+    }
+
+    if (addingLibrary) {
+        var host by rememberSaveable { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { addingLibrary = false },
+            containerColor = Surface, shape = Shape,
+            title = { Text("Add a library", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },
+            text = {
+                OutlinedTextField(
+                    value = host, onValueChange = { host = it.trim() }, singleLine = true,
+                    placeholder = { Text("Address of the media server", style = Body.copy(color = Muted)) },
+                    textStyle = TextStyle(fontFamily = Mono, fontSize = 15.sp, color = Ink),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                    shape = Shape, colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { r.addLibrary(name, host); addingLibrary = false },
+                    enabled = host.isNotEmpty() && !r.busy) { Text("ADD", style = Caps.copy(color = Brass)) }
+            },
+            dismissButton = { TextButton(onClick = { addingLibrary = false }) { Text("CANCEL", style = Caps) } },
+        )
+    }
+
+    // A factory reset asked for in the web settings: the PIN to type there, or DENY.
+    var dismissedResets by remember { mutableStateOf(setOf<String>()) }
+    ResetAsk.parse(o?.status)?.takeIf { it.pin !in dismissedResets }?.let { a ->
+        AlertDialog(
+            onDismissRequest = { dismissedResets = dismissedResets + a.pin },
+            containerColor = Surface, shape = Shape,
+            title = { Text("Factory reset $name?", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(a.pin, style = TextStyle(fontFamily = Mono, fontSize = 32.sp, letterSpacing = 4.sp, color = LogoRed))
+                    Text(listOf(a.browser, a.address).filter { it.isNotEmpty() }.joinToString("  ·  "),
+                        style = Body.copy(color = Muted, fontSize = 14.sp))
+                }
+            },
+            confirmButton = { TextButton(onClick = { dismissedResets = dismissedResets + a.pin }) { Text("DONE", style = Caps) } },
+            dismissButton = {
+                TextButton(onClick = { r.denyReset(name); dismissedResets = dismissedResets + a.pin }) { Text("DENY", style = Caps.copy(color = Brass)) }
+            },
+        )
     }
 
     if (confirm) ConfirmShutdown(name, onDismiss = { confirm = false }) {
@@ -1289,6 +1434,85 @@ private fun ConfirmShutdown(name: String, onDismiss: () -> Unit, onConfirm: () -
             TextButton(onClick = onDismiss) { Text("CANCEL", style = Caps) }
         },
     )
+}
+
+/** What a factory reset clears and keeps (the same lists as the web settings). */
+private val RESET_CLEARS = listOf(
+    "Phones, browsers and their keys", "Wi-Fi", "Qobuz sign-in", "Libraries added by address",
+    "Settings and update choices", "Name (back to mucstreamer)", "SSH keys",
+)
+private val RESET_KEEPS = listOf("Installed software", "Country and time zone", "Sound card", "Ethernet")
+
+@Composable
+private fun ResetScreen(p: Provisioner, name: String, onClose: () -> Unit) {
+    val r = p.remote
+    var typed by rememberSaveable { mutableStateOf("") }
+    BackHandler { onClose() }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = Surface, unfocusedContainerColor = Surface,
+        focusedBorderColor = LogoRed, unfocusedBorderColor = Line,
+        focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = LogoRed,
+    )
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 24.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Back" }) {
+                Chevron(color = Ink, back = true)
+            }
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text("Factory reset $name", style = Body.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("CLEARS", style = Caps)
+                Panel { Column { RESET_CLEARS.forEachIndexed { i, t -> if (i > 0) Divider(); InfoRow(t, "", dot = LogoRed) } } }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("KEEPS", style = Caps)
+                Panel { Column { RESET_KEEPS.forEachIndexed { i, t -> if (i > 0) Divider(); InfoRow(t, "", dot = Live) } } }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("TYPE $name".uppercase(), style = Caps)
+                OutlinedTextField(
+                    value = typed, onValueChange = { typed = it.trim() }, singleLine = true,
+                    textStyle = TextStyle(fontFamily = Mono, fontSize = 16.sp, color = Ink),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                    shape = Shape, colors = fieldColors, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Message(r.messageFor(name))
+        }
+        val match = typed == name
+        Button(
+            onClick = { r.factoryReset(name, typed) }, enabled = match && !r.busy,
+            modifier = Modifier.fillMaxWidth().height(52.dp), shape = Shape,
+            colors = ButtonDefaults.buttonColors(containerColor = LogoRed, contentColor = Ink,
+                disabledContainerColor = Surface, disabledContentColor = Muted),
+        ) { Text("Reset $name", style = Body.copy(fontWeight = FontWeight.SemiBold, color = if (match) Ink else Muted)) }
+    }
+}
+
+@Composable
+private fun ResettingScreen(p: Provisioner, name: String) {
+    val done = { p.remote.resetting = null }
+    BackHandler { done() }
+    Column(
+        Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 40.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(40.dp),
+    ) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Logo(large = true, subtitle = false) }
+        Column(
+            Modifier.weight(1f).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+        ) {
+            CircularProgressIndicator(color = LogoRed, strokeWidth = 2.dp, modifier = Modifier.size(56.dp))
+            Text("Resetting $name", style = Body.copy(fontSize = 24.sp, fontWeight = FontWeight.SemiBold))
+            Text("It comes back as mucstreamer, ready for setup.", style = Body.copy(color = Muted, fontSize = 14.sp), textAlign = TextAlign.Center)
+        }
+        SecondaryButton("Done") { done() }
+    }
 }
 
 @Composable

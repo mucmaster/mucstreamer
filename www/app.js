@@ -258,8 +258,35 @@ pages.access = async () => {
         try { await api("/api/certs/renew", {}); render(); } catch (x) { fail(e, x); }
       }, root.renewDue ? "primary" : ""))));
   }
-  page("Access", devices, e, h2("Certificates"), card(...certRows), h2("Renewal"), card(...renewRows));
+  page("Access", devices, e, h2("SSH"), await sshCard(), h2("Certificates"), card(...certRows), h2("Renewal"), card(...renewRows));
 };
+
+const hostName = () => { const h = document.getElementById("host").textContent; return h ? h + ".local" : location.hostname; };
+
+// SSH keys for the streamer's login (mucstream_sshkeys.py). A factory reset removes them all; this brings SSH back.
+async function sshCard() {
+  const e = err();
+  const box = el("div", {class: "card"});
+  const key = el("textarea", {rows: 3, spellcheck: "false", placeholder: "ssh-ed25519 AAAA… you@computer"});
+  const add = el("button", {class: "primary"}, "Add key");
+  async function fill(s) {
+    box.replaceChildren(
+      row("Log in", el("span", {class: "mono"}, s.login ? `ssh ${s.login}@${hostName()}` : "–"),
+        s.running ? null : el("div", {class: "muted"}, "SSH is off")),
+      ...s.keys.map((k) => el("div", {class: "row"},
+        el("span", {class: "v"}, k.comment || k.type, el("div", {class: "fp"}, k.fingerprint)),
+        el("span", {class: "end"}, confirmButton("Remove", async () => {
+          try { fill(await api("/api/ssh/remove", {fingerprint: k.fingerprint})); } catch (x) { fail(e, x); }
+        })))),
+      el("div", {class: "row"}, el("span", {class: "inline phrases"}, key, add)), e);
+  }
+  add.addEventListener("click", busy(add, async () => {
+    e.textContent = "";
+    try { fill(await api("/api/ssh/add", {key: key.value})); key.value = ""; } catch (x) { fail(e, x); }
+  }));
+  fill(await api("/api/ssh"));
+  return box;
+}
 
 pages.network = async () => {
   const n = await api("/api/network");
@@ -355,9 +382,43 @@ pages.system = async () => {
   page("System", card(el("div", {class: "row"}, el("span", {class: "v"}, "Streamer"), el("span", {class: "end"},
       confirmButton("Restart", async () => { await api("/api/power", {action: "restart"}); }, "primary"),
       confirmButton("Shut down", async () => { await api("/api/power", {action: "shutdown"}); })))),
-    e, h2("Logs"), card(el("div", {class: "row"}, el("span", {class: "inline"}, unit, refresh)), pre));
+    e, h2("Logs"), card(el("div", {class: "row"}, el("span", {class: "inline"}, unit, refresh)), pre),
+    h2("Factory reset"), resetCard());
   await load();
 };
+
+// Factory reset (mucstream_reset.py): this browser asks, the paired phone's app shows a PIN, it is typed here.
+const RESET_CLEARS = ["Paired phones and browsers", "Certificates and keys", "Qobuz sign-in", "Wi-Fi networks",
+  "Libraries and catalogue", "Display and update settings", "SSH host keys and SSH access", "Name, back to mucstreamer"];
+function resetCard() {
+  const e = err();
+  const box = el("div", {class: "card"});
+  const ask = confirmButton("Factory reset", async () => {
+    e.textContent = "";
+    try { await api("/api/reset/request", {}); askPin(); } catch (x) { fail(e, x); }
+  });
+  function start() {
+    box.replaceChildren(
+      ...RESET_CLEARS.map((t) => row(t, "Clears")),
+      row("Software, country and time zone", "Keeps"),
+      el("div", {class: "row"}, el("span", {class: "v"}), el("span", {class: "end"}, ask)), e);
+  }
+  function askPin() {
+    const pin = el("input", {inputmode: "numeric", maxlength: 6, autocomplete: "off", class: "mono"});
+    const go = el("button", {class: "danger"}, "Reset");
+    go.addEventListener("click", busy(go, async () => {
+      e.textContent = "";
+      try {
+        await api("/api/reset/confirm", {pin: pin.value.replace(/\D/g, "")});
+        box.replaceChildren(row("Resetting", "The streamer restarts as mucstreamer and waits for setup in the app."));
+      } catch (x) { fail(e, x); }
+    }));
+    box.replaceChildren(row("PIN from the app", el("span", {class: "inline"}, pin, go)), e);
+    pin.focus();
+  }
+  start();
+  return box;
+}
 
 // ------------------------------------------------------------------- router
 async function render() {

@@ -75,6 +75,32 @@ class StreamerStore(context: Context) {
         save()
     }
 
+    /**
+     * Forgets everything this phone keeps about the streamer called [name] (its rows, certificate,
+     * pinned CA and pending pairing), as after a factory reset. Wi-Fi passwords belong to the
+     * networks, not the streamer, so they stay.
+     */
+    fun forgetAll(name: String) {
+        forgetCredentials(name)
+        prefs.edit().remove("pin-ca:$name").remove("pending:$name").apply()
+        streamers.removeAll { it.name == name }
+        save()
+    }
+
+    /** The streamer [old] is now called [new]: its rows and its pairing follow the name. */
+    fun rename(old: String, new: String) {
+        if (old == new) return
+        val e = prefs.edit()
+        for (k in listOf("cert", "ca", "pin-ca")) {
+            prefs.getString("$k:$old", null)?.let { e.putString("$k:$new", it) }
+            e.remove("$k:$old")
+        }
+        if (prefs.contains("pending:$old")) e.putBoolean("pending:$new", prefs.getBoolean("pending:$old", false))
+        e.remove("pending:$old").apply()
+        for (i in streamers.indices) if (streamers[i].name == old) streamers[i] = streamers[i].copy(name = new)
+        save()
+    }
+
     private fun load(): List<Streamer> = runCatching {
         val arr = JSONArray(prefs.getString("list", "[]"))
         List(arr.length()) {

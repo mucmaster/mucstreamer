@@ -41,6 +41,12 @@ object Uuids {
 
 enum class Phase { Idle, Scanning, Connecting, Ready, Disconnected }
 
+/** Seconds a streamer blinks for one tap of Identify. */
+internal const val IDENTIFY_SECONDS = 30
+
+/** A valid streamer name (hostname), as the streamer checks it. */
+internal val STREAMER_NAME = Regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+
 /** Label for a streamer this phone has not set up yet, until it reports its hostname. */
 private const val UNKNOWN_NAME = "New streamer"
 
@@ -206,20 +212,41 @@ class Provisioner(context: Context) {
         devices.removeAll { it.address == connectedAddress }
         disconnect()
         joinedSsid = null
+        requestedName = ""
+        identifying = false
         shuttingDown = false
         deviceStatus = ""
         message = ""
         phase = Phase.Idle
     }
 
-    fun sendCredentials(ssid: String, password: String, pin: String) {
+    /** The name chosen in setup, sent with the Wi-Fi password; the streamer takes it before it joins. */
+    private var requestedName = ""
+
+    fun sendCredentials(ssid: String, password: String, pin: String, name: String = deviceName) {
         lastSentSsid = ssid
         lastPin = pin
         lastPassword = password
+        requestedName = name.trim().lowercase()
         val payload = JSONObject().put("ssid", ssid).put("password", password).put("pin", pin)
             .put("pubkey", store.phonePublicKey())
-            .toString().toByteArray()
-        sendFramed(Uuids.CREDS, payload)
+        if (requestedName.isNotEmpty() && requestedName != deviceName) payload.put("name", requestedName)
+        sendFramed(Uuids.CREDS, payload.toString().toByteArray())
+    }
+
+    /** True while the streamer blinks (Identify), as far as this phone knows. */
+    var identifying by mutableStateOf(false); private set
+    private val identifyOff = Runnable { identifying = false }
+
+    /** Identify over Bluetooth: the streamer blinks its green light for 30 s ([on] false stops it). Needs the setup PIN. */
+    fun identify(pin: String, on: Boolean = !identifying) {
+        if (pin.isNotEmpty()) lastPin = pin
+        if (lastPin.isEmpty()) return
+        val payload = JSONObject().put("cmd", "identify").put("pin", lastPin).put("seconds", if (on) IDENTIFY_SECONDS else 0)
+        sendFramed(Uuids.COMMAND, payload.toString().toByteArray())
+        identifying = on
+        main.removeCallbacks(identifyOff)
+        if (on) main.postDelayed(identifyOff, IDENTIFY_SECONDS * 1000L)
     }
 
     /** Asks the streamer to power off. Needs the setup PIN. */
@@ -349,6 +376,12 @@ class Provisioner(context: Context) {
                 deviceStatus = value.decodeToString()
                 if (deviceStatus == "shutting down") shuttingDown = true
                 if (deviceStatus.startsWith("connected")) {
+                    // It took the name chosen in setup before joining: its CA pin and pairing follow the name.
+                    if (requestedName.isNotEmpty() && requestedName != deviceName && deviceName != UNKNOWN_NAME) {
+                        store.rename(deviceName, requestedName)
+                        deviceName = requestedName
+                    } else if (requestedName.isNotEmpty() && deviceName == UNKNOWN_NAME) deviceName = requestedName
+                    identifying = false
                     val joined = deviceStatus.removePrefix("connected").removePrefix(": ").ifEmpty { lastSentSsid }
                     // Setup is over: the streamer closes Bluetooth now.
                     devices.removeAll { it.address == connectedAddress }
@@ -363,6 +396,7 @@ class Provisioner(context: Context) {
                 }
                 message = when {
                     deviceStatus.startsWith("connected") -> ""
+                    deviceStatus.startsWith("failed") && "name" in deviceStatus -> "Couldn't use that name. Try another."
                     deviceStatus.startsWith("failed") -> "Couldn't join. Check the password."
                     deviceStatus.startsWith("connecting") -> ""
                     else -> message

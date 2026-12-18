@@ -70,6 +70,15 @@ object ListStore {
         }
     }
 
+    /** Deletes every saved list whose key starts with [prefix] (a server's udn and "|"). Blocking. */
+    fun forget(prefix: String) {
+        val files = dir?.listFiles() ?: return
+        for (f in files) {
+            val key = runCatching { JSONObject(f.readText()).optString("key") }.getOrNull() ?: continue
+            if (key.startsWith(prefix)) f.delete()
+        }
+    }
+
     /** Lists bigger than this aren't saved: one huge list (all 30,000 tracks) would push out all the others. */
     const val MAX_SAVED = 4L shl 20
 

@@ -64,6 +64,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 import mucstream_buildinfo
+import mucstream_identify as identify
 import mucstream_music as music
 import mucstream_netmon as netmon
 
@@ -1724,6 +1725,14 @@ class Screen:
         self.pg.display.flip()
         return time.monotonic() - t0
 
+    def show_identify(self, name, t):
+        """The app's Identify: the streamer's name, large, flashing with the green light."""
+        self.win.fill((0, 0, 0))
+        lit = int(t / 0.5) % 2 == 0
+        self.text(self.win, name, (W / 2, H / 2), name="inter_600.ttf", size=120, colour=BRASS if lit else INK,
+                  anchor="center")
+        self.present()
+
     def bits(self, phrase):
         if phrase not in self.bits_cache:
             self.bits_cache[phrase] = phrase_bits(phrase) or [0, 1]
@@ -1863,6 +1872,7 @@ class App:
         fps, fps_set = FPS_MAX, -1e9
         sampled, parts, idle_work = -1e9, [], 0.0
         idle_fps = IDLE_FPS_MAX if screen.gpu else 2
+        identifying = False
         while True:
             t = time.monotonic() - started
             for ev in pg.event.get():
@@ -1882,8 +1892,14 @@ class App:
                     phrase = self.phrases[self.phrase_i]
                 now = self.player.poll()
                 self.polled_at = polled
+                identifying = identify.until() > 0
                 if now.get("format"):
                     self.last_format = pretty_format(now["format"])
+            if identifying:   # over everything else while it lasts (two minutes at most)
+                screen.show_identify(socket.gethostname(), t)
+                bg_key = None
+                clock.tick(4)
+                continue
             playing = now["state"] == "play"
             self.health.running.set() if playing else self.health.running.clear()
             if now["state"] in ("play", "pause"):

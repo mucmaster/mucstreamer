@@ -121,7 +121,10 @@ class Assistant(unittest.TestCase):
     def test_assistants_cannot_reach_the_dangerous_routes(self):
         for route in (("POST", "/wifi"), ("POST", "/pair/code"), ("POST", "/phones/remove"), ("POST", "/shutdown"),
                       ("POST", "/reboot"), ("POST", "/updates"), ("POST", "/updates/run"), ("POST", "/qobuz"),
-                      ("GET", "/phones"), ("GET", "/net"), ("POST", "/service/restart")):
+                      ("GET", "/phones"), ("GET", "/net"), ("POST", "/service/restart"),
+                      ("POST", "/factory-reset"), ("POST", "/factory-reset/deny"), ("POST", "/name"),
+                      ("POST", "/identify"), ("GET", "/libraries"), ("POST", "/libraries/add"),
+                      ("POST", "/libraries/remove")):
             self.assertNotIn(route, control.ASSISTANT_ROUTES)
 
     def test_the_published_spec_matches(self):
