@@ -97,6 +97,7 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .ref h4 { font-size: .75rem; color: var(--muted); letter-spacing: .2em; text-transform: uppercase; font-weight: 600; margin: 1.4rem 0 .4rem; }
 .ref ol.steps { margin: 0; padding-left: 1.2rem; font-size: .95rem; }
 .ref ol.steps li { padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.ref hr.or { border: 0; border-top: 1px solid var(--brass); margin: .9rem 0 .2rem; }
 .ref ol.steps code { font-size: .85em; color: var(--muted); }
 .ref ol.steps a { display: inline; padding: 0; border: 0; color: var(--ink); text-decoration: underline; }
 @media (max-width: 640px) { nav.top { flex-wrap: wrap; gap: .5rem; } nav.top .links { gap: .9rem; flex-wrap: wrap; } nav.top .links a { font-size: .85rem; } }
