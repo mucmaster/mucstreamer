@@ -209,12 +209,13 @@ signed by that streamer's CA.
 2. With a one-time code (valid 5 minutes, five wrong tries burn it), typed
    under "Use a code instead". A paired phone makes one with ADD on its
    PHONES list (`POST /pair/code`); `sudo mucstream-pair` prints one too.
-3. Only while no phone is paired (first setup, or after every phone was
-   removed): within 3 minutes of the streamer coming online after power-on
+3. Only while no phone is paired and no browser signed in (first setup, or
+   after every one was removed): within 3 minutes of the streamer coming online after power-on
    (its control service starting; about a minute after power-on on a Pi 2),
    unplug the streamer, plug it back
-   in and tap Pair. Once a phone is paired this window stays shut, so a
-   restart doesn't let other devices on the network pair.
+   in and tap Pair. Once a phone is paired or a browser signed in this window
+   stays shut, so a restart doesn't let other devices on the network pair.
+   (`mucstream_control.first_pairing_open`.)
 
 `sudo mucstream-reset` makes a new CA and forgets every phone and browser.
 `sudo mucstream-reset --factory` (or FACTORY RESET in the app, or the web
@@ -238,7 +239,15 @@ phones get the PIN in `GET /status` (`signin`) and the app shows it on the
 streamer's page; `sudo mucstream-pair --browser` prints it. The right PIN
 sets a random token as an HttpOnly, Secure, SameSite=Strict cookie; the
 streamer keeps only its SHA-256, in `/var/lib/mucstream/browsers.json`. Five
-wrong PINs cancel a request. A browser unused for 30 days is dropped. The
+wrong PINs cancel a request. A browser unused for 30 days is dropped.
+
+With no Android phone, the first browser gets in without a PIN: in the same
+power-on window as the phones' no-code pairing (3 minutes), and only while no
+phone is paired and no browser signed in (`mucstream_browsers.claim`, checked
+under the sessions lock so two browsers can't both get in). Outside the
+window the request answers `unclaimed: true` and the page says to restart the
+streamer. Every later browser needs a PIN, and a phone needs a code (the web
+settings' Access page makes one). The
 page's own certificate comes from the streamer (`mucstream_webca.py`):
 browsers warn until its root is trusted, which is optional.
 

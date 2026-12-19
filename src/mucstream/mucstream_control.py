@@ -188,6 +188,13 @@ def pair_window_open():
     return since_start < PAIR_WINDOW and uptime() - since_start < BOOT_START
 
 
+def first_pairing_open():
+    """Pairing with no code: only in the power-on window, and only while nobody is in. Once a phone
+    is paired or a browser signed in (mucstream_browsers), others need a code; otherwise anyone on
+    the network could pair after any restart."""
+    return pair_window_open() and not ca.phones() and not browsers.browsers()
+
+
 def uptime():
     try:
         with open("/proc/uptime") as f:
@@ -534,13 +541,12 @@ class Handler(BaseHTTPRequestHandler):
                     log.info("pairing refused from %s: wrong or expired code", self.client_address[0])
                     return self.reply(403, {"error": "wrong or expired code"})
                 via = "code"
-            elif pair_window_open() and not ca.phones():
-                # First phone only: once one is paired, others need a code from it
-                # (otherwise anyone on the network could pair after any restart).
+            elif first_pairing_open():
                 via = "power-on"
-            elif ca.phones():
+            elif ca.phones() or browsers.browsers():
                 log.info("pairing refused from %s: already paired, no code", self.client_address[0])
-                return self.reply(403, {"error": "already paired: get a code from a paired phone", "paired": True})
+                return self.reply(403, {"error": "already paired: get a code from a paired phone or the web settings",
+                                        "paired": True})
             else:
                 log.info("pairing refused from %s: no code and the power-on window is closed", self.client_address[0])
                 return self.reply(403, {"error": "restart the streamer, then pair within 3 minutes", "paired": False})

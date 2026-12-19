@@ -11,6 +11,11 @@ A browser proves that the person at it holds a phone paired with this streamer:
   3. The person types the PIN in the browser. The streamer gives the browser a
      random token in a cookie and keeps only its SHA-256.
 
+A streamer nobody has claimed (no paired phone, no signed-in browser) lets the first
+browser in without a PIN, but only in the power-on window, the same rule as the app's
+no-code pairing (mucstream_control.pair_window_open). That is for people with no
+Android phone. Once anyone is in, every later browser needs a PIN.
+
 A browser unused for EXPIRE_SECONDS is dropped, cookie and row both. Five
 wrong PINs cancel a request. At most MAX_PENDING requests wait at once (the
 oldest goes), and one per network address.
@@ -131,13 +136,30 @@ def confirm(rid, pin):
             return None
         del reqs[str(rid)]
         _write(_requests_path(), reqs)
+    with _Lock(_sessions_path()):
+        return _new_session(_read(_sessions_path()), req["name"], now)
+
+
+def _new_session(data, name, now):
     token = secrets.token_urlsafe(32)
     sid = secrets.token_hex(8)
-    with _Lock(_sessions_path()):
-        data = _read(_sessions_path())
-        data[sid] = {"name": req["name"], "hash": _hash(token), "added": int(now), "seen": int(now)}
-        _write(_sessions_path(), data)
+    data[sid] = {"name": _clean_name(name), "hash": _hash(token), "added": int(now), "seen": int(now)}
+    _write(_sessions_path(), data)
     return token, sid
+
+
+def claim(name, phones_paired):
+    """The first browser on an unclaimed streamer: (token, session id), or None once anyone is in.
+    The caller checks the power-on window; the empty check is done under the lock, so two
+    browsers racing in the window can't both get in."""
+    if phones_paired:
+        return None
+    now = time.time()
+    with _Lock(_sessions_path()):
+        data = {k: v for k, v in _read(_sessions_path()).items() if not _expired(v, now)}
+        if data:
+            return None
+        return _new_session(data, name, now)
 
 
 def cancel_all_requests():

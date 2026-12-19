@@ -1,5 +1,6 @@
 "use strict";
 // Sign-in: ask for access, then type the PIN the MUC app shows on this streamer's page.
+// On a streamer nobody has claimed, the first browser gets straight in during the 3 minutes after power-on.
 const $ = (id) => document.getElementById(id);
 const ask = $("ask"), form = $("form"), err = $("err"), pin = $("pin");
 const ua = navigator.userAgent;
@@ -28,8 +29,10 @@ $("request").addEventListener("click", async (e) => {
   err.textContent = "";
   try {
     const r = await post("/api/signin/request", {name});
+    if (r.signedIn) return location.replace("/");
     request = r.request;
-    $("where").textContent = `MUC app · ${location.hostname.replace(/\.local$/, "")}`;
+    $("where").textContent = r.unclaimed ? "Restart the streamer, then request access within 3 minutes"
+      : `MUC app · ${location.hostname.replace(/\.local$/, "")}`;
     ask.hidden = true; form.hidden = false; pin.value = ""; pin.focus();
     expiry = setTimeout(() => back("PIN expired"), Math.max(1000, r.expires * 1000 - Date.now()));
   } catch (x) {

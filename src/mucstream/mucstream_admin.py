@@ -80,9 +80,18 @@ class Ops:
         return {"signedIn": True, "id": sid, "name": info.get("name", "")}
 
     def op_signin_request(self, a):
+        if self.ctl.pair_window_open():
+            res = browsers.claim(str(a.get("name", "")), bool(ca.phones()))
+            if res:
+                token, sid = res
+                log.info("first browser signed in without a PIN (power-on window) from %s (%s)",
+                         a.get("address", "?"), sid)
+                return {"token": token, "id": sid}
         rid, expires = browsers.request(str(a.get("name", "")), str(a.get("address", "")))
         log.info("browser sign-in requested from %s", a.get("address", "?"))
-        return {"request": rid, "expires": expires}
+        # Nobody can show a PIN yet (only `mucstream-pair --browser` over SSH): say how to get in.
+        unclaimed = not ca.phones() and not browsers.browsers()
+        return {"request": rid, "expires": expires, "unclaimed": unclaimed}
 
     def op_signin_confirm(self, a):
         res = browsers.confirm(str(a.get("request", "")), str(a.get("pin", "")).replace(" ", ""))

@@ -9,7 +9,9 @@ and holding its cookie (`muc`: HttpOnly, Secure, SameSite=Strict). Without one,
 only these are served:
     /signin, /static/*       the sign-in page
     /root.crt                the root, for anyone who wants no certificate warning
-    POST /api/signin/request {name} -> {request, expires}: the app shows a PIN
+    POST /api/signin/request {name} -> {request, expires, unclaimed}: the app shows a PIN;
+                             or {signedIn} with the cookie for the first browser on an
+                             unclaimed streamer in the power-on window (mucstream_browsers)
     POST /api/signin         {request, pin} -> sets the cookie
 
 The server certificate comes from mucstream_webca.py (throwaway root ->
@@ -341,6 +343,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(503, {"error": "the control service isn't running"})
         if not res.pop("ok", False):
             return self.send_json(400, {"error": res.get("error", "refused")})
+        if "token" in res:   # the first browser on an unclaimed streamer, in the power-on window
+            return self.send(200, b'{"ok":true,"signedIn":true}', headers={"Set-Cookie": session_cookie(res["token"])})
         return self.send_json(200, res)
 
     def signin(self, body):

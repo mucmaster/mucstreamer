@@ -60,6 +60,12 @@ class Browsers(unittest.TestCase):
             browsers.request(str(i), f"b{i}")
         self.assertEqual(len(browsers.pending()), browsers.MAX_PENDING)
 
+    def test_first_browser_claims_an_unclaimed_streamer(self):
+        self.assertIsNone(browsers.claim("Safari iOS", phones_paired=True))   # a phone owns it
+        token, sid = browsers.claim("Safari iOS", phones_paired=False)
+        self.assertEqual(browsers.check(token)[0], sid)
+        self.assertIsNone(browsers.claim("Someone else", phones_paired=False))   # only the first
+
     def test_unused_browser_expires(self):
         rid, _ = browsers.request("old", "a")
         token, sid = browsers.confirm(rid, browsers.pending()[0]["pin"])
@@ -104,6 +110,12 @@ class RootNames(unittest.TestCase):
 
 class Ctl:
     """The bits of mucstream_control the admin operations touch here."""
+    window = False   # the power-on window
+
+    @classmethod
+    def pair_window_open(cls):
+        return cls.window
+
     @staticmethod
     def new_pair_code():
         return "123456", time.time() + 300
@@ -131,6 +143,7 @@ class WebServer(unittest.TestCase):
         browsers.cancel_all_requests()
         web._enrol_times.clear()
         web.forget_auth()
+        Ctl.window = False
 
     def call(self, method, path, body=None, cookie=None, origin=True):
         ctx = ssl.create_default_context()
@@ -186,6 +199,25 @@ class WebServer(unittest.TestCase):
         self.assertEqual(r.status, 200)
         r, _ = self.call("GET", "/api/me", cookie=cookie)
         self.assertEqual(r.status, 401)
+
+    def test_first_browser_in_the_power_on_window(self):
+        saved = admin.ca.phones
+        admin.ca.phones = lambda: {}                             # no phone paired (other tests pair some)
+        self.addCleanup(setattr, admin.ca, "phones", saved)
+        r, data = self.call("POST", "/api/signin/request", {"name": "Safari iOS"})
+        self.assertTrue(json.loads(data)["unclaimed"])           # window shut: the page says restart
+        self.assertIsNone(r.getheader("Set-Cookie"))
+        Ctl.window = True
+        r, data = self.call("POST", "/api/signin/request", {"name": "Safari iOS"})
+        self.assertEqual((r.status, json.loads(data)), (200, {"ok": True, "signedIn": True}))
+        cookie = r.getheader("Set-Cookie").split(";")[0]
+        r, data = self.call("GET", "/api/me", cookie=cookie)
+        self.assertEqual((r.status, json.loads(data)["name"]), (200, "Safari iOS"))
+        r, data = self.call("POST", "/api/signin/request", {"name": "Firefox Linux"})   # still in the window
+        res = json.loads(data)
+        self.assertIn("request", res)                            # the second one needs a PIN
+        self.assertFalse(res["unclaimed"])
+        self.assertIsNone(r.getheader("Set-Cookie"))
 
     def test_cross_site_post_refused(self):
         r, _ = self.call("POST", "/api/signin/request", {"name": "x"}, origin=False)
