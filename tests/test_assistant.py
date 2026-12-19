@@ -132,6 +132,20 @@ class Assistant(unittest.TestCase):
         finally:
             control.pair_window_open, control.ca.phones, b.browsers, b.browser_led = saved
 
+    def test_recovery_file_unpairs_phones_and_browsers(self):
+        b = control.browsers
+        boot = os.path.join(self.tmp.name, "boot")
+        os.makedirs(boot, exist_ok=True)
+        saved = b.BOOT_DIRS, control.ca.remove_all_phones, b.remove_all
+        try:
+            b.BOOT_DIRS, control.ca.remove_all_phones, b.remove_all = [boot], (lambda: 2), (lambda: 1)
+            self.assertIsNone(control.recover_from_card())                 # no file, nothing happens
+            open(os.path.join(boot, "mucstreamer-signin"), "w").close()
+            self.assertEqual(control.recover_from_card(), (2, 1))
+            self.assertFalse(os.path.exists(os.path.join(boot, "mucstreamer-signin")))   # used once
+        finally:
+            b.BOOT_DIRS, control.ca.remove_all_phones, b.remove_all = saved
+
     def test_assistants_cannot_reach_the_dangerous_routes(self):
         for route in (("POST", "/wifi"), ("POST", "/pair/code"), ("POST", "/phones/remove"), ("POST", "/shutdown"),
                       ("POST", "/reboot"), ("POST", "/updates"), ("POST", "/updates/run"), ("POST", "/qobuz"),

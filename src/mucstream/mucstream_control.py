@@ -188,6 +188,18 @@ def pair_window_open():
     return since_start < PAIR_WINDOW and uptime() - since_start < BOOT_START
 
 
+def recover_from_card():
+    """Locked out, in either first-pairing mode: the file mucstreamer-signin on the SD card's boot
+    partition (mucstream_browsers.RECOVER_FLAG) unpairs every phone and assistant and signs every
+    browser out, once (the file is deleted). With nobody left, the power-on window then lets the
+    first phone (App first-pairing) or browser (Browser first-pairing) in. Only someone holding
+    the SD card can do it. Returns (phones, browsers) removed, or None with no file."""
+    n = browsers.recover_from_card()
+    if n is None:
+        return None
+    return ca.remove_all_phones(), n
+
+
 def first_pairing_open():
     """Pairing with no code: only in the power-on window, and only while nobody is in. Once a phone
     is paired or a browser signed in (mucstream_browsers), others need a code; otherwise anyone on
@@ -732,13 +744,14 @@ def main():
             log.info("first boot is over: deleted cloud-init's files (%s)", ", ".join(gone))
     except Exception:
         log.exception("cloud-init files")
-    try:   # locked out of the web settings: a file on the card signs every browser out (mucstream_browsers)
-        n = browsers.recover_from_card()
-        if n is not None:
-            log.info("%s found on the card: signed out %d browser(s)", browsers.RECOVER_FLAG, n)
-    except Exception:
-        log.exception("browser recovery file")
     ca.ensure_ca()
+    try:   # locked out: a file on the SD card unpairs every phone and signs every browser out
+        res = recover_from_card()
+        if res is not None:
+            log.info("%s found on the SD card: unpaired %d phone(s), signed out %d browser(s)",
+                     browsers.RECOVER_FLAG, *res)
+    except Exception:
+        log.exception("recovery file")
     mucstream_admin.start(sys.modules[__name__])   # local socket for the web settings page
     global NET
     NET = mucstream_netmon.NetMonitor()

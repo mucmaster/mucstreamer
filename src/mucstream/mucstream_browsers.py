@@ -23,10 +23,10 @@ writes it; it can also be made by hand, and a factory reset keeps it). Then:
     locked out by time alone.
 Signed-in browsers see sign-in PINs either way.
 
-Locked out (the cookie was lost: browser data cleared, another browser or phone): put the file
-RECOVER_FLAG on the card's boot partition. At its next start the streamer signs out every browser
-and deletes the file (recover_from_card), so on a browser-first streamer with no paired phone the
-first browser in the power-on window gets in again. Only someone holding the card can do that.
+Locked out, in either mode: put the file RECOVER_FLAG on the SD card's boot partition. At its next
+start the streamer signs out every browser and deletes the file (recover_from_card), and the control
+service unpairs every phone too (mucstream_control.recover_from_card), so the first phone or browser
+in the power-on window gets in again. Only someone holding the SD card can do that.
 
 A browser unused for EXPIRE_SECONDS is dropped, cookie and row both. Five
 wrong PINs cancel a request. At most MAX_PENDING requests wait at once (the

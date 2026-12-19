@@ -41,8 +41,8 @@ browser isn't built yet; until it is, use a UPnP or OpenHome control app on the 
 Who gets in, at a glance:
 
 - **App first-pairing (usual):** the phone that does Bluetooth setup is paired. More phones: a code from **ADD**
-  in the app. Browsers: a PIN that the app, or any signed-in browser, shows. Lost your only phone: a code
-  from **Access** in a signed-in browser, or `sudo mucstream-pair` over SSH.
+  in the app. Browsers: a PIN that the app, or any signed-in browser, shows. Locked out: a `mucstreamer-signin`
+  file on the SD card (Web settings, below).
 - **Browser first-pairing:** the first browser to ask within 3 minutes of power-on gets in with no PIN. More
   browsers: a PIN that a signed-in browser shows. Phones: a code from **Access** in the web settings.
   Locked out: a `mucstreamer-signin` file on the SD card (Web settings, below).
@@ -312,12 +312,15 @@ way: the PIN shows at the top of the web settings in each signed-in browser. Pho
 browser in without a PIN. To change the Wi-Fi later you need the app (**WI-FI › CHANGE**) or SSH (`nmcli`);
 the web settings only show it.
 
-**Locked out of a browser-first streamer** (the browser's data was cleared, or you changed browser or phone):
+**Locked out**, in either mode (a lost phone, the browser's data was cleared, or you changed browser or phone).
+If another paired phone or signed-in browser is at hand, it can let you back in with a code or PIN. If not:
 
 1. Shut the streamer down (or unplug it), take out the SD card and put an empty file named `mucstreamer-signin`
    on its boot drive.
-2. Put the SD card back and power on. The streamer signs every browser out and deletes the file.
-3. Sign in as the first browser (above), within 3 minutes.
+2. Put the SD card back and power on. The streamer unpairs every phone, signs every browser out and deletes
+   the file.
+3. Within 3 minutes, pair the first phone (App first-pairing mode: **Pair** on the streamer, see Pair a phone)
+   or sign in the first browser (Browser first-pairing mode, above).
 
 The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first
 streamer the last signed-in browser stays however long it goes unused. It is listed under
