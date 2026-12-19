@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prepare a card &middot; MUC</title>
-<meta name="description" content="Make the two first-boot files that turn a fresh Raspberry Pi OS card into a MUCstreamer.">
+<title>Prepare an SD card &middot; MUC</title>
+<meta name="description" content="Make the two first-boot files that turn a fresh Raspberry Pi OS SD card into a MUCstreamer.">
 <meta name="theme-color" content="#0E0E0F">
 <link rel="icon" href="assets/favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css">
@@ -20,12 +20,12 @@
 
 <section class="product first prep">
   <p class="eyebrow">New streamer</p>
-  <h2>A fresh card that becomes a MUCstreamer by itself.</h2>
+  <h2>A fresh SD card that becomes a MUCstreamer by itself.</h2>
   <ol class="howto">
-    <li>Write Raspberry Pi OS Lite (64-bit; 32-bit on a Pi 2) to a card with Raspberry Pi Imager. When it offers to customise the OS, choose No.</li>
+    <li>Write Raspberry Pi OS Lite (64-bit; 32-bit on a Pi 2) to an SD card with Raspberry Pi Imager. When it offers to customise the OS, choose No.</li>
     <li>Fill in below and make the files.</li>
-    <li>Open the card's boot drive (bootfs) and copy both files onto it, replacing the ones there.</li>
-    <li>Put the card in the Pi and power it on. It installs MUCstreamer and restarts once (about 15 minutes); then pair it in the app.</li>
+    <li>Open the SD card's boot drive (bootfs) and copy both files onto it, replacing the ones there.</li>
+    <li>Put the SD card in the Pi and power it on. It installs MUCstreamer and restarts once (about 15 minutes); then pair it in the app.</li>
   </ol>
   <form id="make" autocomplete="off">
     <label>Name<input id="name" required placeholder="mucstreamer" spellcheck="false"></label>

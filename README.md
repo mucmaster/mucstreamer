@@ -24,7 +24,7 @@ reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING
 "Apt repositories", then `sudo apt install mucstreamer` and a reboot.
 
 With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
-(cloud-init `user-data` and `network-config`) to copy onto a freshly written card's boot partition; at first boot
+(cloud-init `user-data` and `network-config`) to copy onto a freshly written SD card's boot partition; at first boot
 the Pi joins your network, runs the same script and restarts once.
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
@@ -157,7 +157,7 @@ and ships a 2-minute systemd watchdog for it (`/usr/lib/systemd/system/mpd.servi
 - **HiFiBerry with an ID chip (Digi2 Pro, DAC2 Pro):** nothing to do. When the firmware has read a HiFiBerry ID chip, the package adds no `dtoverlay=` line. A board without a chip (older Digi+ Pro) needs its `dtoverlay=` line in config.txt; with none, the package adds `hifiberry-digi-pro`.
 - **HiFiBerry DAC boards (DAC+, DAC+ Pro, DAC2 Pro):** the DAC chip has its own volume and filters. With no mixer in mpd, the control service sets them at every start: Digital and Analogue at 0 dB, no Analogue boost, de-emphasis off (stored with `alsactl store`). Set the volume on the amplifier.
 - **Pi 2 (no Wi-Fi or Bluetooth):** use Ethernet and the 32-bit Lite image. Bluetooth setup stops at boot when there is no Wi-Fi device; pair phones with `sudo mucstream-pair`.
-- **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound card's controls, the desktop catches the power button, and tty1 logs in automatically.
+- **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound SD card's controls, the desktop catches the power button, and tty1 logs in automatically.
 - **Qobuz Connect** (casting from the Qobuz app, through qobuz-proxy) was removed after 1.32: Qobuz plays through the app's own Qobuz sign-in (*Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.*). MUCstreamer no longer starts, configures or depends on qobuz-proxy, and leaves an installed one alone. To remove it: `sudo apt purge qobuz-proxy`, then `sudo rm -rf /var/lib/qobuz-proxy` and `sudo userdel qobuz-proxy`.
 - **Logs across reboots:** Raspberry Pi OS keeps the journal in RAM only. To keep it, add `/etc/systemd/journald.conf.d/50-persistent.conf` with `[Journal]`, `Storage=persistent`, `SystemMaxUse=64M`.
 
@@ -246,7 +246,7 @@ Signed-in browsers also see the waiting sign-in PINs (`GET /api/pins`, shown
 above every page of the web settings).
 
 A streamer is led by the app unless the file `mucstreamer-browser` (or
-`mucstreamer-browser.txt`) is on its boot partition: the Prepare-a-card page
+`mucstreamer-browser.txt`) is on its boot partition: the Prepare-an-SD-SD card page
 writes it when "Browser only" is chosen, for people with no Android phone,
 and a factory reset keeps it. On a browser-led streamer the first browser
 gets in without a PIN, in the same power-on window as the phones' no-code

@@ -19,12 +19,15 @@ each streamer again. For Dropbox, build with your Dropbox app key, or add your D
 
 ## Two ways to control a streamer
 
+You don't want someone else controlling your MUCstreamer, and we want to help you keep it that way. That's
+why you pair each controller. There are two ways to do this:
+
 **Android app (the usual way).** The app sets the streamer up over Bluetooth, plays your music and shows its
 status. Browsers can also manage it, signed in with a PIN the app shows. Every streamer works this way unless
-you choose otherwise when you make its card.
+you choose otherwise when you prepare its SD card.
 
-**Browser only.** For people with no Android phone, such as iPhone owners. You choose it when you make the
-card, which also gives the streamer its Wi-Fi. Browsers then manage the streamer from its web settings, and
+**Browser only.** For any non-Android phone. You choose it when you prepare the SD card, which also gives
+the streamer its Wi-Fi (or connect it to Ethernet). Browsers then manage the streamer from its web settings, and
 the first browser vouches for everyone after it. Playing music from a browser isn't built yet; until it is,
 use a UPnP or OpenHome control app on the phone.
 
@@ -34,7 +37,7 @@ Who gets in, at a glance:
   in the app. Browsers: a PIN that the app, or any signed-in browser, shows.
 - **Browser only:** the first browser to ask within 3 minutes of power-on gets in with no PIN. More
   browsers: a PIN that a signed-in browser shows. Phones: a code from **Access** in the web settings.
-  Locked out: a `mucstreamer-signin` file on the card (Web settings, below).
+  Locked out: a `mucstreamer-signin` file on the SD card (Web settings, below).
 
 ## Make a new streamer
 
@@ -43,16 +46,16 @@ You need a Raspberry Pi with a HiFiBerry board, a microSD card and a computer wi
 
 **No SSH (recommended):**
 
-1. In Imager, write **Raspberry Pi OS Lite (64-bit)** to the card (32-bit on a Pi 2). When Imager offers to
+1. In Imager, write **Raspberry Pi OS Lite (64-bit)** to the SD card (32-bit on a Pi 2). When Imager offers to
    customise the OS, choose **No**.
 2. Open [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html). Type the streamer's name, your Wi-Fi network
    and password (leave them empty if the Pi is on a cable), and **Make files**. Download **user-data** and
    **network-config**. Nothing you type leaves your browser.
-3. Open the card's boot drive (it shows up as **bootfs**) and copy both files onto it, replacing the ones there.
-4. Put the card in the Pi and power it on. It joins your network, installs MUCstreamer and restarts once. Allow
+3. Open the SD card's boot drive (it shows up as **bootfs**) and copy both files onto it, replacing the ones there.
+4. Put the SD card in the Pi and power it on. It joins your network, installs MUCstreamer and restarts once. Allow
    about 15 minutes; it needs the internet the whole time.
 
-**With SSH:** write the card in Imager with SSH on (and your Wi-Fi), then on the Pi run
+**With SSH:** write the SD card in Imager with SSH on (and your Wi-Fi), then on the Pi run
 
 ```
 curl -fsSL https://mucbits.ca/install.sh | sudo sh
@@ -60,11 +63,11 @@ curl -fsSL https://mucbits.ca/install.sh | sudo sh
 
 It checks the package keys, installs MUCstreamer and restarts.
 
-**Browser only:** on the card page (step 2), choose **Set up with: Browser only** and fill in the Wi-Fi (or
+**Browser only:** on the SD card page (step 2), choose **Set up with: Browser only** and fill in the Wi-Fi (or
 use a cable). With SSH instead, set the Wi-Fi in Imager's settings, and before the first start put an empty
-file named `mucstreamer-browser` on the card's boot drive. Without the app there is no other way to give the
+file named `mucstreamer-browser` on the SD card's boot drive. Without the app there is no other way to give the
 streamer Wi-Fi. When it has started, sign in from a browser (Web settings, below). A factory reset keeps a
-streamer browser-only; deleting that file from the card makes it an app streamer again.
+streamer browser-only; deleting that file from the SD card makes it an app streamer again.
 
 Either way, an app streamer then appears under **STREAMERS NEARBY** as **Wi-Fi**: tap it to pair (below). From then
 on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, check the Wi-Fi name and
@@ -303,9 +306,9 @@ the web settings only show it.
 
 **Locked out of a browser-only streamer** (the browser's data was cleared, or you changed browser or phone):
 
-1. Shut the streamer down (or unplug it), take out the card and put an empty file named `mucstreamer-signin`
+1. Shut the streamer down (or unplug it), take out the SD card and put an empty file named `mucstreamer-signin`
    on its boot drive.
-2. Put the card back and power on. The streamer signs every browser out and deletes the file.
+2. Put the SD card back and power on. The streamer signs every browser out and deletes the file.
 3. Sign in as the first browser (above), within 3 minutes.
 
 The browser stays signed in until it goes 30 days without opening the web settings; on a browser-only

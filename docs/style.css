@@ -209,3 +209,4 @@ table.pairing td:nth-child(2), table.pairing thead th:nth-child(2) { color: var(
 .browser-only ol.howto strong { color: var(--ink); }
 .browser-only ol.howto a { color: var(--brass); }
 @media (max-width: 560px) { table.pairing tbody th { white-space: normal; } table.pairing { font-size: .82rem; } }
+.control p.intro { max-width: 38rem; margin: -1.5rem auto 0; color: var(--muted); line-height: 1.6; }

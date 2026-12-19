@@ -1,4 +1,4 @@
-// "Prepare a card" (prepare.html): builds the two cloud-init files Raspberry Pi OS 13 reads from the card's
+// "Prepare an SD card" (prepare.html): builds the two cloud-init files Raspberry Pi OS 13 reads from the SD card's
 // boot partition at first boot. Everything happens in this browser; nothing is sent anywhere.
 // The layout copies what Raspberry Pi Imager 2 writes (checked against a real card, Dec 2026), plus a first-boot
 // command that fetches and runs https://mucbits.ca/install.sh, and a reboot when it is done.
