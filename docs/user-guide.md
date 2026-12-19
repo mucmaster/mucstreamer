@@ -41,7 +41,8 @@ browser isn't built yet; until it is, use a UPnP or OpenHome control app on the 
 Who gets in, at a glance:
 
 - **App first-pairing (usual):** the phone that does Bluetooth setup is paired. More phones: a code from **ADD**
-  in the app. Browsers: a PIN that the app, or any signed-in browser, shows.
+  in the app. Browsers: a PIN that the app, or any signed-in browser, shows. Lost your only phone: a code
+  from **Access** in a signed-in browser, or `sudo mucstream-pair` over SSH.
 - **Browser first-pairing:** the first browser to ask within 3 minutes of power-on gets in with no PIN. More
   browsers: a PIN that a signed-in browser shows. Phones: a code from **Access** in the web settings.
   Locked out: a `mucstreamer-signin` file on the SD card (Web settings, below).
