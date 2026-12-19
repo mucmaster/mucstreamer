@@ -14,7 +14,12 @@ Chain:  root  ->  delegate  ->  server certificate
             changes and a month before it expires; browsers don't notice.
 
 The root is named after the Pi's board serial number, which never changes
-(the hostname can be renamed): "MUCstreamer root · <serial> · <year-month>".
+(the hostname can be renamed): "MUCstreamer root · <serial> · <date> · <tag>",
+and the delegate "MUCstreamer <serial> web · <tag>". <tag> is 4 random hex
+digits, new for each root. Without it a rebuilt or reset streamer made a root
+with the same name as the old one but a new key; a browser that still trusted
+the old root then matched by name, failed the signature check, and gave no way
+past the warning (seen in Firefox 162, Dec 2026).
 
 Renewal (about every 10 years, or if the delegate key may have leaked):
 `renew` makes a new root + delegate under next/, `switch` puts them in use.
@@ -39,6 +44,7 @@ import grp
 import hashlib
 import ipaddress
 import os
+import secrets
 import shutil
 import socket
 import subprocess
@@ -148,7 +154,8 @@ def make_root_and_delegate(directory):
     end = now + datetime.timedelta(days=365 * ROOT_YEARS + 2)
     serial = board_serial()
     root_key = ec.generate_private_key(ec.SECP256R1())   # lives only in this function
-    root_name = _name(f"MUCstreamer root · {serial} · {now:%Y-%m}")
+    tag = secrets.token_hex(2).upper()   # names must differ from any earlier root's (see the module notes)
+    root_name = _name(f"MUCstreamer root · {serial} · {now:%Y-%m-%d} · {tag}")
     root = (x509.CertificateBuilder()
             .subject_name(root_name).issuer_name(root_name)
             .public_key(root_key.public_key())
@@ -162,7 +169,7 @@ def make_root_and_delegate(directory):
             .sign(root_key, hashes.SHA256()))
     del_key = ec.generate_private_key(ec.SECP256R1())
     delegate = (x509.CertificateBuilder()
-                .subject_name(_name(f"MUCstreamer {serial} web")).issuer_name(root_name)
+                .subject_name(_name(f"MUCstreamer {serial} web · {tag}")).issuer_name(root_name)
                 .public_key(del_key.public_key())
                 .serial_number(x509.random_serial_number())
                 .not_valid_before(start).not_valid_after(end - datetime.timedelta(days=1))
