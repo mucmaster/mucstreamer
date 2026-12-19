@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Control &middot; MUC</title>
-<meta name="description" content="Control a MUCstreamer: App first pairing (the usual way) or Browser first pairing. Who gets in, and the user guide.">
+<meta name="description" content="Control a MUCstreamer: App first-pairing mode (the usual way) or Browser first-pairing mode. Who gets in, and the user guide.">
 <meta name="theme-color" content="#0E0E0F">
 <link rel="icon" href="assets/favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css">
@@ -25,17 +25,18 @@
   <div class="variants ways">
     <a class="way usual" href="#app">
       <span class="badge">Usual</span>
-      <h3>App first pairing</h3>
-      <p>The Android app sets the streamer up over Bluetooth, plays your music and shows its stream. Browsers can manage it too, signed in with a PIN from the app.</p>
+      <h3>App first-pairing mode</h3>
+      <p>Your Android app sets the streamer up over Bluetooth, and pairs as it does. If the streamer is already on your network (Wi-Fi from the SD card, or Ethernet), then for your security the first app must pair within 3 minutes of powering on your MUCstreamer. If your app refuses to pair, reboot and try again.</p>
     </a>
     <a class="way" href="#browser">
-      <h3>Browser first pairing</h3>
-      <p>For any non-Android phone. Optionally, selected when you prepared the SD card. The first browser in vouches for the rest.</p>
+      <h3>Browser first-pairing mode</h3>
+      <p>For any non-Android phone; selected when you prepare the SD card. Log in to your networked MUCstreamer at <code>https://name.local</code>, with the name you gave it on the SD card (<code>https://mucstreamer.local</code> if you kept the suggested name). Or plug in an HDMI monitor: when nothing is playing, it shows the streamer's name and address. Like App first-pairing mode, you have 3 minutes after powering on to log in.</p>
     </a>
   </div>
+  <p class="intro either">Either way, once a phone or browser is paired, it can vouch for any other with a one-time PIN. And once paired, the app plays your music and shows its stream; a browser manages the streamer (playing music in a browser isn't built yet).</p>
   <h3 class="who">Who gets in</h3>
   <table class="pairing">
-    <thead><tr><th></th><th>App first <span class="badge">Usual</span></th><th>Browser first</th></tr></thead>
+    <thead><tr><th></th><th>App first-pairing <span class="badge">Usual</span></th><th>Browser first-pairing</th></tr></thead>
     <tbody>
       <tr><th>Wi-Fi</th><td>Bluetooth setup in the app, or provisioned on the SD card</td><td>Provisioned on the SD card, or connected to Ethernet</td></tr>
       <tr><th>First in</th><td>The phone that does Bluetooth setup</td><td>The first browser to ask within 3&nbsp;minutes of power-on</td></tr>
@@ -47,7 +48,7 @@
 </section>
 
 <section class="product app-hero" id="app">
-  <p class="eyebrow">Android app &middot; usual</p>
+  <p class="eyebrow">App first-pairing mode &middot; usual</p>
   <h2 class="tagline">Play your music.<br>Show its stream.<br>Watch MUCstreamer work.</h2>
   <p class="note">MUCstreamer Controller. For Android 16 and later.</p>
   <div class="walk" id="walk" aria-roledescription="carousel" aria-label="The app in use">
@@ -145,10 +146,10 @@
 </section>
 
 <section class="product browser-only" id="browser">
-  <p class="eyebrow">Browser first pairing</p>
+  <p class="eyebrow">Browser first-pairing mode</p>
   <h2 class="tagline">Your streamer's own web page.<br>No app needed.</h2>
   <ol class="howto">
-    <li><a href="prepare.html">Prepare the SD card</a> with <strong>First pairing: Browser</strong> and your Wi-Fi, or connect it to Ethernet. Without the app, the SD card is the only way to give the streamer Wi-Fi.</li>
+    <li><a href="prepare.html">Prepare the SD card</a> with <strong>First-pairing mode: Browser</strong> and your Wi-Fi, or connect it to Ethernet. Without the app, the SD card is the only way to give the streamer Wi-Fi.</li>
     <li>Power the streamer on. The first start installs everything and restarts once, about 15 minutes.</li>
     <li>Open <code>https://name.local</code> and continue past the browser's warning: the streamer makes its own certificate.</li>
     <li>Click <strong>Request access</strong> within 3 minutes of power-on. The first browser gets in with no PIN. Too late? Unplug it, plug it back in, and try again.</li>
@@ -333,7 +334,7 @@ Dropbox, and the streamer never gets the sign-in.</p>
    <code>sudo mucstream-pair --browser</code> on the streamer prints the PIN.</li>
 <li>Type the PIN in the browser within 2 minutes and click <strong>Sign in</strong>.</li>
 </ol>
-<p><strong>The first browser on a browser-first streamer</strong> (see <a href="#browser">Browser first pairing</a>): unplug the streamer, plug
+<p><strong>The first browser on a browser-first streamer</strong> (see <a href="#browser">Browser first-pairing mode</a>): unplug the streamer, plug
 it back in, wait about a minute (a guess; a Pi 5 is quicker than a Pi 2), and click <strong>Request access</strong> within 3 minutes
 of power-on. You are in, with no PIN. This works only while no phone or browser is signed in; after that every
 other browser signs in the usual way, with the PIN shown at the top of the web settings, and phones need a code

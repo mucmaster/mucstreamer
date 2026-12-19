@@ -22,20 +22,27 @@ each streamer again. For Dropbox, build with your Dropbox app key, or add your D
 You don't want someone else controlling your MUCstreamer, and we want to help you keep it that way. That's
 why you pair each controller. There are two ways to do this:
 
-**App first pairing (the usual way).** The Android app sets the streamer up over Bluetooth, plays your music and shows its
-status. Browsers can also manage it, signed in with a PIN the app shows. Every streamer works this way unless
-you choose otherwise when you prepare its SD card.
+**App first-pairing mode (the usual way).** Your Android app sets the streamer up over Bluetooth, and pairs
+as it does. If the streamer is already on your network (Wi-Fi from the SD card, or Ethernet), then for your
+security the first app must pair within 3 minutes of powering on your MUCstreamer. If your app refuses to
+pair, reboot and try again. Every streamer is in this mode unless you choose otherwise when you prepare its
+SD card.
 
-**Browser first pairing.** For any non-Android phone. You choose it when you prepare the SD card, which also gives
-the streamer its Wi-Fi (or connect it to Ethernet). Browsers then manage the streamer from its web settings, and
-the first browser vouches for everyone after it. Playing music from a browser isn't built yet; until it is,
-use a UPnP or OpenHome control app on the phone.
+**Browser first-pairing mode.** For any non-Android phone; selected when you prepare the SD card. Log in to
+your networked MUCstreamer at `https://name.local`, with the name you gave it on the SD card
+(`https://mucstreamer.local` if you kept the suggested name). Or plug in an HDMI monitor: when nothing is
+playing, it shows the streamer's name and address. Like App first-pairing mode, you have 3 minutes after
+powering on to log in.
+
+Either way, once a phone or browser is paired, it can vouch for any other with a one-time PIN. And once
+paired, the app plays your music and shows its stream; a browser manages the streamer (playing music in a
+browser isn't built yet; until it is, use a UPnP or OpenHome control app on the phone).
 
 Who gets in, at a glance:
 
-- **App first (usual):** the phone that does Bluetooth setup is paired. More phones: a code from **ADD**
+- **App first-pairing (usual):** the phone that does Bluetooth setup is paired. More phones: a code from **ADD**
   in the app. Browsers: a PIN that the app, or any signed-in browser, shows.
-- **Browser first:** the first browser to ask within 3 minutes of power-on gets in with no PIN. More
+- **Browser first-pairing:** the first browser to ask within 3 minutes of power-on gets in with no PIN. More
   browsers: a PIN that a signed-in browser shows. Phones: a code from **Access** in the web settings.
   Locked out: a `mucstreamer-signin` file on the SD card (Web settings, below).
 
@@ -63,7 +70,7 @@ curl -fsSL https://mucbits.ca/install.sh | sudo sh
 
 It checks the package keys, installs MUCstreamer and restarts.
 
-**Browser first pairing:** on the SD card page (step 2), choose **First pairing: Browser** and fill in the Wi-Fi (or
+**Browser first-pairing mode:** on the SD card page (step 2), choose **First-pairing mode: Browser** and fill in the Wi-Fi (or
 use a cable). With SSH instead, set the Wi-Fi in Imager's settings, and before the first start put an empty
 file named `mucstreamer-browser` on the SD card's boot drive. Without the app there is no other way to give the
 streamer Wi-Fi. When it has started, sign in from a browser (Web settings, below). A factory reset keeps a
