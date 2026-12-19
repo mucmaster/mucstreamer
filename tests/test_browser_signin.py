@@ -265,7 +265,7 @@ class WebServer(unittest.TestCase):
         self.assertEqual(r.status, 401)                          # not to a browser that isn't signed in
 
     def test_first_browser_in_the_power_on_window(self):
-        open(FLAG, "w").close()                                  # a browser-led card
+        open(FLAG, "w").close()                                  # a browser-first card
         saved = admin.ca.phones
         admin.ca.phones = lambda: {}                             # no phone paired (other tests pair some)
         self.addCleanup(setattr, admin.ca, "phones", saved)

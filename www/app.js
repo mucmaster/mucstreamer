@@ -420,7 +420,7 @@ function resetCard() {
   return box;
 }
 
-// PINs to pass on (GET /api/pins): a browser asking to sign in, and on a browser-led streamer a factory
+// PINs to pass on (GET /api/pins): a browser asking to sign in, and on a browser-first streamer a factory
 // reset. Shown above every page, as the app shows them on the streamer's page.
 const $pins = el("div", {class: "pins"});
 async function pins() {

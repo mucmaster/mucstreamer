@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Control &middot; MUC</title>
-<meta name="description" content="Control a MUCstreamer: with the Android app (the usual way) or from a browser only. Who gets in, and the user guide.">
+<meta name="description" content="Control a MUCstreamer: App first pairing (the usual way) or Browser first pairing. Who gets in, and the user guide.">
 <meta name="theme-color" content="#0E0E0F">
 <link rel="icon" href="assets/favicon.png" type="image/png">
 <link rel="stylesheet" href="style.css">
@@ -25,17 +25,17 @@
   <div class="variants ways">
     <a class="way usual" href="#app">
       <span class="badge">Usual</span>
-      <h3>Android app</h3>
-      <p>Sets the streamer up over Bluetooth, plays your music and shows its stream. Browsers can manage it too, signed in with a PIN from the app.</p>
+      <h3>App first pairing</h3>
+      <p>The Android app sets the streamer up over Bluetooth, plays your music and shows its stream. Browsers can manage it too, signed in with a PIN from the app.</p>
     </a>
     <a class="way" href="#browser">
-      <h3>Browser only</h3>
+      <h3>Browser first pairing</h3>
       <p>For any non-Android phone. Chosen when you prepare the SD card, with your Wi-Fi. The first browser in vouches for the rest.</p>
     </a>
   </div>
   <h3 class="who">Who gets in</h3>
   <table class="pairing">
-    <thead><tr><th></th><th>Android app <span class="badge">Usual</span></th><th>Browser only</th></tr></thead>
+    <thead><tr><th></th><th>App first <span class="badge">Usual</span></th><th>Browser first</th></tr></thead>
     <tbody>
       <tr><th>Wi-Fi</th><td>Bluetooth setup in the app, or provisioned on the SD card</td><td>Provisioned on the SD card, or connected to Ethernet</td></tr>
       <tr><th>First in</th><td>The phone that does Bluetooth setup</td><td>The first browser to ask within 3&nbsp;minutes of power-on</td></tr>
@@ -145,10 +145,10 @@
 </section>
 
 <section class="product browser-only" id="browser">
-  <p class="eyebrow">Browser only</p>
+  <p class="eyebrow">Browser first pairing</p>
   <h2 class="tagline">Your streamer's own web page.<br>No app needed.</h2>
   <ol class="howto">
-    <li><a href="prepare.html">Prepare the SD card</a> with <strong>Set up with: Browser only</strong> and your Wi-Fi, or connect it to Ethernet. Without the app, the SD card is the only way to give the streamer Wi-Fi.</li>
+    <li><a href="prepare.html">Prepare the SD card</a> with <strong>First pairing: Browser</strong> and your Wi-Fi, or connect it to Ethernet. Without the app, the SD card is the only way to give the streamer Wi-Fi.</li>
     <li>Power the streamer on. The first start installs everything and restarts once, about 15 minutes.</li>
     <li>Open <code>https://name.local</code> and continue past the browser's warning: the streamer makes its own certificate.</li>
     <li>Click <strong>Request access</strong> within 3 minutes of power-on. The first browser gets in with no PIN. Too late? Unplug it, plug it back in, and try again.</li>
@@ -213,7 +213,7 @@ streamer accepts only phones it has paired.</p>
   instead</strong>, type it and tap <strong>Pair</strong>. <code>sudo mucstream-pair</code> on the streamer prints a code too.</li>
 <li><strong>With no phone paired at all</strong>: unplug the streamer, plug it back in, and tap <strong>Pair</strong> within 3
   minutes of it coming online. Once any phone is paired or browser signed in, this stays shut.</li>
-<li><strong>On a browser-only streamer</strong>: always with a code, from <strong>Access</strong> in the web settings.</li>
+<li><strong>On a browser-first streamer</strong>: always with a code, from <strong>Access</strong> in the web settings.</li>
 </ul>
 <p>A phone unused for 60 days is dropped. Reinstalling the app means pairing again.</p>
 <h3>Status page</h3>
@@ -333,16 +333,16 @@ Dropbox, and the streamer never gets the sign-in.</p>
    <code>sudo mucstream-pair --browser</code> on the streamer prints the PIN.</li>
 <li>Type the PIN in the browser within 2 minutes and click <strong>Sign in</strong>.</li>
 </ol>
-<p><strong>The first browser on a browser-only streamer</strong> (see <a href="#browser">Browser only</a>): unplug the streamer, plug
+<p><strong>The first browser on a browser-first streamer</strong> (see <a href="#browser">Browser first pairing</a>): unplug the streamer, plug
 it back in, wait about a minute (a guess; a Pi 5 is quicker than a Pi 2), and click <strong>Request access</strong> within 3 minutes
 of power-on. You are in, with no PIN. This works only while no phone or browser is signed in; after that every
 other browser signs in the usual way, with the PIN shown at the top of the web settings, and phones need a code
 from <strong>Access</strong>. The factory reset PIN shows there too. A streamer set up for the app never lets a browser in
 without a PIN. To change the Wi-Fi later you need the app or SSH (<code>nmcli</code>); the web settings only show it.</p>
-<p><strong>Locked out of a browser-only streamer</strong>: shut it down, put an empty file named <code>mucstreamer-signin</code> on
+<p><strong>Locked out of a browser-first streamer</strong>: shut it down, put an empty file named <code>mucstreamer-signin</code> on
 the SD card's boot drive, and power on. The streamer signs every browser out and deletes the file; then sign in as the
 first browser, within 3 minutes.</p>
-<p>The browser stays signed in until it goes 30 days without opening the web settings; on a browser-only streamer
+<p>The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first streamer
 the last signed-in browser stays however long it goes unused. It is listed under
 PHONES in the app (marked browser) and under <strong>Access</strong> in the web settings; <strong>Remove</strong> signs it out.</p>
 <p>Pages: <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>, <strong>Qobuz

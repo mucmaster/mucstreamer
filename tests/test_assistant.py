@@ -128,7 +128,7 @@ class Assistant(unittest.TestCase):
             b.browsers = lambda: {"b1": {"name": "Safari iOS"}}
             self.assertFalse(control.first_pairing_open())   # a browser is in: the streamer is claimed
             b.browsers, b.browser_led = (lambda: {}), (lambda: True)
-            self.assertFalse(control.first_pairing_open())   # browser-led: phones always need a code
+            self.assertFalse(control.first_pairing_open())   # browser-first: phones always need a code
         finally:
             control.pair_window_open, control.ca.phones, b.browsers, b.browser_led = saved
 

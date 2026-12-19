@@ -25,7 +25,7 @@ Signed-in browsers see sign-in PINs either way.
 
 Locked out (the cookie was lost: browser data cleared, another browser or phone): put the file
 RECOVER_FLAG on the card's boot partition. At its next start the streamer signs out every browser
-and deletes the file (recover_from_card), so on a browser-led streamer with no paired phone the
+and deletes the file (recover_from_card), so on a browser-first streamer with no paired phone the
 first browser in the power-on window gets in again. Only someone holding the card can do that.
 
 A browser unused for EXPIRE_SECONDS is dropped, cookie and row both. Five
@@ -214,7 +214,7 @@ def _expired(info, now):
 
 
 def _live(data, now):
-    """The browsers to keep: those used within EXPIRE_SECONDS. On a browser-led streamer the
+    """The browsers to keep: those used within EXPIRE_SECONDS. On a browser-first streamer the
     last one left (the most recently used) is kept however long it has gone unused."""
     live = {k: v for k, v in data.items() if not _expired(v, now)}
     if not live and data and browser_led():

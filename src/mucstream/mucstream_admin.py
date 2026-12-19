@@ -89,7 +89,7 @@ class Ops:
                 return {"token": token, "id": sid}
         rid, expires = browsers.request(str(a.get("name", "")), str(a.get("address", "")))
         log.info("browser sign-in requested from %s", a.get("address", "?"))
-        # Browser-led and nobody can show a PIN yet (only `mucstream-pair --browser` over SSH):
+        # Browser-first and nobody can show a PIN yet (only `mucstream-pair --browser` over SSH):
         # the page says to restart the streamer and ask again within the window.
         unclaimed = browsers.browser_led() and not ca.phones() and not browsers.browsers()
         return {"request": rid, "expires": expires, "unclaimed": unclaimed}
@@ -104,7 +104,7 @@ class Ops:
 
     def op_pins(self, a):
         """PINs waiting to be passed on, for a signed-in browser: sign-ins always, factory resets
-        only on a browser-led streamer (else a paired phone approves them)."""
+        only on a browser-first streamer (else a paired phone approves them)."""
         return {"signin": browsers.pending(),
                 "reset": reset.pending() if browsers.browser_led() else [],
                 "browserLed": browsers.browser_led()}

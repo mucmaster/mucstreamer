@@ -209,7 +209,7 @@ signed by that streamer's CA.
 2. With a one-time code (valid 5 minutes, five wrong tries burn it), typed
    under "Use a code instead". A paired phone makes one with ADD on its
    PHONES list (`POST /pair/code`); `sudo mucstream-pair` prints one too.
-3. Only on a streamer led by the app (the default; see Web settings sign-in),
+3. Only on a streamer with app first pairing (the default; see Web settings sign-in),
    and only while no phone is paired and no browser signed in (first setup, or
    after every one was removed): within 3 minutes of the streamer coming online after power-on
    (its control service starting; about a minute after power-on on a Pi 2),
@@ -245,10 +245,10 @@ wrong PINs cancel a request. A browser unused for 30 days is dropped.
 Signed-in browsers also see the waiting sign-in PINs (`GET /api/pins`, shown
 above every page of the web settings).
 
-A streamer is led by the app unless the file `mucstreamer-browser` (or
+A streamer uses app first pairing unless the file `mucstreamer-browser` (or
 `mucstreamer-browser.txt`) is on its boot partition: the Prepare-an-SD-SD card page
-writes it when "Browser only" is chosen, for people with no Android phone,
-and a factory reset keeps it. On a browser-led streamer the first browser
+writes it when "First pairing: Browser" is chosen, for people with no Android phone,
+and a factory reset keeps it. On a browser-first streamer the first browser
 gets in without a PIN, in the same power-on window as the phones' no-code
 pairing (3 minutes), and only while no phone is paired and no browser signed
 in (`mucstream_browsers.claim`, checked under the sessions lock so two
