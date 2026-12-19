@@ -77,6 +77,31 @@ class Browsers(unittest.TestCase):
         self.assertEqual(list(ca.phones()), ["aa"])
 
 
+
+class RootNames(unittest.TestCase):
+    """A rebuilt or reset streamer must not reuse its old root's or delegate's name with a new key:
+    a browser that still trusts the old root matches by name, fails the signature, and offers no way
+    past the warning (Firefox 162 with duet, Dec 2026)."""
+
+    def test_each_root_and_delegate_has_its_own_name(self):
+        from cryptography import x509
+
+        def load(d, name):
+            with open(os.path.join(d, name), "rb") as f:
+                return x509.load_pem_x509_certificate(f.read())
+
+        roots, delegates = set(), set()
+        with tempfile.TemporaryDirectory() as tmp:
+            for i in range(5):   # same board serial, same minute
+                d = os.path.join(tmp, str(i))
+                webca.make_root_and_delegate(d)
+                root, delegate = load(d, "root.pem"), load(d, "delegate.pem")
+                self.assertEqual(delegate.issuer, root.subject)
+                self.assertNotIn(root.subject, roots)
+                self.assertNotIn(delegate.subject, delegates)
+                roots.add(root.subject)
+                delegates.add(delegate.subject)
+
 class Ctl:
     """The bits of mucstream_control the admin operations touch here."""
     @staticmethod
