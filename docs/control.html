@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control &middot; MUC</title>
+<meta name="description" content="Control a MUCstreamer: App first-pairing mode (the usual way) or Browser first-pairing mode. Who gets in, and the user guide.">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="index.html"><img src="assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="index.html">Home</a><a href="us.html">Us</a><a href="streamer.html">MUCstreamer</a><a href="control.html" aria-current="page">Control</a><a href="router.html">MUCrouter</a><a href="download.html">Download</a><a href="join.html">Join</a></div>
+</nav>
+
+<main>
+
+<section class="product first control" id="control">
+  <p class="eyebrow">Control</p>
+  <h2 class="tagline">Two ways to run a MUCstreamer.</h2>
+  <p class="intro">You don't want someone else controlling your MUCstreamer, and we want to help you keep it that way. That's why you pair each controller. There are two ways to do this:</p>
+  <div class="variants ways">
+    <a class="way usual" href="#app">
+      <span class="badge">Usual</span>
+      <h3>App first-pairing mode</h3>
+      <p>Your Android app sets the streamer up over Bluetooth, and pairs as it does. If the streamer is already on your network (Wi-Fi from the SD card, or Ethernet), then for your security the first app must pair within 3 minutes of powering on your MUCstreamer. If your app refuses to pair, reboot and try again.</p>
+    </a>
+    <a class="way" href="#browser">
+      <h3>Browser first-pairing mode</h3>
+      <p>For any non-Android phone; selected when you prepare the SD card. Log in to your networked MUCstreamer at <code>https://name.local</code>, with the name you gave it on the SD card (<code>https://mucstreamer.local</code> if you kept the suggested name). Or plug in an HDMI monitor: when nothing is playing, it shows the streamer's name and address. Like App first-pairing mode, you have 3 minutes after powering on to log in.</p>
+    </a>
+  </div>
+  <p class="intro either">Either way, once a phone or browser is paired, it can vouch for any other with a one-time PIN. And once paired, the app plays your music and shows its stream; a browser manages the streamer (playing music in a browser isn't built yet).</p>
+  <h3 class="who">Who gets in</h3>
+  <table class="pairing">
+    <thead><tr><th></th><th>App first-pairing <span class="badge">Usual</span></th><th>Browser first-pairing</th></tr></thead>
+    <tbody>
+      <tr><th>Wi-Fi</th><td>Bluetooth setup in the app, or provisioned on the SD card</td><td>Provisioned on the SD card, or connected to Ethernet</td></tr>
+      <tr><th>First in</th><td>The phone that does Bluetooth setup</td><td>The first browser to ask within 3&nbsp;minutes of power-on</td></tr>
+      <tr><th>More phones</th><td>A code from ADD in the app</td><td>A code from Access in the web settings</td></tr>
+      <tr><th>More browsers</th><td>A PIN shown in the app or a signed-in browser</td><td>A PIN shown in a signed-in browser</td></tr>
+      <tr><th>Locked out</th><td>Restart, pair within 3&nbsp;minutes (no phone paired)</td><td>A <code>mucstreamer-signin</code> file on the SD card</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="product app-hero" id="app">
+  <p class="eyebrow">App first-pairing mode &middot; usual</p>
+  <h2 class="tagline">Play your music.<br>Show its stream.<br>Watch MUCstreamer work.</h2>
+  <p class="note">MUCstreamer Controller. For Android 16 and later.</p>
+  <div class="walk" id="walk" aria-roledescription="carousel" aria-label="The app in use">
+    <div class="phone" aria-hidden="true">
+      <img src="assets/app/01-start.webp" alt="" class="on">
+      <img src="assets/app/02-search.webp" alt="" loading="lazy">
+      <img src="assets/app/03-bt-connect.webp" alt="" loading="lazy">
+      <img src="assets/app/04-wifi.webp" alt="" loading="lazy">
+      <img src="assets/app/05-wifi-filled.webp" alt="" loading="lazy">
+      <img src="assets/app/06-connected.webp" alt="" loading="lazy">
+      <img src="assets/app/07-my-streamers.webp" alt="" loading="lazy">
+      <img src="assets/app/08-now.webp" alt="" loading="lazy">
+      <img src="assets/app/08b-library-sources.webp" alt="" loading="lazy">
+      <img src="assets/app/09-library.webp" alt="" loading="lazy">
+      <img src="assets/app/10-queue.webp" alt="" loading="lazy">
+      <img src="assets/app/11-status.webp" alt="" loading="lazy">
+      <img src="assets/app/12-status-more.webp" alt="" loading="lazy">
+      <img src="assets/app/13-music-quality.webp" alt="" loading="lazy">
+      <span class="tap"></span>
+    </div>
+    <div class="walk-text">
+      <ol class="chapters">
+        <li><button type="button" data-go="0">Set up</button></li>
+        <li><button type="button" data-go="7">Play</button></li>
+        <li><button type="button" data-go="11">Watch</button></li>
+      </ol>
+      <p class="walk-step" aria-live="polite"></p>
+      <div class="walk-ctl">
+        <button type="button" data-step="-1" aria-label="Previous screen">&lsaquo;</button>
+        <span class="walk-count"></span>
+        <button type="button" data-step="1" aria-label="Next screen">&rsaquo;</button>
+        <button type="button" class="walk-pause" aria-label="Pause">Pause</button>
+      </div>
+      <p class="walk-note">Screens from the app on a MUCstreamer named quintet.</p>
+    </div>
+  </div>
+  <script>
+  // The app's setup tour (android/.../SetupTour.kt) shows steps 1-7 with the same words: change both together.
+  (function(){
+    var S=[
+      [0,"Start screen. MUCstreamers on your network show up by themselves. Tap Search to find a new one.",[50,92]],
+      [0,"A new MUCstreamer waits in Bluetooth setup. Tap it.",[50,41.3]],
+      [0,"The phone links to it over Bluetooth.",null],
+      [0,"Tap Identify: its green light blinks, so you know it is the right one. Give it a name&hellip;",[82.5,20.2]],
+      [0,"&hellip;choose your Wi-Fi network, type its password, then tap Connect streamer.",[50,91.9]],
+      [0,"The streamer joins your network, and this phone is paired with it.",[50,92]],
+      [0,"It is now one of My streamers. Its mark is red while it is online. Tap it to play.",[50,31.6]],
+      [1,"Now: the art, the track, and the format the sound card is actually sent. Here, FLAC 44.1/16, untouched.",[48.3,10.6]],
+      [1,"Library: pick a source. Your NAS, Qobuz, or Dropbox.",[50,15.8]],
+      [1,"Inside a source: search, then tap a track to play it and the ones after it.",[65.5,10.6]],
+      [1,"Queue: it lives on the streamer, so the music keeps going when your phone sleeps. Tap the MUC button for status.",[92,10.6]],
+      [2,"Status: online, network, temperature, power, disk and software, at a glance.",[50,75,"swipe"]],
+      [2,"Each service with its own restart, Wi-Fi, Qobuz, and the phones paired with it. Tap Show.",[89,19.8]],
+      [2,"Music quality, live: playback keeping time, and headroom. This link carries 214 times what the stream needs.",null]
+    ];
+    var w=document.getElementById('walk'),im=w.querySelectorAll('.phone img'),tap=w.querySelector('.tap'),
+        txt=w.querySelector('.walk-step'),cnt=w.querySelector('.walk-count'),ch=w.querySelectorAll('.chapters button'),
+        pb=w.querySelector('.walk-pause'),i=0,t1,t2,
+        run=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function show(n){
+      clearTimeout(t1);clearTimeout(t2);tap.className='tap';
+      i=(n+S.length)%S.length;
+      for(var k=0;k<im.length;k++)im[k].classList.toggle('on',k===i);
+      txt.innerHTML=S[i][1];cnt.textContent=(i+1)+' / '+S.length;
+      for(k=0;k<ch.length;k++)ch[k].classList.toggle('on',k===S[i][0]);
+      if(!run)return;
+      var p=S[i][2],d=p?4200:3200;if(i===S.length-1)d=6000;
+      if(p)t1=setTimeout(function(){tap.style.left=p[0]+'%';tap.style.top=p[1]+'%';tap.className='tap go'+(p[2]?' '+p[2]:'');},d-1100);
+      t2=setTimeout(function(){show(i+1);},d);
+    }
+    function setRun(r){run=r;pb.textContent=r?'Pause':'Play';pb.setAttribute('aria-label',r?'Pause':'Play');show(i);}
+    w.addEventListener('click',function(e){
+      var b=e.target.closest('button');if(!b)return;
+      if(b.dataset.go)show(+b.dataset.go);else if(b.dataset.step)show(i+(+b.dataset.step));else if(b===pb)setRun(!run);
+    });
+    pb.textContent=run?'Pause':'Play';
+    show(0);
+  })();
+  </script>
+  <div class="variants app-points">
+    <article>
+      <h3>Play your music</h3>
+      <p>Your NAS and Qobuz in one library. Search, play, queue. The queue lives on the streamer, so the music keeps going when your phone sleeps.</p>
+    </article>
+    <article>
+      <h3>Show its stream</h3>
+      <p>Now Playing shows the format the sound card is actually sent, such as FLAC 96/24. No resampling, no mixer, no volume processing.</p>
+    </article>
+    <article>
+      <h3>Watch MUCstreamer work</h3>
+      <p>Music quality, live: whether playback is keeping time, how much headroom the link has, and the health of every service.</p>
+    </article>
+  </div>
+  <p class="app-get"><a href="download.html">Download the app (APK)</a> &middot; <a href="#guide">User guide</a></p>
+</section>
+
+<section class="product browser-only" id="browser">
+  <p class="eyebrow">Browser first-pairing mode</p>
+  <h2 class="tagline">Your streamer's own web page.<br>No app needed.</h2>
+  <ol class="howto">
+    <li><a href="prepare.html">Prepare the SD card</a> with <strong>First-pairing mode: Browser</strong> and your Wi-Fi, or connect it to Ethernet. Without the app, the SD card is the only way to give the streamer Wi-Fi.</li>
+    <li>Power the streamer on. The first start installs everything and restarts once, about 15 minutes.</li>
+    <li>Open <code>https://name.local</code> and continue past the browser's warning: the streamer makes its own certificate.</li>
+    <li>Click <strong>Request access</strong> within 3 minutes of power-on. The first browser gets in with no PIN. Too late? Unplug it, plug it back in, and try again.</li>
+    <li>Everyone after that clicks <strong>Request access</strong> too, and types the PIN shown at the top of your web settings. Phones pair with a code from <strong>Access</strong>.</li>
+  </ol>
+  <p class="note">Locked out (browser data cleared, a new phone)? Put an empty file named <code>mucstreamer-signin</code> on the SD card's boot drive and power on: the streamer signs every browser out, and the first browser in again within 3 minutes is the owner. The web page manages the streamer; playing music from it isn't built yet, so use a UPnP or OpenHome control app until it is.</p>
+</section>
+
+<section class="guide" id="guide">
+  <p class="eyebrow">User guide</p>
+<p>For the Android app (Android 16 and later) as on <code>main</code> in December 2026. How the streamer works inside is in
+the <a href="https://github.com/mucmaster/mucstreamer/blob/main/README.md" rel="noopener">README</a>; building and installing are in <a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">BUILDING.md</a>.</p>
+<h3>Installing the app</h3>
+<p>The app is installed from its APK file. It is not available on Google Play. From 2027, Android may need the "advanced
+flow" or adb (<code>adb install mucstreamer-X.Y.Z.apk</code>) to install apps from unverified developers, as Google's
+developer verification rolls out beyond the first countries
+(<a href="https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together" rel="noopener">Android developer verification</a>).</p>
+<p>Download the APK from the <a href="download.html">Download page</a>, or build it yourself (<a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md#android-app" rel="noopener">BUILDING.md</a>). Android updates an app only with an APK signed by the same key, so stay with one source. To switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with each streamer again. For Dropbox, build with your Dropbox app key, or add your Dropbox key again.</p>
+<h3>Start screen</h3>
+<ul>
+<li><strong>MY STREAMERS</strong>: streamers set up or paired from this phone. Each shows its streamer's note:
+  C♯ for S/PDIF out, C♭ for analog out, red when the streamer is online, grey when not; on the right is the Wi-Fi network it is on.</li>
+<li>Tap an online streamer to open its player. An unpaired one opens its status page, to pair.</li>
+<li>Tap an offline one to offer its network to the phone (Android's Wi-Fi panel opens).</li>
+<li>Long-press to <strong>FORGET</strong>: the streamer drops this phone's key, and the phone deletes its copy.</li>
+<li><strong>STREAMERS NEARBY</strong>: streamers not in My streamers. <strong>Bluetooth</strong> means it is waiting for Wi-Fi
+  setup; <strong>Wi-Fi</strong> means it is on your network and can be paired.</li>
+<li><strong>Search</strong> looks for streamers in Bluetooth setup. The first time, Android asks for Nearby devices.</li>
+</ul>
+<h3>Set up a streamer</h3>
+<p>A streamer waits in Bluetooth setup at power-on when none of its saved networks works: a new one, or one
+that was factory reset (then it is called <strong>mucstreamer</strong>). Keep the phone
+within a few metres of it.</p>
+<ol>
+<li><strong>Power the streamer on</strong> and wait about a minute.</li>
+<li><strong>Open the app and tap Search.</strong> The first time, Android asks for Nearby devices: allow it.</li>
+<li><strong>Tap New streamer</strong> under STREAMERS NEARBY (marked Bluetooth). Every streamer in Bluetooth setup is
+listed as New streamer until the phone links to it; then its name shows (<strong>mucstreamer</strong> after a factory
+reset).</li>
+<li><strong>Check it is the right one: tap IDENTIFY.</strong> That streamer's green light blinks fast for 30 seconds,
+and a screen on its HDMI port shows its name. <strong>STOP</strong> ends it sooner. Useful when two new streamers
+are both called mucstreamer.</li>
+<li><strong>Name it.</strong> <strong>NAME</strong> starts as its current name. Type a new one if you like (lower-case letters,
+digits and hyphens, such as <code>lounge</code> or <code>pi-5</code>); a name already in My streamers is refused. It becomes
+the streamer's name on the network (<code>lounge.local</code>) and in every app.</li>
+<li><strong>Pick the NETWORK</strong> (WPA/WPA2 personal only; hidden and open networks aren't listed) and type the
+<strong>PASSWORD</strong>. The setup PIN is read from the streamer and filled in; a <strong>SETUP PIN</strong> field appears only
+if the app couldn't read it (then: <code>journalctl -u mucstream-provision -b | grep PIN</code> on the streamer).</li>
+<li><strong>Tap Connect streamer.</strong> The streamer takes the name, joins the network, and pairs this phone. If
+the name can't be used, the app says so and nothing else changes: pick another.</li>
+<li><strong>Join <em>network</em> on this phone</strong> if the phone is on another network; <strong>Done</strong> to finish. The streamer
+is now in MY STREAMERS.</li>
+</ol>
+<p>The <strong>SETUP TOUR</strong> on the start screen plays these steps.</p>
+<h3>Pair a phone</h3>
+<p>Every phone needs pairing before it can control a streamer. Pairing gives the phone its own key; the
+streamer accepts only phones it has paired.</p>
+<ul>
+<li><strong>At Wi-Fi setup</strong> (above): automatic.</li>
+<li><strong>With a code</strong>: on a phone already paired, open the streamer's status page and tap <strong>ADD</strong> next to
+  PHONES. The code works once, for 5 minutes. On the new phone, open the streamer, tap <strong>Use a code
+  instead</strong>, type it and tap <strong>Pair</strong>. <code>sudo mucstream-pair</code> on the streamer prints a code too.</li>
+<li><strong>With no phone paired at all</strong>: unplug the streamer, plug it back in, and tap <strong>Pair</strong> within 3
+  minutes of it coming online. Once any phone is paired or browser signed in, this stays shut.</li>
+<li><strong>On a browser-first streamer</strong>: always with a code, from <strong>Access</strong> in the web settings.</li>
+</ul>
+<p>A phone unused for 60 days is dropped. Reinstalling the app means pairing again.</p>
+<h3>Status page</h3>
+<p>Open it with the streamer button at the top right of the player.</p>
+<ul>
+<li><strong>Power button</strong> (top right): shuts the streamer down, after a confirm. <strong>Restart <em>name</em></strong> and
+  <strong>Shutdown <em>name</em></strong> are at the bottom.</li>
+<li><strong>IDENTIFY</strong> (next to the name): the streamer's green light blinks fast for 30 seconds and an HDMI
+  screen shows its name. <strong>STOP</strong> ends it.</li>
+<li><strong>RENAME</strong>: a new name (letters, digits, hyphens). The streamer renews its certificates for the new
+  name; this phone follows it. Other phones find it under the new name in STREAMERS NEARBY.</li>
+<li><strong>Online / Offline</strong>, the network, its addresses, <strong>Temperature</strong>, <strong>Power</strong> (OK or Undervoltage),
+  <strong>Disk free</strong>.</li>
+<li><strong>Software</strong>: the streamer's version. Shown as a warning, with the app's version, when the streamer is
+  older than the app; update the streamer.</li>
+<li><strong>MUSIC QUALITY › SHOW</strong>: the streamer measures only while this is shown.</li>
+<li><strong>Music</strong>: green when playback has kept time for the last minute, yellow after a recent hiccup, red
+    while it stalls. With it, the format being played and what the stream needs against what the link can
+    carry (e.g. <code>24/96 · 4.6 of ~36 Mb/s</code>).</li>
+<li><strong>Headroom</strong>: what the link can carry over what the stream needs, now and as a bar per second for the
+    last 5 minutes (taller is more room; green, yellow when the link is tight, red when playback stalled).</li>
+<li><strong>Details</strong>: traffic per connection, drops, and for Wi-Fi the signal and disconnects over the last 5
+    minutes.</li>
+<li><strong>SERVICES</strong>: mpd and upmpdcli, with <strong>RESTART</strong> for each. A red dot is a service that isn't running.</li>
+<li><strong>WI-FI › CHANGE</strong>: move the streamer to another network. It leaves this one, so the phone must be able
+  to reach it on the new one.</li>
+<li><strong>QOBUZ</strong>: the sign-in for browsing Qobuz in the Library (below).</li>
+<li><strong>LIBRARIES</strong>: media servers (a NAS) added by address. Servers on the streamer's own network are found
+  by themselves and need nothing here. <strong>ADD</strong> takes a host name, address or URL; <strong>REMOVE</strong> drops one.</li>
+<li><strong>PHONES</strong>: phones paired with this streamer. <strong>ADD</strong> makes a pairing code; <strong>REMOVE</strong> unpairs one.</li>
+<li><strong>FACTORY RESET</strong> (bottom, red): see below.</li>
+</ul>
+<h3>Factory reset</h3>
+<p>Makes the streamer as it was on its first start, so it can be set up again, by you or by someone else,
+as a new streamer.</p>
+<ol>
+<li>Open the streamer's status page on a paired phone and tap <strong>FACTORY RESET</strong>.</li>
+<li>Read what it clears and keeps, type the streamer's name, and tap <strong>Reset *name</em></strong>.</li>
+</ol>
+<p>It clears: every phone and browser and their keys, Wi-Fi, the Qobuz sign-in, libraries added by address,
+settings (name, display, update choices), the update backup, and SSH: new host keys, the
+streamer login's authorized keys removed and its own key pair reissued. The name goes back to
+<strong>mucstreamer</strong>, with new certificates. It keeps the installed software, the Wi-Fi country, the time zone, the
+sound card setting and Ethernet.</p>
+<p>The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
+<strong>mucstreamer</strong> under STREAMERS NEARBY and tap <strong>Pair</strong> within 3 minutes of it starting (no code is
+needed while no phone is paired), then <strong>RENAME</strong> it. This phone forgets it: its pairing and the lists saved
+from it. Other phones keep it under its old name, offline; long-press it there to <strong>FORGET</strong>.</p>
+<p>SSH after a factory reset (only if you use SSH):</p>
+<ol>
+<li>Sign in to the web settings and add your public key again under <strong>Access › SSH</strong>: the reset removed it.</li>
+<li>On your computer, <code>ssh</code> now warns "REMOTE HOST IDENTIFICATION HAS CHANGED", because the streamer has
+new host keys. That is expected. Remove the old entry: <code>ssh-keygen -R name.local</code> (with the name you
+use, also its address if you connect by address).</li>
+<li><code>ssh login@name.local</code> again and answer <strong>yes</strong> to the new fingerprint.</li>
+</ol>
+<p>From the web settings: <strong>System › Factory reset</strong>. The app shows a PIN on the streamer's page; type it in
+the browser within 2 minutes. <strong>DENY</strong> in the app ends the request. On the streamer itself:
+<code>sudo mucstream-reset --factory</code>.</p>
+
+<h3>Player</h3>
+<p>Three tabs: <strong>NOW</strong>, <strong>LIBRARY</strong>, <strong>QUEUE</strong>. The queue lives on the streamer, so music keeps playing when
+the phone sleeps or leaves. There is no volume control: the amplifier sets the level.</p>
+<h4>Now</h4>
+<p>Art, title, artist and album, then the format the sound card is actually being sent (e.g. <code>FLAC 96/24</code>;
+MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.</p>
+<h4>Library</h4>
+<p>Media servers the streamer can see (your NAS, Qobuz), then <strong>Dropbox</strong>.</p>
+<ul>
+<li>Tap a folder to open it, a track to play it and the tracks after it.</li>
+<li>An album has <strong>PLAY</strong>, <strong>NEXT</strong> (after the current track) and <strong>QUEUE</strong> (at the end).</li>
+<li>Long-press a track or folder for <strong>Play</strong>, <strong>Play next</strong>, <strong>Add to queue</strong>.</li>
+<li>Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS.</li>
+</ul>
+<p>A NAS on another network doesn't answer discovery; add it once in the web settings (<strong>Library › Add</strong>)
+or with <code>sudo mucstream-library add &lt;address&gt;</code> on the streamer.</p>
+<h4>Qobuz (browse)</h4>
+<p><em>Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.</em></p>
+<p>Sign in once per streamer: status page › <strong>QOBUZ › SIGN IN</strong> opens Qobuz's own sign-in page, which hands
+the sign-in to the streamer. Then <strong>Qobuz</strong> appears in the Library. Lists show the codec only; Now shows the real rate while playing. <strong>SIGN OUT</strong> on the status
+page removes the streamer's Qobuz sign-in.</p>
+<h4>Spotify</h4>
+<p>Not supported. The streamer used an unofficial Spotify Connect player (librespot), which Spotify no
+longer gives audio (<a href="https://github.com/librespot-org/librespot/issues/1649" rel="noopener">librespot #1649</a>), so it
+was removed, with the app's Spotify tab.</p>
+<h4>Dropbox</h4>
+<p>In an app with no Dropbox key of its own (the published APK has none), <strong>Dropbox</strong> is grey and asks for one: type or
+paste it and tap <strong>ADD</strong>. <strong>GET A KEY</strong> opens the <a href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">MUC WhatsApp group</a>;
+ask there. The key stays in the app through updates, but not after an uninstall or on a new phone. To change
+it, long-press Dropbox › <strong>Remove Dropbox key</strong> and add the new one; you sign in to Dropbox again. Library ›
+<strong>Dropbox › SIGN IN</strong> (with <strong>PRIVACY POLICY</strong> below it) opens Dropbox's sign-in page; tap Allow. Each phone signs in to its own
+Dropbox, and the streamer never gets the sign-in.</p>
+<ul>
+<li>Folders, then files the streamer can play (FLAC, WAV, AIFF, M4A, MP3, Ogg, DSF/DFF). Names are file
+  names; <code>cover.jpg</code> or <code>folder.jpg</code> is a folder's picture.</li>
+<li>Tap a track to play it and the rest of its folder. Folders with tracks have PLAY, NEXT, QUEUE;
+  long-press a folder to play everything under it. Search finds files by name.</li>
+<li>Dropbox tracks are queued as links that last four hours. While the player is open, the app renews them.
+  With the phone away, a Dropbox track that starts more than about four hours after it was queued or last
+  renewed won't play.</li>
+<li>Long-press the Dropbox row to sign out, or (for a key you added) to <strong>Remove Dropbox key</strong>.</li>
+<li>"This Dropbox key no longer works. Ask for a new one." means the Dropbox app behind the key is gone;
+  remove the key and add a new one.</li>
+</ul>
+<h4>Queue</h4>
+<p>Tap a track to jump to it; long-press to <strong>Remove</strong>. <strong>CLEAR</strong> empties the queue.</p>
+<h3>Web settings</h3>
+<p>Manage the streamer from a browser at <code>https://&lt;streamer&gt;.local</code>.</p>
+<p><strong>Sign in a browser (the usual way):</strong></p>
+<ol>
+<li>Open <code>https://&lt;streamer&gt;.local</code>. The browser warns that the connection isn't private, because the
+   streamer makes its own certificate; continue to the site. (To stop the warning, download <strong>Root
+   certificate</strong> from the sign-in page and trust it for websites.)</li>
+<li>Click <strong>Request access</strong>.</li>
+<li>Open the streamer in the app, or the web settings in a browser that is already signed in. A <strong>Browser
+   sign-in</strong> box shows a 6-digit PIN, the browser's name and its address. No phone at hand:
+   <code>sudo mucstream-pair --browser</code> on the streamer prints the PIN.</li>
+<li>Type the PIN in the browser within 2 minutes and click <strong>Sign in</strong>.</li>
+</ol>
+<p><strong>The first browser on a browser-first streamer</strong> (see <a href="#browser">Browser first-pairing mode</a>): unplug the streamer, plug
+it back in, wait about a minute (a guess; a Pi 5 is quicker than a Pi 2), and click <strong>Request access</strong> within 3 minutes
+of power-on. You are in, with no PIN. This works only while no phone or browser is signed in; after that every
+other browser signs in the usual way, with the PIN shown at the top of the web settings, and phones need a code
+from <strong>Access</strong>. The factory reset PIN shows there too. A streamer set up for the app never lets a browser in
+without a PIN. To change the Wi-Fi later you need the app or SSH (<code>nmcli</code>); the web settings only show it.</p>
+<p><strong>Locked out of a browser-first streamer</strong>: shut it down, put an empty file named <code>mucstreamer-signin</code> on
+the SD card's boot drive, and power on. The streamer signs every browser out and deletes the file; then sign in as the
+first browser, within 3 minutes.</p>
+<p>The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first streamer
+the last signed-in browser stays however long it goes unused. It is listed under
+PHONES in the app (marked browser) and under <strong>Access</strong> in the web settings; <strong>Remove</strong> signs it out.</p>
+<p>Pages: <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>, <strong>Qobuz
+Connect</strong>, <strong>Library</strong> (servers found and added; add a NAS),
+<strong>Device</strong> (name, Wi-Fi country, time zone), <strong>Network</strong>, <strong>Access</strong> (paired phones and signed-in browsers, a code
+to add a phone, certificates and their renewal, SSH keys), <strong>System</strong> (restart, shut down, logs, factory
+reset).</p>
+<p><strong>SSH</strong> (Access page): paste a public key (one line, <code>ssh-ed25519 AAAA… you@computer</code>) and click **Add
+key<strong> to sign in as the streamer's login (<code>ssh login@name.local</code>, shown on the page). </strong>Remove** drops a
+key. After a factory reset, add your key here again.</p>
+<h3>Sound</h3>
+<p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
+its configuration. Now shows the format the sound card is sent.</p>
+</section>
+
+</main>
+
+<footer>
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="privacy.html">Privacy</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Qobuz, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+</body>
+</html>

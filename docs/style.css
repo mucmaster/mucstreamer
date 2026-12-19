@@ -181,9 +181,34 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .prep form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 1.5rem; max-width: 40rem; margin: 0 auto; text-align: left; }
 .prep label { display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
 .prep label.wide, .prep form .cta, .prep #problems, .prep #files { grid-column: 1 / -1; }
-.prep input, .prep textarea { font: 400 .95rem Inter, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .55rem .7rem; text-transform: none; letter-spacing: 0; }
-.prep input:focus, .prep textarea:focus { outline: none; border-color: var(--brass); }
+.prep input, .prep textarea, .prep select { font: 400 .95rem Inter, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .55rem .7rem; text-transform: none; letter-spacing: 0; }
+.prep input:focus, .prep textarea:focus, .prep select:focus { outline: none; border-color: var(--brass); }
 .prep form .cta { justify-self: center; background: none; cursor: pointer; font: inherit; font-weight: 600; color: var(--brass); }
 .prep #files { text-align: center; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
 .prep #files[hidden] { display: none; }
 .prep #problems { color: var(--red); margin: 0; }
+
+/* Control page (control.html): the two ways, who gets in, browser only */
+.control .tagline, .browser-only .tagline { max-width: 24ch; margin-left: auto; margin-right: auto; text-wrap: balance; }
+.ways { max-width: 46rem; margin: 3rem auto 0; text-align: left; }
+.ways a.way { display: block; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 2rem 1.5rem; color: inherit; text-decoration: none; }
+.ways a.way:hover { border-color: var(--line-strong); }
+.ways a.way.usual { border-color: var(--brass); }
+.ways h3 { margin: 0 0 .6rem; }
+.badge { display: inline-block; font-size: .7rem; font-weight: 600; letter-spacing: .15em; text-transform: uppercase; color: var(--ground); background: var(--brass); border-radius: 4px; padding: .15rem .45rem; vertical-align: middle; }
+.ways .badge { position: absolute; top: 1rem; right: 1rem; }
+.control h3.who { margin: 3.5rem 0 1rem; font-size: .8rem; color: var(--red); letter-spacing: .2em; text-transform: uppercase; }
+table.pairing { margin: 0 auto; border-collapse: collapse; max-width: 46rem; width: 100%; text-align: left; font-size: .9rem; }
+table.pairing th, table.pairing td { padding: .7rem .8rem; border-top: 1px solid var(--line); vertical-align: top; }
+table.pairing thead th { border-top: 0; color: var(--ink); font-weight: 600; }
+table.pairing tbody th { color: var(--muted); font-weight: 400; white-space: nowrap; }
+table.pairing td { color: var(--muted); }
+table.pairing td:nth-child(2), table.pairing thead th:nth-child(2) { color: var(--ink); }
+.browser-only ol.howto { max-width: 40rem; margin: 2.5rem auto 1.5rem; text-align: left; color: var(--muted); font-size: .95rem; }
+.browser-only ol.howto li { padding: .35rem 0; line-height: 1.6; }
+.browser-only ol.howto strong { color: var(--ink); }
+.browser-only ol.howto a { color: var(--brass); }
+@media (max-width: 560px) { table.pairing tbody th { white-space: normal; } table.pairing { font-size: .82rem; } }
+.control p.intro { max-width: 38rem; margin: -1.5rem auto 0; color: var(--muted); line-height: 1.6; }
+.control p.intro.either { margin: 2.5rem auto 0; }
+.ways code { font-size: .85em; color: var(--ink); overflow-wrap: anywhere; }

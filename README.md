@@ -24,7 +24,7 @@ reboots. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING
 "Apt repositories", then `sudo apt install mucstreamer` and a reboot.
 
 With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
-(cloud-init `user-data` and `network-config`) to copy onto a freshly written card's boot partition; at first boot
+(cloud-init `user-data` and `network-config`) to copy onto a freshly written SD card's boot partition; at first boot
 the Pi joins your network, runs the same script and restarts once.
 
 To build everything yourself: [BUILDING.md](BUILDING.md).
@@ -157,7 +157,7 @@ and ships a 2-minute systemd watchdog for it (`/usr/lib/systemd/system/mpd.servi
 - **HiFiBerry with an ID chip (Digi2 Pro, DAC2 Pro):** nothing to do. When the firmware has read a HiFiBerry ID chip, the package adds no `dtoverlay=` line. A board without a chip (older Digi+ Pro) needs its `dtoverlay=` line in config.txt; with none, the package adds `hifiberry-digi-pro`.
 - **HiFiBerry DAC boards (DAC+, DAC+ Pro, DAC2 Pro):** the DAC chip has its own volume and filters. With no mixer in mpd, the control service sets them at every start: Digital and Analogue at 0 dB, no Analogue boost, de-emphasis off (stored with `alsactl store`). Set the volume on the amplifier.
 - **Pi 2 (no Wi-Fi or Bluetooth):** use Ethernet and the 32-bit Lite image. Bluetooth setup stops at boot when there is no Wi-Fi device; pair phones with `sudo mucstream-pair`.
-- **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound card's controls, the desktop catches the power button, and tty1 logs in automatically.
+- **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound SD card's controls, the desktop catches the power button, and tty1 logs in automatically.
 - **Qobuz Connect** (casting from the Qobuz app, through qobuz-proxy) was removed after 1.32: Qobuz plays through the app's own Qobuz sign-in (*Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.*). MUCstreamer no longer starts, configures or depends on qobuz-proxy, and leaves an installed one alone. To remove it: `sudo apt purge qobuz-proxy`, then `sudo rm -rf /var/lib/qobuz-proxy` and `sudo userdel qobuz-proxy`.
 - **Logs across reboots:** Raspberry Pi OS keeps the journal in RAM only. To keep it, add `/etc/systemd/journald.conf.d/50-persistent.conf` with `[Journal]`, `Storage=persistent`, `SystemMaxUse=64M`.
 
@@ -209,12 +209,14 @@ signed by that streamer's CA.
 2. With a one-time code (valid 5 minutes, five wrong tries burn it), typed
    under "Use a code instead". A paired phone makes one with ADD on its
    PHONES list (`POST /pair/code`); `sudo mucstream-pair` prints one too.
-3. Only while no phone is paired (first setup, or after every phone was
-   removed): within 3 minutes of the streamer coming online after power-on
+3. Only on a streamer in App first-pairing mode (the default; see Web settings sign-in),
+   and only while no phone is paired and no browser signed in (first setup, or
+   after every one was removed): within 3 minutes of the streamer coming online after power-on
    (its control service starting; about a minute after power-on on a Pi 2),
    unplug the streamer, plug it back
-   in and tap Pair. Once a phone is paired this window stays shut, so a
-   restart doesn't let other devices on the network pair.
+   in and tap Pair. Once a phone is paired or a browser signed in this window
+   stays shut, so a restart doesn't let other devices on the network pair.
+   (`mucstream_control.first_pairing_open`.)
 
 `sudo mucstream-reset` makes a new CA and forgets every phone and browser.
 `sudo mucstream-reset --factory` (or FACTORY RESET in the app, or the web
@@ -238,7 +240,23 @@ phones get the PIN in `GET /status` (`signin`) and the app shows it on the
 streamer's page; `sudo mucstream-pair --browser` prints it. The right PIN
 sets a random token as an HttpOnly, Secure, SameSite=Strict cookie; the
 streamer keeps only its SHA-256, in `/var/lib/mucstream/browsers.json`. Five
-wrong PINs cancel a request. A browser unused for 30 days is dropped. The
+wrong PINs cancel a request. A browser unused for 30 days is dropped.
+
+Signed-in browsers also see the waiting sign-in PINs (`GET /api/pins`, shown
+above every page of the web settings).
+
+A streamer is in App first-pairing mode unless the file `mucstreamer-browser` (or
+`mucstreamer-browser.txt`) is on its boot partition: the Prepare-an-SD-SD card page
+writes it when "First-pairing mode: Browser" is chosen, for people with no Android phone,
+and a factory reset keeps it. On a browser-first streamer the first browser
+gets in without a PIN, in the same power-on window as the phones' no-code
+pairing (3 minutes), and only while no phone is paired and no browser signed
+in (`mucstream_browsers.claim`, checked under the sessions lock so two
+browsers can't both get in). Outside the window the request answers
+`unclaimed: true` and the page says to restart the streamer. Every later
+browser needs a PIN, phones always need a code (the web settings' Access page
+makes one), and signed-in browsers also see factory reset PINs. A Bluetooth
+setup still pairs the phone that completes it. The
 page's own certificate comes from the streamer (`mucstream_webca.py`):
 browsers warn until its root is trusted, which is optional.
 

@@ -1,4 +1,4 @@
-// "Prepare a card" (prepare.html): builds the two cloud-init files Raspberry Pi OS 13 reads from the card's
+// "Prepare an SD card" (prepare.html): builds the two cloud-init files Raspberry Pi OS 13 reads from the SD card's
 // boot partition at first boot. Everything happens in this browser; nothing is sent anywhere.
 // The layout copies what Raspberry Pi Imager 2 writes (checked against a real card, Dec 2026), plus a first-boot
 // command that fetches and runs https://mucbits.ca/install.sh, and a reboot when it is done.
@@ -50,6 +50,8 @@ function userData(v) {
   if (v.key) lines.push("  ssh_authorized_keys:", `    - ${q(v.key)}`);
   lines.push("ssh_pwauth: false", "runcmd:");
   if (v.key) lines.push("  - [ systemctl, enable, --now, ssh ]");
+  // Led from a browser (no Android app): a flag on the boot partition, kept by a factory reset (mucstream_browsers.py).
+  if (v.lead === "browser") lines.push("  - [ touch, /boot/firmware/mucstreamer-browser ]");
   lines.push(
     // The Pi has no clock battery: wait for network time (up to 5 minutes) before HTTPS.
     "  - - sh",
@@ -106,7 +108,7 @@ if (typeof document !== "undefined") {
       name: $("name").value.trim().toLowerCase(), user: $("user").value.trim(),
       ssid: $("ssid").value, password: $("password").value,
       country: $("country").value.trim().toUpperCase(), timezone: $("timezone").value.trim(),
-      key: $("key").value.trim(),
+      key: $("key").value.trim(), lead: $("lead").value,
     };
     const bad = problems(v);
     $("problems").textContent = bad.join(". ");

@@ -17,6 +17,35 @@ Download the APK from the [Download page](https://mucbits.ca/download.html), or 
 switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
 each streamer again. For Dropbox, build with your Dropbox app key, or add your Dropbox key again.
 
+## Two ways to control a streamer
+
+You don't want someone else controlling your MUCstreamer, and we want to help you keep it that way. That's
+why you pair each controller. There are two ways to do this:
+
+**App first-pairing mode (the usual way).** Your Android app sets the streamer up over Bluetooth, and pairs
+as it does. If the streamer is already on your network (Wi-Fi from the SD card, or Ethernet), then for your
+security the first app must pair within 3 minutes of powering on your MUCstreamer. If your app refuses to
+pair, reboot and try again. Every streamer is in this mode unless you choose otherwise when you prepare its
+SD card.
+
+**Browser first-pairing mode.** For any non-Android phone; selected when you prepare the SD card. Log in to
+your networked MUCstreamer at `https://name.local`, with the name you gave it on the SD card
+(`https://mucstreamer.local` if you kept the suggested name). Or plug in an HDMI monitor: when nothing is
+playing, it shows the streamer's name and address. Like App first-pairing mode, you have 3 minutes after
+powering on to log in.
+
+Either way, once a phone or browser is paired, it can vouch for any other with a one-time PIN. And once
+paired, the app plays your music and shows its stream; a browser manages the streamer (playing music in a
+browser isn't built yet; until it is, use a UPnP or OpenHome control app on the phone).
+
+Who gets in, at a glance:
+
+- **App first-pairing (usual):** the phone that does Bluetooth setup is paired. More phones: a code from **ADD**
+  in the app. Browsers: a PIN that the app, or any signed-in browser, shows.
+- **Browser first-pairing:** the first browser to ask within 3 minutes of power-on gets in with no PIN. More
+  browsers: a PIN that a signed-in browser shows. Phones: a code from **Access** in the web settings.
+  Locked out: a `mucstreamer-signin` file on the SD card (Web settings, below).
+
 ## Make a new streamer
 
 You need a Raspberry Pi with a HiFiBerry board, a microSD card and a computer with
@@ -24,16 +53,16 @@ You need a Raspberry Pi with a HiFiBerry board, a microSD card and a computer wi
 
 **No SSH (recommended):**
 
-1. In Imager, write **Raspberry Pi OS Lite (64-bit)** to the card (32-bit on a Pi 2). When Imager offers to
+1. In Imager, write **Raspberry Pi OS Lite (64-bit)** to the SD card (32-bit on a Pi 2). When Imager offers to
    customise the OS, choose **No**.
 2. Open [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html). Type the streamer's name, your Wi-Fi network
    and password (leave them empty if the Pi is on a cable), and **Make files**. Download **user-data** and
    **network-config**. Nothing you type leaves your browser.
-3. Open the card's boot drive (it shows up as **bootfs**) and copy both files onto it, replacing the ones there.
-4. Put the card in the Pi and power it on. It joins your network, installs MUCstreamer and restarts once. Allow
+3. Open the SD card's boot drive (it shows up as **bootfs**) and copy both files onto it, replacing the ones there.
+4. Put the SD card in the Pi and power it on. It joins your network, installs MUCstreamer and restarts once. Allow
    about 15 minutes; it needs the internet the whole time.
 
-**With SSH:** write the card in Imager with SSH on (and your Wi-Fi), then on the Pi run
+**With SSH:** write the SD card in Imager with SSH on (and your Wi-Fi), then on the Pi run
 
 ```
 curl -fsSL https://mucbits.ca/install.sh | sudo sh
@@ -41,7 +70,13 @@ curl -fsSL https://mucbits.ca/install.sh | sudo sh
 
 It checks the package keys, installs MUCstreamer and restarts.
 
-Either way, the streamer then appears under **STREAMERS NEARBY** as **Wi-Fi**: tap it to pair (below). From then
+**Browser first-pairing mode:** on the SD card page (step 2), choose **First-pairing mode: Browser** and fill in the Wi-Fi (or
+use a cable). With SSH instead, set the Wi-Fi in Imager's settings, and before the first start put an empty
+file named `mucstreamer-browser` on the SD card's boot drive. Without the app there is no other way to give the
+streamer Wi-Fi. When it has started, sign in from a browser (Web settings, below). A factory reset keeps a
+streamer browser-first; deleting that file from the SD card makes it app-first again.
+
+Either way, an app-first streamer then appears under **STREAMERS NEARBY** as **Wi-Fi**: tap it to pair (below). From then
 on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, check the Wi-Fi name and
 password and start again from step 2. With SSH, the install's log is `/var/log/mucstreamer-install.log`.
 
@@ -97,7 +132,8 @@ streamer accepts only phones it has paired.
   PHONES. The code works once, for 5 minutes. On the new phone, open the streamer, tap **Use a code
   instead**, type it and tap **Pair**. `sudo mucstream-pair` on the streamer prints a code too.
 - **With no phone paired at all**: unplug the streamer, plug it back in, and tap **Pair** within 3
-  minutes of it coming online. Once any phone is paired, this stays shut.
+  minutes of it coming online. Once any phone is paired or browser signed in, this stays shut.
+- **On a browser-first streamer**: always with a code, from **Access** in the web settings.
 
 A phone unused for 60 days is dropped. Reinstalling the app means pairing again.
 
@@ -152,7 +188,8 @@ sound card setting and Ethernet.
 
 The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
 **mucstreamer** under STREAMERS NEARBY and tap **Pair** within 3 minutes of it starting (no code is
-needed while no phone is paired), then **RENAME** it. This phone forgets it: its pairing and the lists saved
+needed while no phone or browser is signed in), then **RENAME** it. A browser-first streamer: sign in from a
+browser in those 3 minutes instead (see Web settings). This phone forgets it: its pairing and the lists saved
 from it. Other phones keep it under its old name, offline; long-press it there to **FORGET**.
 
 SSH after a factory reset (only if you use SSH):
@@ -163,8 +200,8 @@ SSH after a factory reset (only if you use SSH):
    use, also its address if you connect by address).
 3. `ssh login@name.local` again and answer **yes** to the new fingerprint.
 
-From the web settings: **System › Factory reset**. The app shows a PIN on the streamer's page; type it in
-the browser within 2 minutes. **DENY** in the app ends the request. On the streamer itself:
+From the web settings: **System › Factory reset**. The app shows a PIN on the streamer's page (on a
+browser-first streamer, the top of the web settings shows it); type it in the browser within 2 minutes. **DENY** in the app ends the request. On the streamer itself:
 `sudo mucstream-reset --factory`.
 
 ## Player
@@ -248,17 +285,41 @@ Tap a track to jump to it; long-press to **Remove**. **CLEAR** empties the queue
 
 ## Web settings
 
-Manage the streamer from a browser at `https://<streamer>.local`. You sign the browser in with your phone.
+Manage the streamer from a browser at `https://<streamer>.local`.
+
+**Sign in a browser (the usual way):**
 
 1. Open `https://<streamer>.local`. The browser warns that the connection isn't private, because the
    streamer makes its own certificate; continue to the site. (To stop the warning, download **Root
    certificate** from the sign-in page and trust it for websites.)
 2. Click **Request access**.
-3. Open the streamer in the app. A **Browser sign-in** box shows a 6-digit PIN, the browser's name and its
-   address. No phone at hand: `sudo mucstream-pair --browser` on the streamer prints the PIN.
+3. Open the streamer in the app, or the web settings in a browser that is already signed in. A **Browser
+   sign-in** box shows a 6-digit PIN, the browser's name and its address. No phone at hand:
+   `sudo mucstream-pair --browser` on the streamer prints the PIN.
 4. Type the PIN in the browser within 2 minutes and click **Sign in**.
 
-The browser stays signed in until it goes 30 days without opening the web settings. It is listed under
+**The first browser on a browser-first streamer:**
+
+1. Unplug the streamer and plug it back in. Wait about a minute for it to start (a guess; a Pi 5 is quicker
+   than a Pi 2).
+2. Open `https://<streamer>.local`, continue past the warning, and click **Request access** within 3 minutes
+   of power-on. You are in, with no PIN. If the page asks you to restart the streamer, the 3 minutes had passed.
+
+This works only while no phone or browser is signed in. After that, every other browser signs in the usual
+way: the PIN shows at the top of the web settings in each signed-in browser. Phones need a pairing code
+(**Access** makes one). The factory reset PIN shows there too. A streamer set up for the app never lets a
+browser in without a PIN. To change the Wi-Fi later you need the app (**WI-FI › CHANGE**) or SSH (`nmcli`);
+the web settings only show it.
+
+**Locked out of a browser-first streamer** (the browser's data was cleared, or you changed browser or phone):
+
+1. Shut the streamer down (or unplug it), take out the SD card and put an empty file named `mucstreamer-signin`
+   on its boot drive.
+2. Put the SD card back and power on. The streamer signs every browser out and deletes the file.
+3. Sign in as the first browser (above), within 3 minutes.
+
+The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first
+streamer the last signed-in browser stays however long it goes unused. It is listed under
 PHONES in the app (marked browser) and under **Access** in the web settings; **Remove** signs it out.
 
 Pages: **Status** (output format, software, temperature, power, storage, services), **Qobuz**, **Qobuz

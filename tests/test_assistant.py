@@ -118,6 +118,20 @@ class Assistant(unittest.TestCase):
             f.write("123456 9999999999\n")
         self.assertEqual(control.take_pair_code("123456"), "phone")
 
+    def test_no_code_window_shut_once_a_browser_is_in(self):
+        b = control.browsers
+        saved = control.pair_window_open, control.ca.phones, b.browsers, b.browser_led
+        try:
+            control.pair_window_open, control.ca.phones = (lambda: True), (lambda: {})
+            b.browsers, b.browser_led = (lambda: {}), (lambda: False)
+            self.assertTrue(control.first_pairing_open())
+            b.browsers = lambda: {"b1": {"name": "Safari iOS"}}
+            self.assertFalse(control.first_pairing_open())   # a browser is in: the streamer is claimed
+            b.browsers, b.browser_led = (lambda: {}), (lambda: True)
+            self.assertFalse(control.first_pairing_open())   # browser-first: phones always need a code
+        finally:
+            control.pair_window_open, control.ca.phones, b.browsers, b.browser_led = saved
+
     def test_assistants_cannot_reach_the_dangerous_routes(self):
         for route in (("POST", "/wifi"), ("POST", "/pair/code"), ("POST", "/phones/remove"), ("POST", "/shutdown"),
                       ("POST", "/reboot"), ("POST", "/updates"), ("POST", "/updates/run"), ("POST", "/qobuz"),

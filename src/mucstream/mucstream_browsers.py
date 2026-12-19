@@ -11,6 +11,23 @@ A browser proves that the person at it holds a phone paired with this streamer:
   3. The person types the PIN in the browser. The streamer gives the browser a
      random token in a cookie and keeps only its SHA-256.
 
+Who leads (browser_led): by default the app does (as above). A card made for people with no
+Android phone carries the file BROWSER_FLAG on its boot partition (the Prepare-a-card page
+writes it; it can also be made by hand, and a factory reset keeps it). Then:
+  - the first browser on a streamer nobody has claimed (no paired phone, no signed-in browser)
+    gets in without a PIN, but only in the power-on window, the same window as the app's
+    no-code pairing (mucstream_control.pair_window_open). Every later browser needs a PIN;
+  - phones never pair without a code (mucstream_control.first_pairing_open);
+  - signed-in browsers see factory reset PINs too, as paired phones do;
+  - the last signed-in browser is never dropped for being unused (_live), so the owner isn't
+    locked out by time alone.
+Signed-in browsers see sign-in PINs either way.
+
+Locked out (the cookie was lost: browser data cleared, another browser or phone): put the file
+RECOVER_FLAG on the card's boot partition. At its next start the streamer signs out every browser
+and deletes the file (recover_from_card), so on a browser-first streamer with no paired phone the
+first browser in the power-on window gets in again. Only someone holding the card can do that.
+
 A browser unused for EXPIRE_SECONDS is dropped, cookie and row both. Five
 wrong PINs cancel a request. At most MAX_PENDING requests wait at once (the
 oldest goes), and one per network address.
@@ -35,6 +52,34 @@ MAX_PENDING = 3
 EXPIRE_SECONDS = 30 * 86400   # a browser unused this long is dropped
 SEEN_RESOLUTION = 3600        # write "seen" at most hourly (SD card wear)
 COOKIE = "muc"
+BOOT_DIRS = os.environ.get("MUCSTREAM_BOOT_DIRS", "/boot/firmware:/boot").split(":")
+BROWSER_FLAG = "mucstreamer-browser"   # also read with .txt, as Windows may save it
+RECOVER_FLAG = "mucstreamer-signin"     # the same
+
+
+def _boot_files(name):
+    return [os.path.join(d, name + ext) for d in BOOT_DIRS for ext in ("", ".txt")]
+
+
+def browser_led():
+    """True if this streamer is led from browsers (BROWSER_FLAG on the boot partition)."""
+    return any(os.path.isfile(f) for f in _boot_files(BROWSER_FLAG))
+
+
+def recover_from_card():
+    """At the control service's start: if RECOVER_FLAG is on the boot partition, sign out every
+    browser, cancel waiting requests and delete the file. Returns how many browsers went, or None."""
+    found = [f for f in _boot_files(RECOVER_FLAG) if os.path.isfile(f)]
+    if not found:
+        return None
+    n = remove_all()
+    cancel_all_requests()
+    for f in found:
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    return n
 
 
 def _sessions_path():
@@ -131,13 +176,30 @@ def confirm(rid, pin):
             return None
         del reqs[str(rid)]
         _write(_requests_path(), reqs)
+    with _Lock(_sessions_path()):
+        return _new_session(_read(_sessions_path()), req["name"], now)
+
+
+def _new_session(data, name, now):
     token = secrets.token_urlsafe(32)
     sid = secrets.token_hex(8)
-    with _Lock(_sessions_path()):
-        data = _read(_sessions_path())
-        data[sid] = {"name": req["name"], "hash": _hash(token), "added": int(now), "seen": int(now)}
-        _write(_sessions_path(), data)
+    data[sid] = {"name": _clean_name(name), "hash": _hash(token), "added": int(now), "seen": int(now)}
+    _write(_sessions_path(), data)
     return token, sid
+
+
+def claim(name, phones_paired):
+    """The first browser on an unclaimed streamer: (token, session id), or None once anyone is in.
+    The caller checks the power-on window; the empty check is done under the lock, so two
+    browsers racing in the window can't both get in."""
+    if phones_paired:
+        return None
+    now = time.time()
+    with _Lock(_sessions_path()):
+        data = _live(_read(_sessions_path()), now)
+        if data:
+            return None
+        return _new_session(data, name, now)
 
 
 def cancel_all_requests():
@@ -151,6 +213,16 @@ def _expired(info, now):
     return now - max(info.get("seen", 0), info.get("added", 0)) > EXPIRE_SECONDS
 
 
+def _live(data, now):
+    """The browsers to keep: those used within EXPIRE_SECONDS. On a browser-first streamer the
+    last one left (the most recently used) is kept however long it has gone unused."""
+    live = {k: v for k, v in data.items() if not _expired(v, now)}
+    if not live and data and browser_led():
+        last = max(data, key=lambda k: max(data[k].get("seen", 0), data[k].get("added", 0)))
+        live = {last: data[last]}
+    return live
+
+
 def check(token):
     """The signed-in browser for this cookie token: (session id, info), or (None, None).
     Records that it was seen; drops it once it has expired."""
@@ -162,7 +234,7 @@ def check(token):
         data = _read(_sessions_path())
         for sid, info in data.items():
             if hmac.compare_digest(info.get("hash", ""), h):
-                if _expired(info, now):
+                if _expired(info, now) and sid not in _live(data, now):
                     del data[sid]
                     _write(_sessions_path(), data)
                     return None, None
@@ -178,7 +250,7 @@ def browsers():
     now = time.time()
     with _Lock(_sessions_path()):
         data = _read(_sessions_path())
-        live = {k: v for k, v in data.items() if not _expired(v, now)}
+        live = _live(data, now)
         if len(live) != len(data):
             _write(_sessions_path(), live)
     return {k: {"name": v.get("name", ""), "added": v.get("added", 0), "seen": v.get("seen", 0)}
