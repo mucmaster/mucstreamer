@@ -224,8 +224,14 @@ class Identify(unittest.TestCase):
             self.assertEqual(f.read(), "none")
         identify.start(0)
         self.assertEqual(identify.until(), 0)
-        time.sleep(0.1)
-        with open(os.path.join(identify.LEDS, "ACT", "trigger")) as f:
+        # The blink thread puts the trigger back once it wakes; on a busy CI runner that can take over 0.1 s.
+        trigger = os.path.join(identify.LEDS, "ACT", "trigger")
+        for _ in range(200):
+            with open(trigger) as f:
+                if f.read() == "mmc0":
+                    break
+            time.sleep(0.01)
+        with open(trigger) as f:
             self.assertEqual(f.read(), "mmc0")
 
     def test_trigger_parse(self):
