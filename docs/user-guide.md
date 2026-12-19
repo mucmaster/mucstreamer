@@ -63,13 +63,24 @@ You need a Raspberry Pi with a HiFiBerry board, a microSD card and a computer wi
 4. Put the SD card in the Pi and power it on. It joins your network, installs MUCstreamer and restarts once. Allow
    about 15 minutes; it needs the internet the whole time.
 
+**The Pi's lights tell you how it is going:**
+
+| Lights | Meaning |
+|---|---|
+| Red and green taking turns, every half second (a Pi 5's one light turns red, then green) | Installing. Leave it on. |
+| Back to normal after that: red steady, green flickering (a Pi 5: green) | Done: it is a MUCstreamer. |
+| Red flashing fast, green off | The install stopped. Restart the Pi or write the SD card again (below). |
+
+For the first few minutes after power on, before the install starts, the lights look normal: Raspberry Pi OS sets
+itself up first. The lights may be hard to see inside some cases.
+
 **With SSH:** write the SD card in Imager with SSH on (and your Wi-Fi), then on the Pi run
 
 ```
 curl -fsSL https://mucbits.ca/install.sh | sudo sh
 ```
 
-It checks the package keys, installs MUCstreamer and restarts.
+It checks the package keys, installs MUCstreamer and restarts. The lights show the same as above.
 
 **Browser first-pairing mode:** on the SD card page (step 2), choose **First-pairing mode: Browser** and fill in the Wi-Fi (or
 use a cable). With SSH instead, set the Wi-Fi in Imager's settings, and before the first start put an empty
@@ -78,8 +89,8 @@ streamer Wi-Fi. When it has started, sign in from a browser (Web settings, below
 streamer browser-first; deleting that file from the SD card makes it app-first again.
 
 Either way, an app-first streamer then appears under **STREAMERS NEARBY** as **Wi-Fi**: tap it to pair (below). From then
-on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, check the Wi-Fi name and
-password and start again from step 2. With SSH, the install's log is `/var/log/mucstreamer-install.log`.
+on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, or the red light flashes fast,
+check the Wi-Fi name and password and start again from step 1. With SSH, the install's log is `/var/log/mucstreamer-install.log`.
 
 ## Start screen
 

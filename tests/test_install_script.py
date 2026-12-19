@@ -137,6 +137,55 @@ class InstallScript(unittest.TestCase):
         self.assertIn("failed", p.stderr)
         self.assertFalse(any(c.startswith("systemctl") for c in calls))
 
+    def fake_leds(self, act="none [mmc0] timer", act_level="0", pwr="none timer [input]", pwr_level="1"):
+        """Lights as a Pi 3 has them (a Pi 5's PWR is "[none]", off). Sysfs is plain files here."""
+        leds = self.root / "sys/class/leds"
+        for name, trigger, level in (("ACT", act, act_level), ("PWR", pwr, pwr_level)):
+            (leds / name).mkdir(parents=True)
+            (leds / name / "trigger").write_text(trigger + "\n")
+            (leds / name / "brightness").write_text(level + "\n")
+        return leds
+
+    def read(self, path):
+        return path.read_text().strip()
+
+    def test_lights_take_turns_then_go_back(self):
+        leds = self.fake_leds()
+        # During the full upgrade, sample both lights three times, half a second apart.
+        probe = ("for i in 1 2 3; do sleep 0.5; echo \"leds $(cat $LEDS/PWR/brightness)$(cat $LEDS/ACT/brightness)"
+                 " $(cat $LEDS/PWR/trigger)\" >>\"$CALLS\"; done")
+        stub = self.tmp / "bin" / "apt-get"
+        stub.write_text(stub.read_text() + f'\ncase "$*" in *full-upgrade*) {probe} ;; esac\n')
+        p, calls = self.run_script(LEDS=str(leds))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        samples = [c.split()[1:] for c in calls if c.startswith("leds ")]
+        self.assertEqual({s[1] for s in samples}, {"none"}, "kernel triggers off while installing")
+        self.assertLessEqual({"10", "01"}, {s[0] for s in samples}, "red, then green, in turn")
+        self.assertEqual(self.read(leds / "ACT/trigger"), "mmc0")      # back to the SD card's activity
+        self.assertEqual(self.read(leds / "PWR/trigger"), "input")     # back to the Pi 3's power watch
+
+    def test_light_with_no_trigger_goes_back_to_its_brightness(self):
+        leds = self.fake_leds(pwr="[none] timer", pwr_level="0")      # a Pi 5's red: off while running
+        p, _ = self.run_script("--no-reboot")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.read(leds / "PWR/trigger"), "none")
+        self.assertEqual(self.read(leds / "PWR/brightness"), "0")
+
+    def test_failure_flashes_red(self):
+        leds = self.fake_leds()
+        p, _ = self.run_script(APT_FAIL="full-upgrade")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertEqual(self.read(leds / "ACT/trigger"), "none")
+        self.assertEqual(self.read(leds / "ACT/brightness"), "0")
+        self.assertEqual(self.read(leds / "PWR/trigger"), "timer")
+        self.assertEqual(self.read(leds / "PWR/delay_on"), "100")
+        self.assertEqual(self.read(leds / "PWR/delay_off"), "100")
+
+    def test_no_lights_no_trouble(self):
+        p, _ = self.run_script("--no-reboot")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertFalse((self.root / "sys").exists())
+
     def test_bad_argument(self):
         p, _ = self.run_script("--frobnicate")
         self.assertEqual(p.returncode, 2)
