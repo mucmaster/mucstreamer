@@ -732,6 +732,12 @@ def main():
             log.info("first boot is over: deleted cloud-init's files (%s)", ", ".join(gone))
     except Exception:
         log.exception("cloud-init files")
+    try:   # locked out of the web settings: a file on the card signs every browser out (mucstream_browsers)
+        n = browsers.recover_from_card()
+        if n is not None:
+            log.info("%s found on the card: signed out %d browser(s)", browsers.RECOVER_FLAG, n)
+    except Exception:
+        log.exception("browser recovery file")
     ca.ensure_ca()
     mucstream_admin.start(sys.modules[__name__])   # local socket for the web settings page
     global NET

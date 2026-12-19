@@ -84,6 +84,37 @@ class Browsers(unittest.TestCase):
         self.assertEqual(browsers.browsers(), {})
         self.assertEqual(browsers.check(token), (None, None))
 
+    def _signed_in(self, name, age=0):
+        rid, _ = browsers.request(name, name)
+        token, sid = browsers.confirm(rid, [w for w in browsers.pending() if w["name"] == name][0]["pin"])
+        data = json.load(open(browsers._sessions_path()))
+        data[sid]["seen"] = data[sid]["added"] = int(time.time()) - age
+        browsers._write(browsers._sessions_path(), data)
+        return token, sid
+
+    def test_browser_led_keeps_its_last_browser(self):
+        open(FLAG, "w").close()
+        self.addCleanup(os.remove, FLAG)
+        old = browsers.EXPIRE_SECONDS + 10
+        t1, s1 = self._signed_in("older", old + 100)
+        t2, s2 = self._signed_in("last", old)
+        self.assertEqual(list(browsers.browsers()), [s2])             # the most recently used one stays
+        self.assertEqual(browsers.check(t1), (None, None))
+        self.assertEqual(browsers.check(t2)[0], s2)                   # and still signs in
+        self.assertIsNone(browsers.claim("intruder", phones_paired=False))   # so the streamer is still claimed
+
+    def test_recovery_file_signs_every_browser_out(self):
+        self.assertIsNone(browsers.recover_from_card())               # no file: nothing happens
+        token, _ = self._signed_in("lost cookie")
+        browsers.request("waiting", "w")
+        rec = os.path.join(os.environ["MUCSTREAM_BOOT_DIRS"], "mucstreamer-signin.txt")
+        open(rec, "w").close()
+        self.assertEqual(browsers.recover_from_card(), 1)
+        self.assertFalse(os.path.exists(rec))                         # used once
+        self.assertEqual((browsers.browsers(), browsers.pending()), ({}, []))
+        self.assertEqual(browsers.check(token), (None, None))
+        self.assertTrue(browsers.claim("owner again", phones_paired=False))
+
     def test_old_browser_certificates_are_forgotten(self):
         ca.ensure_ca()
         ca._write("phones.json", json.dumps({"aa": {"name": "Pixel", "added": int(time.time())},

@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  *  build.gradle.kts), what it shows, and where the next tap lands, in fractions of the picture (or none). */
 internal data class TourStep(val src: String, val text: String, val tapX: Float? = null, val tapY: Float? = null)
 
-// The "Set up" part of the App page's walkthrough (docs/app.html), with the same pictures and words.
+// The "Set up" part of the App page's walkthrough (docs/control.html), with the same pictures and words.
 internal val SETUP_TOUR = listOf(
     TourStep("assets/app/01-start.webp", "Start screen. MUCstreamers on your network show up by themselves. Tap Search to find a new one.", 0.50f, 0.92f),
     TourStep("assets/app/02-search.webp", "A new MUCstreamer waits in Bluetooth setup. Tap it.", 0.50f, 0.413f),
