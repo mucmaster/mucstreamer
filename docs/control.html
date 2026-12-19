@@ -42,7 +42,7 @@
       <tr><th>First in</th><td>The phone that does Bluetooth setup</td><td>The first browser to ask within 3&nbsp;minutes of power-on</td></tr>
       <tr><th>More phones</th><td>A code from ADD in the app</td><td>A code from Access in the web settings</td></tr>
       <tr><th>More browsers</th><td>A PIN shown in the app or a signed-in browser</td><td>A PIN shown in a signed-in browser</td></tr>
-      <tr><th>Locked out</th><td>Restart, pair within 3&nbsp;minutes (no phone paired)</td><td>A <code>mucstreamer-signin</code> file on the SD card</td></tr>
+      <tr><th>Locked out</th><td>A <code>mucstreamer-signin</code> file on the SD card</td><td>A <code>mucstreamer-signin</code> file on the SD card</td></tr>
     </tbody>
   </table>
 </section>
@@ -155,7 +155,7 @@
     <li>Click <strong>Request access</strong> within 3 minutes of power-on. The first browser gets in with no PIN. Too late? Unplug it, plug it back in, and try again.</li>
     <li>Everyone after that clicks <strong>Request access</strong> too, and types the PIN shown at the top of your web settings. Phones pair with a code from <strong>Access</strong>.</li>
   </ol>
-  <p class="note">Locked out (browser data cleared, a new phone)? Put an empty file named <code>mucstreamer-signin</code> on the SD card's boot drive and power on: the streamer signs every browser out, and the first browser in again within 3 minutes is the owner. The web page manages the streamer; playing music from it isn't built yet, so use a UPnP or OpenHome control app until it is.</p>
+  <p class="note">Locked out (browser data cleared, a new phone)? Put an empty file named <code>mucstreamer-signin</code> on the SD card's boot drive and power on: the streamer unpairs every phone and signs every browser out, and the first browser in again within 3 minutes is the owner. The web page manages the streamer; playing music from it isn't built yet, so use a UPnP or OpenHome control app until it is.</p>
 </section>
 
 <section class="guide" id="guide">
@@ -340,9 +340,11 @@ of power-on. You are in, with no PIN. This works only while no phone or browser 
 other browser signs in the usual way, with the PIN shown at the top of the web settings, and phones need a code
 from <strong>Access</strong>. The factory reset PIN shows there too. A streamer set up for the app never lets a browser in
 without a PIN. To change the Wi-Fi later you need the app or SSH (<code>nmcli</code>); the web settings only show it.</p>
-<p><strong>Locked out of a browser-first streamer</strong>: shut it down, put an empty file named <code>mucstreamer-signin</code> on
-the SD card's boot drive, and power on. The streamer signs every browser out and deletes the file; then sign in as the
-first browser, within 3 minutes.</p>
+<p><strong>Locked out</strong> (in either mode: a lost phone, browser data cleared, a new browser): shut the streamer down, put an
+empty file named <code>mucstreamer-signin</code> on the SD card's boot drive, and power on. The streamer unpairs every phone,
+signs every browser out and deletes the file; then, within 3 minutes, pair the first phone (App first-pairing mode) or
+sign in the first browser (Browser first-pairing mode). Another paired phone or signed-in browser can also let you
+back in with a code or PIN.</p>
 <p>The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first streamer
 the last signed-in browser stays however long it goes unused. It is listed under
 PHONES in the app (marked browser) and under <strong>Access</strong> in the web settings; <strong>Remove</strong> signs it out.</p>

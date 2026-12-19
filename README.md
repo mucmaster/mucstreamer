@@ -246,7 +246,7 @@ Signed-in browsers also see the waiting sign-in PINs (`GET /api/pins`, shown
 above every page of the web settings).
 
 A streamer is in App first-pairing mode unless the file `mucstreamer-browser` (or
-`mucstreamer-browser.txt`) is on its boot partition: the Prepare-an-SD-SD card page
+`mucstreamer-browser.txt`) is on its boot partition: the Prepare-an-SD-card page
 writes it when "First-pairing mode: Browser" is chosen, for people with no Android phone,
 and a factory reset keeps it. On a browser-first streamer the first browser
 gets in without a PIN, in the same power-on window as the phones' no-code
@@ -256,8 +256,16 @@ browsers can't both get in). Outside the window the request answers
 `unclaimed: true` and the page says to restart the streamer. Every later
 browser needs a PIN, phones always need a code (the web settings' Access page
 makes one), and signed-in browsers also see factory reset PINs. A Bluetooth
-setup still pairs the phone that completes it. The
-page's own certificate comes from the streamer (`mucstream_webca.py`):
+setup still pairs the phone that completes it.
+
+Locked out, in either mode: the file `mucstreamer-signin` (or `.txt`) on the
+boot partition. At the next start the control service unpairs every phone
+and assistant, signs every browser out and deletes the file
+(`mucstream_control.recover_from_card`); with nobody left, the power-on
+window lets the first phone or browser in again. Only someone holding the SD
+card can do it.
+
+The page's own certificate comes from the streamer (`mucstream_webca.py`):
 browsers warn until its root is trusted, which is optional.
 
 ### Unpairing
