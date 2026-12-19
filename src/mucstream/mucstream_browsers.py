@@ -11,10 +11,15 @@ A browser proves that the person at it holds a phone paired with this streamer:
   3. The person types the PIN in the browser. The streamer gives the browser a
      random token in a cookie and keeps only its SHA-256.
 
-A streamer nobody has claimed (no paired phone, no signed-in browser) lets the first
-browser in without a PIN, but only in the power-on window, the same rule as the app's
-no-code pairing (mucstream_control.pair_window_open). That is for people with no
-Android phone. Once anyone is in, every later browser needs a PIN.
+Who leads (browser_led): by default the app does (as above). A card made for people with no
+Android phone carries the file BROWSER_FLAG on its boot partition (the Prepare-a-card page
+writes it; it can also be made by hand, and a factory reset keeps it). Then:
+  - the first browser on a streamer nobody has claimed (no paired phone, no signed-in browser)
+    gets in without a PIN, but only in the power-on window, the same window as the app's
+    no-code pairing (mucstream_control.pair_window_open). Every later browser needs a PIN;
+  - phones never pair without a code (mucstream_control.first_pairing_open);
+  - signed-in browsers see factory reset PINs too, as paired phones do.
+Signed-in browsers see sign-in PINs either way.
 
 A browser unused for EXPIRE_SECONDS is dropped, cookie and row both. Five
 wrong PINs cancel a request. At most MAX_PENDING requests wait at once (the
@@ -40,6 +45,13 @@ MAX_PENDING = 3
 EXPIRE_SECONDS = 30 * 86400   # a browser unused this long is dropped
 SEEN_RESOLUTION = 3600        # write "seen" at most hourly (SD card wear)
 COOKIE = "muc"
+BOOT_DIRS = os.environ.get("MUCSTREAM_BOOT_DIRS", "/boot/firmware:/boot").split(":")
+BROWSER_FLAG = "mucstreamer-browser"   # also read with .txt, as Windows may save it
+
+
+def browser_led():
+    """True if this streamer is led from browsers (BROWSER_FLAG on the boot partition)."""
+    return any(os.path.isfile(os.path.join(d, BROWSER_FLAG + ext)) for d in BOOT_DIRS for ext in ("", ".txt"))
 
 
 def _sessions_path():

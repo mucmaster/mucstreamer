@@ -191,8 +191,10 @@ def pair_window_open():
 def first_pairing_open():
     """Pairing with no code: only in the power-on window, and only while nobody is in. Once a phone
     is paired or a browser signed in (mucstream_browsers), others need a code; otherwise anyone on
-    the network could pair after any restart."""
-    return pair_window_open() and not ca.phones() and not browsers.browsers()
+    the network could pair after any restart. Never on a browser-led streamer: there the first
+    browser is the one that lets others in (mucstream_browsers.browser_led)."""
+    return (pair_window_open() and not browsers.browser_led()
+            and not ca.phones() and not browsers.browsers())
 
 
 def uptime():

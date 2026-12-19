@@ -181,8 +181,8 @@ nav.top .links a[aria-current="page"] { color: var(--ink); }
 .prep form { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 1rem 1.5rem; max-width: 40rem; margin: 0 auto; text-align: left; }
 .prep label { display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
 .prep label.wide, .prep form .cta, .prep #problems, .prep #files { grid-column: 1 / -1; }
-.prep input, .prep textarea { font: 400 .95rem Inter, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .55rem .7rem; text-transform: none; letter-spacing: 0; }
-.prep input:focus, .prep textarea:focus { outline: none; border-color: var(--brass); }
+.prep input, .prep textarea, .prep select { font: 400 .95rem Inter, system-ui, sans-serif; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .55rem .7rem; text-transform: none; letter-spacing: 0; }
+.prep input:focus, .prep textarea:focus, .prep select:focus { outline: none; border-color: var(--brass); }
 .prep form .cta { justify-self: center; background: none; cursor: pointer; font: inherit; font-weight: 600; color: var(--brass); }
 .prep #files { text-align: center; display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
 .prep #files[hidden] { display: none; }

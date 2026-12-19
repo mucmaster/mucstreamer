@@ -39,7 +39,7 @@ const h2 = (t) => el("h2", {}, t);
 const err = () => el("div", {class: "error"});
 
 function page(title, ...kids) {
-  $main.replaceChildren(el("h1", {}, title), ...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  $main.replaceChildren($pins, el("h1", {}, title), ...kids.filter((k) => k !== null && k !== undefined && k !== false));
 }
 
 function fail(box, e) { box.textContent = e.message || String(e); }
@@ -413,12 +413,28 @@ function resetCard() {
         box.replaceChildren(row("Resetting", "The streamer restarts as mucstreamer and waits for setup in the app."));
       } catch (x) { fail(e, x); }
     }));
-    box.replaceChildren(row("PIN from the app", el("span", {class: "inline"}, pin, go)), e);
+    box.replaceChildren(row("PIN", el("span", {class: "inline"}, pin, go)), e);
     pin.focus();
   }
   start();
   return box;
 }
+
+// PINs to pass on (GET /api/pins): a browser asking to sign in, and on a browser-led streamer a factory
+// reset. Shown above every page, as the app shows them on the streamer's page.
+const $pins = el("div", {class: "pins"});
+async function pins() {
+  try {
+    const p = await api("/api/pins");
+    const rows = [...p.signin.map((w) => row("Browser sign-in", el("span", {class: "mono pinshow"}, w.pin),
+                                          el("span", {class: "muted"}, ` ${w.name} · ${w.address}`))),
+                  ...p.reset.map((w) => row("Factory reset", el("span", {class: "mono pinshow"}, w.pin),
+                                         el("span", {class: "muted"}, ` ${w.name} · ${w.address}`)))];
+    $pins.replaceChildren(...(rows.length ? [card(...rows)] : []));
+  } catch (x) { /* signed out or restarting: the page itself says so */ }
+}
+setInterval(() => { if (!document.hidden) pins(); }, 3000);
+pins();
 
 // ------------------------------------------------------------------- router
 async function render() {

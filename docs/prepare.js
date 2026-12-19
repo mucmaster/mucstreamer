@@ -50,6 +50,8 @@ function userData(v) {
   if (v.key) lines.push("  ssh_authorized_keys:", `    - ${q(v.key)}`);
   lines.push("ssh_pwauth: false", "runcmd:");
   if (v.key) lines.push("  - [ systemctl, enable, --now, ssh ]");
+  // Led from a browser (no Android app): a flag on the boot partition, kept by a factory reset (mucstream_browsers.py).
+  if (v.lead === "browser") lines.push("  - [ touch, /boot/firmware/mucstreamer-browser ]");
   lines.push(
     // The Pi has no clock battery: wait for network time (up to 5 minutes) before HTTPS.
     "  - - sh",
@@ -106,7 +108,7 @@ if (typeof document !== "undefined") {
       name: $("name").value.trim().toLowerCase(), user: $("user").value.trim(),
       ssid: $("ssid").value, password: $("password").value,
       country: $("country").value.trim().toUpperCase(), timezone: $("timezone").value.trim(),
-      key: $("key").value.trim(),
+      key: $("key").value.trim(), lead: $("lead").value,
     };
     const bad = problems(v);
     $("problems").textContent = bad.join(". ");

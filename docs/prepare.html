@@ -34,12 +34,13 @@
     <label>Country<input id="country" value="CA" maxlength="2" spellcheck="false"></label>
     <label>Time zone<input id="timezone" spellcheck="false"></label>
     <label>User<input id="user" value="muc" spellcheck="false"></label>
+    <label>Set up with<select id="lead"><option value="app">Android app</option><option value="browser">Browser only (no Android phone)</option></select></label>
     <label class="wide">SSH key (optional)<textarea id="key" rows="2" placeholder="ssh-ed25519 AAAA&hellip;" spellcheck="false"></textarea></label>
     <button class="cta" type="submit">Make files</button>
     <p id="problems" class="note" role="alert"></p>
     <p id="files" hidden><a id="user-data" class="cta" download="user-data">user-data</a> <a id="network-config" class="cta" download="network-config">network-config</a></p>
   </form>
-  <p class="note">Made in this browser; nothing is sent. Without an SSH key nobody can log in to the streamer, and it doesn't need it. No Android phone? Fill in the Wi-Fi here (or use a cable): the app's Bluetooth setup is the only other way to give the streamer Wi-Fi, and you sign in from a browser within 3 minutes of the streamer starting. The first boot runs <a href="install.sh">install.sh</a>; its log is /var/log/mucstreamer-install.log.</p>
+  <p class="note">Made in this browser; nothing is sent. Without an SSH key nobody can log in to the streamer, and it doesn't need it. No Android phone? Choose Browser only and fill in the Wi-Fi here (or use a cable): the app's Bluetooth setup is the only other way to give the streamer Wi-Fi. Then the first browser to sign in within 3 minutes of the streamer starting needs no PIN, and it gives the PIN to every browser or phone after it. The first boot runs <a href="install.sh">install.sh</a>; its log is /var/log/mucstreamer-install.log.</p>
 </section>
 
 </main>

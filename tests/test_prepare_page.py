@@ -87,6 +87,13 @@ class PreparePage(unittest.TestCase):
         self.assertIn("--no-reboot", script)
         self.assertEqual(d["power_state"]["mode"], "reboot")
 
+    def test_browser_led_card_sets_the_flag(self):
+        flag = ["touch", "/boot/firmware/mucstreamer-browser"]
+        self.assertNotIn(flag, yaml.safe_load(self.build()[1])["runcmd"])            # app-led by default
+        d = yaml.safe_load(self.build(lead="browser")[1])
+        self.assertIn(flag, d["runcmd"])
+        self.assertIn("install.sh", d["runcmd"][-1][2])                               # the install still runs last
+
     def test_no_key_no_ssh(self):
         _, ud, _ = self.build(key="")
         d = yaml.safe_load(ud)

@@ -41,9 +41,13 @@ curl -fsSL https://mucbits.ca/install.sh | sudo sh
 
 It checks the package keys, installs MUCstreamer and restarts.
 
-**No Android phone (iPhone, or a browser only)?** Give the streamer its Wi-Fi when you make the card: on the
-card page (step 2) or, with SSH, in Imager's settings. Bluetooth setup, the other way to give it Wi-Fi, needs the
-Android app. Or use a network cable. Then sign in from a browser (see Web settings) and nothing else needs the app.
+**No Android phone (iPhone, or a browser only)?** Make a browser-led streamer:
+
+- On the card page (step 2), choose **Set up with: Browser only**, and fill in the Wi-Fi. With SSH instead, set
+  the Wi-Fi in Imager's settings, and before the first start make an empty file named `mucstreamer-browser`
+  on the card's boot drive (bootfs).
+- Bluetooth setup, the other way to give a streamer Wi-Fi, needs the Android app. A network cable also works.
+- Then sign in from a browser (see Web settings). A factory reset keeps the streamer browser-led.
 
 Either way, the streamer then appears under **STREAMERS NEARBY** as **Wi-Fi**: tap it to pair (below). From then
 on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, check the Wi-Fi name and
@@ -156,7 +160,7 @@ sound card setting and Ethernet.
 
 The streamer restarts into Bluetooth setup (above). On Ethernet it is back on the network at once: open
 **mucstreamer** under STREAMERS NEARBY and tap **Pair** within 3 minutes of it starting (no code is
-needed while no phone or browser is signed in), then **RENAME** it. With no Android phone: sign in from a
+needed while no phone or browser is signed in), then **RENAME** it. A browser-led streamer: sign in from a
 browser in those 3 minutes instead (see Web settings). This phone forgets it: its pairing and the lists saved
 from it. Other phones keep it under its old name, offline; long-press it there to **FORGET**.
 
@@ -168,8 +172,8 @@ SSH after a factory reset (only if you use SSH):
    use, also its address if you connect by address).
 3. `ssh login@name.local` again and answer **yes** to the new fingerprint.
 
-From the web settings: **System › Factory reset**. The app shows a PIN on the streamer's page; type it in
-the browser within 2 minutes. **DENY** in the app ends the request. On the streamer itself:
+From the web settings: **System › Factory reset**. The app shows a PIN on the streamer's page (on a
+browser-led streamer, the top of the web settings shows it); type it in the browser within 2 minutes. **DENY** in the app ends the request. On the streamer itself:
 `sudo mucstream-reset --factory`.
 
 ## Player
@@ -253,22 +257,25 @@ Tap a track to jump to it; long-press to **Remove**. **CLEAR** empties the queue
 
 ## Web settings
 
-Manage the streamer from a browser at `https://<streamer>.local`. You sign the browser in with your phone, or,
-with no phone, in the first minutes after the streamer powers on (below).
+Manage the streamer from a browser at `https://<streamer>.local`. You sign the browser in with your phone or
+another signed-in browser, or, on a browser-led streamer, in the first minutes after it powers on (below).
 
 1. Open `https://<streamer>.local`. The browser warns that the connection isn't private, because the
    streamer makes its own certificate; continue to the site. (To stop the warning, download **Root
    certificate** from the sign-in page and trust it for websites.)
 2. Click **Request access**.
-3. Open the streamer in the app. A **Browser sign-in** box shows a 6-digit PIN, the browser's name and its
-   address. No phone at hand: `sudo mucstream-pair --browser` on the streamer prints the PIN.
+3. Open the streamer in the app, or the web settings in a browser that is already signed in. A **Browser
+   sign-in** box shows a 6-digit PIN, the browser's name and its address. No phone at hand:
+   `sudo mucstream-pair --browser` on the streamer prints the PIN.
 4. Type the PIN in the browser within 2 minutes and click **Sign in**.
 
-**No Android phone:** the first browser on a streamer that no phone or browser has signed in to yet gets in
-without a PIN, if you click **Request access** within 3 minutes of the streamer powering on. Unplug the
-streamer, plug it back in, wait about a minute for it to start (a guess; a Pi 5 is quicker than a Pi 2), and
-click **Request access**. After that, every other browser and phone needs a PIN or a code from it (**Access**
-makes a pairing code for a phone). The page says when the streamer needs that restart. Changing the
+**Browser-led streamer** (made for people with no Android phone, see Make a new streamer): the first browser
+gets in without a PIN, if you click **Request access** within 3 minutes of the streamer powering on and no
+phone or browser has signed in yet. Unplug the streamer, plug it back in, wait about a minute for it to start
+(a guess; a Pi 5 is quicker than a Pi 2), and click **Request access**. The page says when the streamer needs
+that restart. After that, every other browser needs a PIN, shown at the top of the web settings in every
+signed-in browser, and a phone needs a pairing code (**Access** makes one); phones never pair without one.
+The factory reset PIN is shown there too. A streamer led by the app never lets a browser in without a PIN. Changing the
 streamer's Wi-Fi later needs the app (**WI-FI › CHANGE**) or SSH (`nmcli`); the web settings only show it.
 
 The browser stays signed in until it goes 30 days without opening the web settings. It is listed under

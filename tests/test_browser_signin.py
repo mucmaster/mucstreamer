@@ -16,6 +16,9 @@ TMP = tempfile.TemporaryDirectory()
 for var, sub in (("MUCSTREAM_STATE_DIR", "state"), ("MUCSTREAM_RUN_DIR", "run"), ("MUCSTREAM_CA_DIR", "ca"),
                  ("MUCSTREAM_WEB_DIR", "web")):
     os.environ[var] = os.path.join(TMP.name, sub)
+os.environ["MUCSTREAM_BOOT_DIRS"] = os.path.join(TMP.name, "boot")
+os.makedirs(os.environ["MUCSTREAM_BOOT_DIRS"])
+FLAG = os.path.join(os.environ["MUCSTREAM_BOOT_DIRS"], "mucstreamer-browser")
 os.environ["MUCSTREAM_ADMIN_SOCKET"] = os.path.join(TMP.name, "admin.sock")
 SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(SRC, "src", "mucstream"))
@@ -59,6 +62,12 @@ class Browsers(unittest.TestCase):
         for i in range(5):
             browsers.request(str(i), f"b{i}")
         self.assertEqual(len(browsers.pending()), browsers.MAX_PENDING)
+
+    def test_browser_led_flag(self):
+        self.assertFalse(browsers.browser_led())
+        open(FLAG + ".txt", "w").close()                         # as Windows may save it
+        self.addCleanup(os.remove, FLAG + ".txt")
+        self.assertTrue(browsers.browser_led())
 
     def test_first_browser_claims_an_unclaimed_streamer(self):
         self.assertIsNone(browsers.claim("Safari iOS", phones_paired=True))   # a phone owns it
@@ -144,6 +153,8 @@ class WebServer(unittest.TestCase):
         web._enrol_times.clear()
         web.forget_auth()
         Ctl.window = False
+        if os.path.exists(FLAG):
+            os.remove(FLAG)
 
     def call(self, method, path, body=None, cookie=None, origin=True):
         ctx = ssl.create_default_context()
@@ -200,7 +211,30 @@ class WebServer(unittest.TestCase):
         r, _ = self.call("GET", "/api/me", cookie=cookie)
         self.assertEqual(r.status, 401)
 
+    def test_app_led_streamer_never_lets_a_browser_in_without_a_pin(self):
+        saved = admin.ca.phones
+        admin.ca.phones = lambda: {}
+        self.addCleanup(setattr, admin.ca, "phones", saved)
+        Ctl.window = True
+        r, data = self.call("POST", "/api/signin/request", {"name": "Safari iOS"})
+        res = json.loads(data)
+        self.assertIn("request", res)
+        self.assertFalse(res["unclaimed"])
+        self.assertIsNone(r.getheader("Set-Cookie"))
+
+    def test_signed_in_browsers_see_pins(self):
+        rid, _ = browsers.request("Owner", "10.0.0.2")
+        token, _ = browsers.confirm(rid, browsers.pending()[0]["pin"])
+        cookie = f"muc={token}"
+        browsers.request("Safari iOS", "10.0.0.9")
+        r, data = self.call("GET", "/api/pins", cookie=cookie)
+        p = json.loads(data)
+        self.assertEqual((r.status, [w["name"] for w in p["signin"]], p["browserLed"]), (200, ["Safari iOS"], False))
+        r, _ = self.call("GET", "/api/pins")
+        self.assertEqual(r.status, 401)                          # not to a browser that isn't signed in
+
     def test_first_browser_in_the_power_on_window(self):
+        open(FLAG, "w").close()                                  # a browser-led card
         saved = admin.ca.phones
         admin.ca.phones = lambda: {}                             # no phone paired (other tests pair some)
         self.addCleanup(setattr, admin.ca, "phones", saved)

@@ -160,6 +160,7 @@ API_OPS = {   # (method, path) -> admin op; everything here needs a signed-in br
     ("POST", "/api/ssh/remove"): "ssh.remove",
     ("POST", "/api/reset/request"): "reset.request",
     ("POST", "/api/reset/confirm"): "reset.confirm",
+    ("GET", "/api/pins"): "pins",
 }
 
 
