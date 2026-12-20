@@ -86,6 +86,10 @@ class PreparePage(unittest.TestCase):
         self.assertIn("https://mucbits.ca/install.sh &&", script)
         self.assertIn("--no-reboot", script)
         self.assertEqual(d["power_state"]["mode"], "reboot")
+        # Restarts only when the install worked; otherwise it stays up with the red light flashing fast.
+        self.assertIn("then touch /run/mucstreamer-installed", script)
+        self.assertEqual(d["power_state"]["condition"], "test -e /run/mucstreamer-installed")
+        self.assertIn("echo timer >$l/trigger", script)
 
     def test_browser_led_card_sets_the_flag(self):
         flag = ["touch", "/boot/firmware/mucstreamer-browser"]

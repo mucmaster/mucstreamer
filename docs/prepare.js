@@ -1,7 +1,8 @@
 // "Prepare an SD card" (prepare.html): builds the two cloud-init files Raspberry Pi OS 13 reads from the SD card's
 // boot partition at first boot. Everything happens in this browser; nothing is sent anywhere.
 // The layout copies what Raspberry Pi Imager 2 writes (checked against a real card, Dec 2026), plus a first-boot
-// command that fetches and runs https://mucbits.ca/install.sh, and a reboot when it is done.
+// command that fetches and runs https://mucbits.ca/install.sh, and a reboot when it has worked. If it fails, the Pi
+// stays up with its red light flashing fast.
 "use strict";
 
 const INSTALL_URL = "https://mucbits.ca/install.sh";
@@ -58,12 +59,17 @@ function userData(v) {
     "    - -c",
     "    - |",
     "      for i in $(seq 60); do [ \"$(timedatectl show -p NTPSynchronized --value)\" = yes ] && break; sleep 5; done",
-    `      curl -fsSL --retry 10 --retry-delay 10 --retry-all-errors -o /run/mucstreamer-install.sh ${INSTALL_URL} &&`,
-    "      sh /run/mucstreamer-install.sh --no-reboot",
+    `      if curl -fsSL --retry 10 --retry-delay 10 --retry-all-errors -o /run/mucstreamer-install.sh ${INSTALL_URL} &&`,
+    "        sh /run/mucstreamer-install.sh --no-reboot; then touch /run/mucstreamer-installed; exit 0; fi",
+    // Failed (the script flashes the red light itself; this covers a download that never came): green off, red
+    // flashing fast, and no restart, so the light stays until someone looks.
+    "      for l in /sys/class/leds/ACT /sys/class/leds/led0; do echo none >$l/trigger; done 2>/dev/null",
+    "      for l in /sys/class/leds/PWR /sys/class/leds/led1; do echo timer >$l/trigger; echo 100 >$l/delay_on; echo 100 >$l/delay_off; done 2>/dev/null",
+    "      exit 1",
     "power_state:",
     "  mode: reboot",
     "  message: MUCstreamer first install finished",
-    "  condition: true",
+    "  condition: test -e /run/mucstreamer-installed",
     "",
   );
   return lines.join("\n");

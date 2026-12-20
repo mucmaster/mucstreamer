@@ -8,6 +8,8 @@
 #   2. brings the system up to date (apt-get full-upgrade, keeping any config files you changed);
 #   3. installs mucstreamer, which brings muc-archive-keyring;
 #   4. reboots once, after a first install (--no-reboot leaves that to you).
+# While it runs, the Pi's red and green lights take turns every half second. They go back to normal when it is done;
+# if it fails, the red light flashes fast until the Pi restarts.
 # After that the streamer keeps itself up to date (README.md, "Software updates").
 # The log is /var/log/mucstreamer-install.log.
 set -eu
@@ -25,6 +27,7 @@ OS_RELEASE=${MUC_OS_RELEASE:-/etc/os-release}
 KEYRINGS=$ROOT/usr/share/keyrings
 SOURCES=$ROOT/etc/apt/sources.list.d
 LOG=$ROOT/var/log/mucstreamer-install.log
+LEDS=$ROOT/sys/class/leds
 
 REBOOT=yes
 for arg in "$@"; do
@@ -36,6 +39,50 @@ done
 
 say() { echo "mucstreamer install: $*"; }
 die() { say "STOP: $*" >&2; exit 1; }
+
+# The lights. Green is ACT and red is PWR (led0 and led1 on older kernels); a Pi 5 has one light that shows either
+# colour. A light that isn't there, or won't take a setting, is skipped: the lights never stop the install.
+led() { for n; do [ -e "$LEDS/$n/trigger" ] && { echo "$LEDS/$n"; return 0; }; done; return 0; }
+led_put() { [ -z "$1" ] || echo "$3" >"$1/$2" 2>/dev/null || true; }
+led_trigger() { [ -z "$1" ] || sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$1/trigger" 2>/dev/null || true; }
+led_level() { [ -z "$1" ] || cat "$1/brightness" 2>/dev/null || true; }
+# Put one light back: its trigger, or with no trigger ("none") its brightness.
+led_restore() { if [ -n "$2" ] && [ "$2" != none ]; then led_put "$1" trigger "$2"; else led_put "$1" trigger none; led_put "$1" brightness "${3:-0}"; fi; }
+GREEN=$(led ACT led0)
+RED=$(led PWR led1)
+BLINK_PID=""
+
+# Installing: red and green take turns every half second, from a background loop. Its output goes nowhere, so it
+# never holds the log pipe open. What each light was doing is kept, to put back at the end.
+lights_installing() {
+    green_was=$(led_trigger "$GREEN"); green_level=$(led_level "$GREEN")
+    red_was=$(led_trigger "$RED"); red_level=$(led_level "$RED")
+    led_put "$GREEN" trigger none
+    led_put "$RED" trigger none
+    while :; do
+        led_put "$RED" brightness 1; led_put "$GREEN" brightness 0; sleep 0.5
+        led_put "$RED" brightness 0; led_put "$GREEN" brightness 1; sleep 0.5
+    done >/dev/null 2>&1 &
+    BLINK_PID=$!
+}
+
+# Done ($1 = 0): each light goes back to what it was doing. Failed: green off, red flashing fast, until a restart.
+lights_end() {
+    [ -n "$BLINK_PID" ] || return 0
+    kill "$BLINK_PID" 2>/dev/null || true
+    wait "$BLINK_PID" 2>/dev/null || true
+    BLINK_PID=""
+    if [ "$1" = 0 ]; then
+        led_restore "$GREEN" "$green_was" "$green_level"
+        led_restore "$RED" "$red_was" "$red_level"
+    else
+        led_put "$GREEN" trigger none
+        led_put "$GREEN" brightness 0
+        led_put "$RED" trigger timer
+        led_put "$RED" delay_on 100
+        led_put "$RED" delay_off 100
+    fi
+}
 
 # Everything runs inside main, near the end. Piped through `curl | sh`, the shell has read main whole before
 # it runs, and main's stdin is /dev/null, so no command can swallow the rest of the script. main is called as a
@@ -49,6 +96,12 @@ main() {
     arch=$(dpkg --print-architecture)
     case $arch in arm64|armhf) ;; *) die "needs arm64 or armhf; this is $arch" ;; esac
 
+    tmp=""
+    # shellcheck disable=SC2329  # called from the trap below
+    on_exit() { [ -z "$tmp" ] || rm -rf "$tmp"; lights_end "$1"; }
+    trap 'on_exit $?' EXIT
+    trap 'exit 130' INT TERM HUP
+    lights_installing
     say "started $(date -u +%Y-%m-%dT%H:%M:%SZ) on $(hostname), $arch"
 
     export DEBIAN_FRONTEND=noninteractive
@@ -66,7 +119,6 @@ main() {
     fi
 
     tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
     mkdir -p "$KEYRINGS" "$SOURCES"
 
     # 1a. upmpdcli (lesbonscomptes): its key, checked, then its own sources file.
@@ -100,6 +152,8 @@ main() {
     apt-get $APT_OPTS install mucstreamer
     apt-get clean
     say "installed: $(dpkg-query -W -f='mucstreamer ${Version}' mucstreamer)"
+
+    lights_end 0
 
     # 4. Reboot once after the first install: the package's boot settings (sound card, mpd) take effect then.
     if [ "$first" = yes ] && [ "$REBOOT" = yes ]; then
