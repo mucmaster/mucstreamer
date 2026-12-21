@@ -92,6 +92,19 @@ Either way, an app-first streamer then appears under **STREAMERS NEARBY** as **W
 on it keeps itself up to date every night. If it hasn't appeared after 30 minutes, or the red light flashes fast,
 check the Wi-Fi name and password and start again from step 1. With SSH, the install's log is `/var/log/mucstreamer-install.log`.
 
+## The streamer's lights
+
+| Lights | Meaning |
+|---|---|
+| Red and green taking turns, every half second | First install running |
+| Red flashing fast, green off | First install stopped |
+| Red flashing, once a second | Checking for updates or installing them (each night in the update window, or **Update now**) |
+| Green flashing, once a second, for 10 seconds | The update check or install has finished |
+| Green blinking fast | **IDENTIFY** |
+
+Otherwise the lights are the Pi's own: on a Pi 2 or 3, red steady and green flickering with the SD card; on
+a Pi 5, green. A Pi 5 has one light that shows either colour.
+
 ## Start screen
 
 <p><img src="assets/app/07-my-streamers.webp" width="240" alt="Start screen with a paired streamer"></p>
