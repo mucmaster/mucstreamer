@@ -19,6 +19,10 @@ ships a new one (--force-confold: no prompt can stop an unattended run), backs u
 (the deploy list, /usr/share/mucstreamer/muc-state), runs muc-check afterwards, and records the result for
 the app and the web settings in /var/lib/mucstream/update-state.json.
 
+The Pi's lights: while a run checks and installs, the red light flashes (half a second on, half off) and green
+is off. When it has finished without trouble, green flashes the same way for 10 seconds, then both go back to
+what they were doing; after a failure, or a run put off (music playing, another apt), they go straight back.
+
     python3 mucstream_update.py run      what the timer runs
     python3 mucstream_update.py now      the same, ignoring mode, window, schedule and playback (Update now:
                                          it installs and, with auto-restart on, restarts even mid-song)
@@ -56,6 +60,8 @@ DPKG_OPTS = ["-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--f
 # A /deploy install may hold apt's locks: wait for them up to 10 minutes, then try again later in the window.
 LOCK_WAIT = ["-o", "DPkg::Lock::Timeout=600"]
 DPKG_FRONTEND_LOCK = "/var/lib/dpkg/lock-frontend"
+LIGHT_FLASH = (500, 500)     # ms on, ms off: slower than the install script's failure flash and IDENTIFY's blink
+LIGHTS_DONE_SECONDS = 10
 
 
 def _lock_failure(text):
@@ -205,6 +211,38 @@ def playing():
         return False
 
 
+def _lights():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import mucstream_identify
+    return mucstream_identify
+
+
+def lights_working():
+    """Red flashing, green off. Returns what the lights were doing, for lights_finished; None if there are none."""
+    try:
+        lights = _lights()
+        snap = lights.snapshot()
+        if snap:
+            lights.show(red=LIGHT_FLASH, green="off")
+        return snap or None
+    except Exception:
+        return None
+
+
+def lights_finished(snap, ok):
+    """After a good run, green flashes for LIGHTS_DONE_SECONDS; then the lights go back to what they were."""
+    if not snap:
+        return
+    try:
+        lights = _lights()
+        if ok:
+            lights.show(red="off", green=LIGHT_FLASH)
+            time.sleep(LIGHTS_DONE_SECONDS)
+        lights.restore(snap)
+    except Exception:
+        pass
+
+
 def backup():
     """MUCstreamer's state, as a deploy would back it up first (mode 600: it holds sign-ins)."""
     try:
@@ -297,21 +335,35 @@ def _run_locked(forced, now):
         if not due(s, st, now):
             _maybe_restart(s, st, forced, now)   # a restart put off earlier (music, another apt) happens now
             return 0
+    snap = lights_working()
+    rc, ok, restart = 1, False, False
+    try:
+        rc, ok, restart = _check_and_install(s, st, forced, now)
+    finally:
+        lights_finished(snap, ok)
+    if restart:
+        _maybe_restart(s, st, forced, now)
+    return rc
+
+
+def _check_and_install(s, st, forced, now):
+    """Returns (exit code, finished without trouble, may restart). The caller restarts, if needed, after the
+    lights; a check-only run never restarts."""
     st["lastCheck"] = now
     rc, out, err = _run(["apt-get", *LOCK_WAIT, "update"], timeout=1500, env=APT_ENV)
     if rc != 0 and _lock_failure(out + err):
-        return _apt_busy(st)
+        return _apt_busy(st), False, False
     if rc != 0:
         st["result"] = "check failed: " + ((err or out).strip().splitlines() or ["apt-get update"])[-1]
         log(st["result"])
         _save(STATE, st)
-        return 1
+        return 1, False, False
     try:
         pending, removals = pending_updates()
     except RuntimeError as e:
         st["result"] = "check failed: " + str(e)
         _save(STATE, st)
-        return 1
+        return 1, False, False
     st["pending"] = pending
     st["removals"] = removals
     if any(p["security"] for p in pending):
@@ -323,18 +375,17 @@ def _run_locked(forced, now):
         st.update(result="up to date", **_done(forced, now))
         log("up to date")
         _save(STATE, st)
-        _maybe_restart(s, st, forced, now)
-        return 0
+        return 0, True, True
     log(f"{len(pending)} updates waiting ({sum(p['security'] for p in pending)} security)")
     if s["mode"] == "check" and not forced:
         st.update(result=f"{len(pending)} updates waiting", **_done(forced, now))
         _save(STATE, st)
-        return 0
+        return 0, True, False
     if playing() and not forced:
         st["waiting"] = "playing"
         log("music is playing: trying again later in the window")
         _save(STATE, st)
-        return 0
+        return 0, False, False
 
     _run(["dpkg", "--configure", "-a"], timeout=1800, env=APT_ENV)   # finishes an install a power cut broke
     backup()
@@ -343,12 +394,12 @@ def _run_locked(forced, now):
         log(line)
     names = [p["name"] for p in pending]
     if rc != 0 and _lock_failure(out + err):
-        return _apt_busy(st)
+        return _apt_busy(st), False, False
     if rc != 0:
         st.update(result="update failed: " + (err.strip().splitlines() or ["apt-get full-upgrade"])[-1],
                   **_done(forced, now))
         _save(STATE, st)
-        return 1
+        return 1, False, False
     _run(["apt-get", "clean"], timeout=300)   # the SD card keeps no downloaded packages
     st.update(result="updated", lastUpdate=now, **_done(forced, now),
               changed=[{"name": p["name"], "from": p["from"], "to": p["to"]} for p in pending])
@@ -365,8 +416,7 @@ def _run_locked(forced, now):
             pass
     _save(STATE, st)
     log(f"updated {len(pending)} packages")
-    _maybe_restart(s, st, forced, now)
-    return 0
+    return 0, True, True
 
 
 def _apt_busy(st):

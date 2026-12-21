@@ -342,6 +342,10 @@ restarts straight after an update that needs it, mid-song or not. Settings: `/va
 The app's UPDATES row and the web settings' Updates page colour their dot by what is waiting: green nothing,
 grey routine updates, brass security updates, red security updates waiting more than 30 days.
 
+The Pi's lights: while a run checks and installs, the red light flashes (0.5 s on, 0.5 s off) and green is off;
+when it has finished without trouble, green flashes the same way for 10 seconds, then both go back to normal (before
+any restart). After a failed check or install, or a run put off for music or another apt, they go straight back.
+
 MUCstreamer comes through the same run from MUC's signed apt repository; the
 `muc-archive-keyring` package keeps its key and source on the streamer.
 

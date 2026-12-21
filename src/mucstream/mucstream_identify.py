@@ -9,6 +9,9 @@ While it runs, FLAG holds the Unix time it ends. The file is world-readable: the
 
 The light is /sys/class/leds/ACT (led0 on older kernels). Its trigger (normally the SD card's
 activity) is put back afterwards.
+
+snapshot(), show() and restore() are for other processes that use the lights (mucstream_update): the red
+light is PWR (led1 on older kernels). A Pi 5 has one light that shows either colour.
 """
 import os
 import threading
@@ -17,6 +20,7 @@ import time
 FLAG = os.environ.get("MUCSTREAM_IDENTIFY_FLAG", "/run/mucstream-identify")
 LEDS = os.environ.get("MUCSTREAM_LEDS", "/sys/class/leds")
 LED_NAMES = ("ACT", "led0")
+PWR_NAMES = ("PWR", "led1")
 SECONDS = 30
 MAX_SECONDS = 120
 BLINK = 0.15   # seconds on, then off
@@ -26,9 +30,9 @@ _until = 0.0
 _thread = None
 
 
-def led_dir(root=None):
+def led_dir(root=None, names=LED_NAMES):
     root = root or LEDS
-    for name in LED_NAMES:
+    for name in names:
         path = os.path.join(root, name)
         if os.path.isdir(path):
             return path
@@ -58,6 +62,43 @@ def _get(path):
             return f.read()
     except OSError:
         return ""
+
+
+def snapshot(root=None):
+    """What the green and red lights are doing now ({dir: (trigger, brightness)}), for restore()."""
+    out = {}
+    for names in (LED_NAMES, PWR_NAMES):
+        led = led_dir(root, names)
+        if led:
+            out[led] = (current_trigger(_get(os.path.join(led, "trigger"))),
+                        _get(os.path.join(led, "brightness")).strip())
+    return out
+
+
+def restore(snap):
+    """Puts each light back: its trigger, or with no trigger ("none") its brightness."""
+    for led, (trigger, level) in snap.items():
+        if trigger and trigger != "none":
+            _put(os.path.join(led, "trigger"), trigger)
+        else:
+            _put(os.path.join(led, "trigger"), "none")
+            _put(os.path.join(led, "brightness"), level or "0")
+
+
+def show(red=None, green=None, root=None):
+    """Sets the red and green lights: None leaves one alone, "off" turns it off, (on_ms, off_ms) flashes it
+    (the kernel's timer trigger, so it keeps flashing with no process behind it)."""
+    for names, want in ((PWR_NAMES, red), (LED_NAMES, green)):
+        led = led_dir(root, names)
+        if not led or want is None:
+            continue
+        if want == "off":
+            _put(os.path.join(led, "trigger"), "none")
+            _put(os.path.join(led, "brightness"), "0")
+        else:
+            _put(os.path.join(led, "trigger"), "timer")
+            _put(os.path.join(led, "delay_on"), str(int(want[0])))
+            _put(os.path.join(led, "delay_off"), str(int(want[1])))
 
 
 def until(flag=None):

@@ -234,6 +234,20 @@ class Identify(unittest.TestCase):
         with open(trigger) as f:
             self.assertEqual(f.read(), "mmc0")
 
+    def test_show_and_restore(self):
+        put(os.path.join(identify.LEDS, "PWR", "trigger"), "[none] timer")   # a Pi 5's red: off, no trigger
+        put(os.path.join(identify.LEDS, "PWR", "brightness"), "0")
+        snap = identify.snapshot()
+        identify.show(red=(500, 500), green="off")
+        with open(os.path.join(identify.LEDS, "PWR", "trigger")) as f:
+            self.assertEqual(f.read(), "timer")
+        with open(os.path.join(identify.LEDS, "PWR", "delay_off")) as f:
+            self.assertEqual(f.read(), "500")
+        identify.restore(snap)
+        for name, f, want in (("ACT", "trigger", "mmc0"), ("PWR", "trigger", "none"), ("PWR", "brightness", "0")):
+            with open(os.path.join(identify.LEDS, name, f)) as fh:
+                self.assertEqual(fh.read(), want)
+
     def test_trigger_parse(self):
         self.assertEqual(identify.current_trigger("none [mmc0] timer"), "mmc0")
         self.assertEqual(identify.current_trigger("none timer"), "")

@@ -11,6 +11,7 @@ from unittest import mock
 SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(SRC, "src", "mucstream"))
 import mucstream_update as up   # noqa: E402
+import mucstream_identify as identify   # noqa: E402
 
 SIMULATION = """NOTE: This is only a simulation!
 Reading package lists...
@@ -144,12 +145,22 @@ class Run(unittest.TestCase):
         d = self.tmp.name
         self.patches = [mock.patch.object(up, name, os.path.join(d, name.lower()))
                         for name in ("SETTINGS", "STATE", "BACKUP", "NOW_FLAG", "LOCK", "REBOOT_FLAG")]
+        # The Pi's lights as plain files (a Pi 3's: green follows the SD card, red watches the power).
+        self.leds = os.path.join(d, "leds")
+        for name, trigger, level in (("ACT", "none [mmc0] timer", "0"), ("PWR", "none timer [input]", "1")):
+            os.makedirs(os.path.join(self.leds, name))
+            for f, v in (("trigger", trigger), ("brightness", level)):
+                with open(os.path.join(self.leds, name, f), "w") as fh:
+                    fh.write(v + "\n")
+        self.patches += [mock.patch.object(identify, "LEDS", self.leds), mock.patch.object(up, "LIGHTS_DONE_SECONDS", 0)]
         for p in self.patches:
             p.start()
         self.calls = []
+        self.lights_during = []
 
         def fake_run(args, timeout=600, env=None):
             self.calls.append(args)
+            self.lights_during.append((self.light("PWR", "trigger"), self.light("ACT", "trigger")))
             if "-s" in args:
                 return 0, SIMULATION, ""
             return 0, "", ""
@@ -163,6 +174,49 @@ class Run(unittest.TestCase):
         for p in self.patches:
             p.stop()
         self.tmp.cleanup()
+
+    def light(self, name, f):
+        with open(os.path.join(self.leds, name, f)) as fh:
+            return fh.read().strip()
+
+    def lights_back(self):
+        self.assertEqual(self.light("ACT", "trigger"), "mmc0")
+        self.assertEqual(self.light("PWR", "trigger"), "input")
+
+    def test_lights_red_while_working_green_when_done(self):
+        shown = []
+        real_show = identify.show
+        with mock.patch.object(identify, "show", side_effect=lambda **kw: (shown.append(kw), real_show(**kw))), \
+                mock.patch.object(up, "playing", return_value=False):
+            up.set_settings({"autoRestart": False})
+            up.run(now=self.now_at(3))
+        self.assertTrue(self.installed())
+        self.assertEqual(set(self.lights_during), {("timer", "none")})   # red flashing, green off, the whole run
+        self.assertEqual(self.light("PWR", "delay_on"), "500")
+        self.assertEqual(shown, [{"red": up.LIGHT_FLASH, "green": "off"}, {"red": "off", "green": up.LIGHT_FLASH}])
+        self.lights_back()
+
+    def test_lights_no_green_after_a_failure(self):
+        def failing(args, timeout=600, env=None):
+            self.calls.append(args)
+            return (100, "", "E: Failed to fetch") if args[-1] == "update" else (0, "", "")
+        shown = []
+        real_show = identify.show
+        with mock.patch.object(up, "_run", side_effect=failing), \
+                mock.patch.object(identify, "show", side_effect=lambda **kw: (shown.append(kw), real_show(**kw))):
+            self.assertEqual(up.run(now=self.now_at(3)), 1)
+        self.assertEqual(shown, [{"red": up.LIGHT_FLASH, "green": "off"}])
+        self.lights_back()
+
+    def test_lights_untouched_outside_the_window(self):
+        up.run(now=self.now_at(12))
+        self.assertEqual(self.light("PWR", "trigger"), "none timer [input]")
+
+    def test_restart_comes_after_the_lights(self):
+        with mock.patch.object(up, "playing", return_value=False):
+            up.run(now=self.now_at(3))
+        self.assertIn(["systemctl", "reboot"], self.calls)
+        self.assertEqual(self.lights_during[-1], ("input", "mmc0"))   # put back before the reboot call
 
     def installed(self):
         return any("full-upgrade" in a and "-y" in a for a in self.calls)

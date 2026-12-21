@@ -1,5 +1,9 @@
 mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
 
+  * Software updates show on the Pi's lights: the red light flashes while
+    a run checks and installs; when it has finished without trouble, green
+    flashes for 10 seconds, then both go back to normal (before any
+    restart). The user guide has a table of every light signal.
   * HDMI screen: the detailed screen (logo, name, System, Network, Music,
     Audio and Friends rows) now shows whenever there is no album art:
     stopped, paused for 5 minutes (it replaces the shorter screen saver), or
