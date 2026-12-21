@@ -14,7 +14,8 @@ Stream health and the idle screen's figures come from the control service's netw
 whoever is watching, and no pings. The screen holds a lease on it while a screen is plugged in.
 
 Screens:
-- Now playing: the art (most of the screen) on black; along the bottom the
+- Now playing: the art on black, and under it, as in the app's Now playing, the song, "Artist ·
+  Album" and the format ("FLAC 96/24": the codec and what mpd sends the card); along the bottom the
   progress line, time used and time left at the ends. The line ("wire", the default): brass bits that
   spell a phrase in ASCII come in at the right and stream left, crossing it in CRAWL_SECONDS, into the
   burst of "music" at the playhead, which turns them into sound that decays behind it to a faint
@@ -40,8 +41,8 @@ Where the track comes from:
   Info Track: upnp:albumArtURI), found by SSDP on this streamer's addresses.
 
 Settings, all optional:
-- /etc/mucstream/display.conf, `key = value` lines: title = on (an Artist · Title line under the
-  art), saver_minutes = 5 (paused this long, the art gives way to the detailed screen), progress = wire | classic, art_speed = 2.4 (px a second; 0 holds it still),
+- /etc/mucstream/display.conf, `key = value` lines: title = off (no song, artist and format
+  lines under the art), saver_minutes = 5 (paused this long, the art gives way to the detailed screen), progress = wire | classic, art_speed = 2.4 (px a second; 0 holds it still),
   render = native | scaled (scaled: draw at 1280 x 720 and let SDL smooth it up, less work).
 - /etc/mucstream/phrases, one phrase per line (else the package's /usr/share/mucstream/phrases):
   the phrases the bits spell, one per track in turn.
@@ -121,7 +122,7 @@ IDLE_DRIFT = (30, 24)          # px either way that the nothing-playing screen w
 # Burn-in for the logo: its letters are solid red and wider than any drift, so it sweeps across the
 # screen at LOGO_SWEEP_SPEED px a second, its centre from LOGO_SWEEP[0] to LOGO_SWEEP[1] and back.
 LOGO_SWEEP, LOGO_SWEEP_SPEED = (240, 1040), 2.4
-BOUNCE_Y = (8, 36)             # top edge (the art's bottom stays above the progress line)
+BOUNCE_Y = (8, 22)             # top edge (the art and its lines stay above the progress line)
 BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
@@ -158,8 +159,13 @@ STRIP_TOP = 640
 BITS_AMP = 4.5
 WIRE_BITS_AMP = 3.0            # the "wire" line's bits: a little lower than the classic line's
 BURST_LEN, BURST_AMP = 91, 30  # the burst ends BURST_LEN behind the playhead
-ART = 600
-ART_X, ART_Y = (W - ART) // 2, 22
+ART = 500
+# Under the art, as in the app's Now playing: the song (Inter 600), "Artist · Album" (muted), then the
+# format (brass mono), left-aligned with the art and moving with it. CAPTION_H is the whole block.
+CAPTION_GAP, TITLE_SIZE, SUB_SIZE, FORMAT_SIZE = 18, 26, 17, 13
+CAPTION_LINES = (CAPTION_GAP, CAPTION_GAP + 37, CAPTION_GAP + 64)   # each line's top, below the art
+CAPTION_H = CAPTION_LINES[2] + 20
+ART_X, ART_Y = (W - ART) // 2, 14
 WRAP = W + ART // 2            # the art's lap: its copy comes in on the left as it is half off the right
 
 # ------------------------------------------------------------------ pure helpers (tested)
@@ -199,7 +205,7 @@ def phrases_stamp(paths=PHRASE_FILES):
 
 
 def read_settings(path=SETTINGS_FILE):
-    out = {"title": False, "saver_minutes": SAVER_MINUTES, "progress": "wire", "art_speed": ART_SPEED,
+    out = {"title": True, "saver_minutes": SAVER_MINUTES, "progress": "wire", "art_speed": ART_SPEED,
            "render": "native"}
     try:
         with open(path, encoding="utf-8") as f:
@@ -291,7 +297,44 @@ def didl_track(xml):
     if res is not None:
         out["uri"] = (res.text or "").strip()
         out["duration"] = parse_hms(res.get("duration"))
+        info = (res.get("protocolInfo") or "").split(":")
+        out["mime"] = info[2] if len(info) > 2 else ""
     return out
+
+
+CODECS = (("flac", "FLAC"), ("mpeg", "MP3"), ("mp3", "MP3"), ("wav", "WAV"), ("aiff", "AIFF"), ("l16", "PCM"),
+          ("l24", "PCM"), ("dsd", "DSD"), ("dsf", "DSD"), ("dff", "DSD"), ("alac", "ALAC"), ("mp4", "AAC"),
+          ("m4a", "AAC"), ("aac", "AAC"), ("ogg", "OGG"), ("vorbis", "OGG"), ("opus", "OPUS"))
+LOSSY = {"MP3", "AAC", "OGG", "OPUS"}
+
+
+def codec_name(mime, uri=""):
+    """The app's codec names (PlayerUi.kt quality()): from the media server's MIME type, else from the
+    file's extension."""
+    m = (mime or "").lower()
+    for k, name in CODECS:
+        if k in m:
+            return name
+    if m:
+        return m.split("/")[-1].upper()
+    ext = os.path.splitext(urllib.parse.urlsplit(uri or "").path)[1].lstrip(".").lower()
+    return next((name for k, name in CODECS if k == ext), ext.upper())
+
+
+def quality(codec, audio, kbps=0):
+    """The app's format line: "FLAC 96/24", "MP3 320", from the codec and what mpd sends the sound
+    card (its audio, "96000:24:2"), as the app shows while playing."""
+    detail = ""
+    if codec in LOSSY:
+        detail = str(kbps) if kbps else ""
+    else:
+        parts = (audio or "").split(":")
+        try:
+            k = int(parts[0]) / 1000
+            detail = f"{k:g}/{parts[1]}" if len(parts) > 1 and parts[1].isdigit() else f"{k:g}"
+        except ValueError:
+            detail = parts[0].upper() if parts[0] else ""   # dsd64 and the like
+    return " ".join(x for x in (codec, detail) if x)
 
 
 # Stream health, from one sample a second: is this stream arriving and playing on time? It is not a
@@ -830,10 +873,12 @@ class Player:
                     "duration": duration or self.meta.get("duration"), "format": st.get("audio", ""),
                     "title": self.meta.get("title") or song.get("Title", ""),
                     "artist": self.meta.get("artist") or song.get("Artist", ""),
+                    "album": self.meta.get("album") or song.get("Album", ""),
+                    "codec": codec_name(self.meta.get("mime", ""), song.get("file", "")),
                     "art": self.meta.get("art", ""), "uri": song.get("file", ""),
                     "kbps": int(st.get("bitrate", "0") or 0)}
         return {"source": "", "state": "stop", "key": "", "elapsed": 0.0, "duration": None, "format": "",
-                "title": "", "artist": "", "art": "", "uri": "", "kbps": 0}
+                "title": "", "artist": "", "album": "", "codec": "", "art": "", "uri": "", "kbps": 0}
 
 
 # ------------------------------------------------------------------ stream health
@@ -1194,6 +1239,7 @@ class Screen:
         self.logo_tex = self.wave_tex = None
         self.idle_cache = {}   # part name: (what it shows, position, surface, texture)
         self.art_tex, self.art_tex_for = None, False
+        self.caption, self.card, self.card_for = ("", "", ""), None, None   # see art_card()
         self.black = None   # the detailed screen's background, for draw_strip
         self.colour = HEALTH_COLOURS["good"]
         self.text_cache = {}
@@ -1260,8 +1306,8 @@ class Screen:
         changed). Returns the seconds the frame took, not counting the wait for the screen's refresh.
 
         Without the graphics chip [bg] holds the art at [pos] and the strip's rect alone is sent, but
-        SDL sends the whole picture anyway. With it, [bg] is black (plus the title line), the art is a
-        texture moved to [pos] by the chip, and only the strip's pixels are sent."""
+        SDL sends the whole picture anyway. With it, [bg] is black, the art and its lines are one
+        texture (art_card) moved to [pos] by the chip, and only the strip's pixels are sent."""
         t0 = time.monotonic()
         if not self.gpu:
             if whole:   # bg and strip go up together in one flip: the strip never blinks
@@ -1271,8 +1317,9 @@ class Screen:
             return time.monotonic() - t0
         if whole or self.bg_tex is None:
             self.bg_tex = self.Texture.from_surface(self.gpu, bg)
-        if self.art_tex_for != self.art_for or self.art_tex is None:
-            self.art_tex_for, self.art_tex = self.art_for, self.Texture.from_surface(self.gpu, self.art)
+        card = self.art_card()
+        if self.art_tex_for != self.card_for or self.art_tex is None:
+            self.art_tex_for, self.art_tex = self.card_for, self.Texture.from_surface(self.gpu, card)
         rect = self.draw_strip(self.win, bg, now, phrase, t, health, playing, style)
         if self.strip_tex is None or self.strip_tex.get_rect().size != rect.size:
             self.strip_tex = self.Texture(self.gpu, rect.size, streaming=True)
@@ -1281,13 +1328,11 @@ class Screen:
         g.draw_color = (0, 0, 0, 255)
         g.clear()
         self.bg_tex.draw()
-        aw, ah = self.art_tex.get_rect().size
-        side = self.s(ART)
+        cw, ch = self.art_tex.get_rect().size
         for x in (pos[0], pos[0] + WRAP):   # the art, and its copy coming in on the left as it leaves
             if x >= W or x + ART <= 0:
                 continue
-            self.art_tex.draw(dstrect=(int(self.s(x) + (side - aw) / 2), int(self.s(pos[1]) + (side - ah) / 2),
-                                       aw, ah))
+            self.art_tex.draw(dstrect=(int(self.s(x)), int(self.s(pos[1])), cw, ch))
         self.strip_tex.draw(dstrect=rect)
         spent = time.monotonic() - t0
         g.present()
@@ -1416,8 +1461,8 @@ class Screen:
         self.art = self.pg.transform.smoothscale(img, (max(1, int(w * scale)), max(1, int(h * scale))))
 
     # --- screens
-    def now_playing_background(self, title, pos):
-        """Black, the title line, and (unless the graphics chip draws it) the art at [pos]."""
+    def now_playing_background(self, pos):
+        """Black, and (unless the graphics chip draws it) the art and its lines (art_card) at [pos]."""
         surf = self.canvas()
         surf.fill((0, 0, 0))   # black around the art
         y = pos[1]
@@ -1425,12 +1470,59 @@ class Screen:
             if x >= W or x + ART <= 0:
                 continue
             if self.art:
-                aw, ah = self.art.get_size()
-                side = self.s(ART)
-                surf.blit(self.art, (self.s(x) + (side - aw) / 2, self.s(y) + (side - ah) / 2))
-        if title:
-            self.text(surf, title, (W / 2, 630), size=13, colour=MUTED, anchor="midtop")
+                surf.blit(self.art_card(), (self.s(x), self.s(y)))
         return surf
+
+    def set_caption(self, title, sub, fmt):
+        """The lines under the art: the song, "Artist · Album" and the format."""
+        self.caption = (title or "", sub or "", fmt or "")
+
+    def art_card(self):
+        """The art centred in its ART square, with the caption lines under it, left-aligned with the
+        art and cut to its width: one picture, so the lines move with the art (burn-in)."""
+        key = (self.art_for, self.caption)
+        if self.card is not None and self.card_for == key:
+            return self.card
+        side = int(self.s(ART))
+        card = self.pg.Surface((side, int(self.s(ART + CAPTION_H))), 0, 32)
+        card.fill((0, 0, 0))
+        aw, ah = self.art.get_size() if self.art else (side, side)
+        ax = (side - aw) // 2
+        if self.art:
+            card.blit(self.art, (ax, (side - ah) // 2))
+        left, width = ax / self.k, aw
+        title, sub, fmt = self.caption
+        lines = ((title, "inter_600.ttf", TITLE_SIZE, INK, 0), (sub, "inter_400.ttf", SUB_SIZE, MUTED, 0),
+                 (fmt, "jetbrains_mono_500.ttf", FORMAT_SIZE, BRASS, 1))
+        for (text, name, size, colour, spacing), top in zip(lines, CAPTION_LINES):
+            if text:
+                img = self.render_line(text, name, size, colour, width, spacing)
+                card.blit(img, (int(self.s(left)), int(self.s(ART + top))))
+        self.card, self.card_for = self.opaque(card) if not self.gpu else card, key
+        return self.card
+
+    def render_line(self, text, name, size, colour, width, spacing=0):
+        """[text] in one line no wider than [width] screen px, ending in … if cut; [spacing] design px
+        between letters (the app's format line has 1)."""
+        font = self.font(name, size)
+        gap = self.s(spacing)
+
+        def draw(s):
+            if not gap:
+                return font.render(s, True, colour)
+            glyphs = [font.render(c, True, colour) for c in s]
+            w = sum(g.get_width() for g in glyphs) + gap * max(0, len(glyphs) - 1)
+            out = self.pg.Surface((max(1, int(w)), font.get_height()), self.pg.SRCALPHA)
+            x = 0.0
+            for g in glyphs:
+                out.blit(g, (int(x), 0))
+                x += g.get_width() + gap
+            return out
+        img = draw(text)
+        while img.get_width() > width and len(text) > 1:
+            text = text[:-1].rstrip()
+            img = draw(text + "…")
+        return img
 
     # --- nothing playing
     def glint(self, width, t):
@@ -1782,6 +1874,7 @@ class App:
         started = time.monotonic()
         idle_since = time.monotonic()
         key, phrase = None, self.phrases[0]
+        kbps = 0
         track_t0 = 0.0
         bg, bg_key = None, None
         now = {"state": "stop"}
@@ -1829,6 +1922,7 @@ class App:
                 if now["key"] != key:
                     key = now["key"]
                     track_t0 = t   # each track's art starts in the middle
+                    kbps = 0
                     self.phrase_i = (self.phrase_i + 1) % len(self.phrases)
                     phrase = self.phrases[self.phrase_i]
                     screen.set_art(now.get("art", ""), now.get("uri", ""))
@@ -1837,15 +1931,19 @@ class App:
             on = playing or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60)
             if on and screen.art is not None:
                 pos = art_position(t - track_t0, self.settings["art_speed"])
-                title = " · ".join(x for x in (now.get("artist"), now.get("title")) if x) \
-                    if self.settings["title"] else ""
-                # The graphics chip moves the art itself: the background then changes only with the title.
-                want = ("np", screen.art_for, None if screen.gpu else pos, title)
+                if self.settings["title"]:   # the app's Now playing lines under the art
+                    if now.get("kbps") and not kbps:
+                        kbps = now["kbps"]   # a lossy track's rate, read once (it varies as it plays)
+                    screen.set_caption(now.get("title"),
+                                       " · ".join(x for x in (now.get("artist"), now.get("album")) if x),
+                                       quality(now.get("codec", ""), now.get("format", ""), kbps))
+                # The graphics chip moves the art (and its lines) itself: the background is then plain black.
+                want = ("np", screen.art_for, None if screen.gpu else (pos, screen.caption))
                 el = self.elapsed(now, playing)
                 shown = dict(now, elapsed=el)
                 whole = want != bg_key
                 if whole:
-                    bg_key, bg = want, screen.now_playing_background(title, pos)
+                    bg_key, bg = want, screen.now_playing_background(pos)
                 spent = screen.show_now_playing(bg, whole, pos, shown, phrase, t, self.health.state, playing,
                                                 self.settings["progress"])
                 frames += 1

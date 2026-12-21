@@ -99,7 +99,7 @@ class Wire(unittest.TestCase):
         for t in range(1, 4000):
             x, y = d.art_position(t)
             self.assertTrue(d.W - d.ART // 2 - d.WRAP <= x < d.W - d.ART // 2)
-            self.assertTrue(d.BOUNCE_Y[0] <= y <= d.BOUNCE_Y[1] and y + d.ART <= d.STRIP_TOP)
+            self.assertTrue(d.BOUNCE_Y[0] <= y <= d.BOUNCE_Y[1] and y + d.ART + d.CAPTION_H <= d.STRIP_TOP)
             if x < last[0]:
                 wraps += 1
                 self.assertIn(last[0] - d.WRAP - x, (-2, -3))   # it wraps as it is half off the right edge
@@ -305,11 +305,11 @@ class Helpers(unittest.TestCase):
     def test_settings(self):
         with tempfile.TemporaryDirectory() as t:
             p = os.path.join(t, "display.conf")
-            self.assertEqual(d.read_settings(p), {"title": False, "saver_minutes": 5, "progress": "wire",
+            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 5, "progress": "wire",
                                                    "art_speed": 2.4, "render": "native"})
             with open(p, "w") as f:
-                f.write("title = on\nsaver_minutes = 10\nprogress = classic\nart_speed = 5\nrender = scaled\n# x = y\n")
-            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 10, "progress": "classic",
+                f.write("title = off\nsaver_minutes = 10\nprogress = classic\nart_speed = 5\nrender = scaled\n# x = y\n")
+            self.assertEqual(d.read_settings(p), {"title": False, "saver_minutes": 10, "progress": "classic",
                                                   "art_speed": 5.0, "render": "scaled"})
 
     def test_hdmi_status(self):
@@ -520,7 +520,7 @@ class Render(unittest.TestCase):
     def test_now_playing(self):
         sc = self.screen
         for health in ("good", "at risk", "impacted"):
-            bg = sc.now_playing_background("Artist · Title", (5, -3))
+            bg = sc.now_playing_background((5, -3))
             sc.win.blit(bg, (0, 0))
             rect = sc.draw_strip(sc.win, bg, {"duration": 321, "elapsed": 134}, "love is on the pathway to joy",
                                  3.3, health, True)
@@ -534,6 +534,48 @@ class Render(unittest.TestCase):
                       "good", True, "classic")
         self.save("now-playing-classic")
 
+    def test_song_lines_under_the_art(self):
+        """As in the app: the song, Artist · Album, the format, left-aligned with the art, cut to its width."""
+        sc = self.screen
+        art = pygame.Surface((1200, 1200))
+        art.fill((40, 90, 160))
+        sc.art, sc.art_for = sc.opaque(pygame.transform.smoothscale(art, (int(sc.s(d.ART)),) * 2)), ("t", "")
+        try:
+            sc.set_caption("Shine On You Crazy Diamond (Parts I–V) and a very long name that will not fit",
+                           "Pink Floyd · Wish You Were Here", d.quality("FLAC", "96000:24:2"))
+            card = sc.art_card()
+            self.assertIs(card, sc.art_card())   # drawn once until something changes
+            self.assertEqual(card.get_size(), (int(sc.s(d.ART)), int(sc.s(d.ART + d.CAPTION_H))))
+            below = card.subsurface(pygame.Rect(0, int(sc.s(d.ART)), card.get_width(),
+                                                card.get_height() - int(sc.s(d.ART))))
+            ink = pygame.mask.from_threshold(below, (236, 232, 225, 255), (40, 40, 40, 255))
+            brass = pygame.mask.from_threshold(below, d.BRASS + (255,), (30, 30, 30, 255))
+            self.assertGreater(ink.count(), 200)
+            self.assertGreater(brass.count(), 20)
+            self.assertLess(max(x for x, _ in ink.outline() or [(0, 0)]), card.get_width())
+            bg = sc.now_playing_background((d.ART_X, d.ART_Y))
+            sc.win.blit(bg, (0, 0))
+            sc.draw_strip(sc.win, bg, {"duration": 321, "elapsed": 134}, "joy", 3.3, "good", True)
+            self.save("now-playing-lines")
+        finally:
+            sc.art = sc.art_for = None
+            sc.set_caption("", "", "")
+
+    def test_format_line_like_the_app(self):
+        self.assertEqual(d.quality("FLAC", "96000:24:2"), "FLAC 96/24")
+        self.assertEqual(d.quality("FLAC", "44100:16:2"), "FLAC 44.1/16")
+        self.assertEqual(d.quality("MP3", "44100:16:2", 320), "MP3 320")
+        self.assertEqual(d.quality("DSD", "dsd64:2"), "DSD DSD64")
+        self.assertEqual(d.codec_name("audio/x-flac"), "FLAC")
+        self.assertEqual(d.codec_name("", "http://nas/music/a.flac"), "FLAC")
+        self.assertEqual(d.codec_name("", "/music/a.m4a"), "AAC")
+        self.assertEqual(d.didl_track('<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" '
+                                      'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+                                      'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"><item>'
+                                      '<dc:title>T</dc:title><upnp:album>A</upnp:album>'
+                                      '<res protocolInfo="http-get:*:audio/flac:*">http://x/y</res>'
+                                      '</item></DIDL-Lite>')["mime"], "audio/flac")
+
     def test_graphics_chip_frames(self):
         """Drawing through a renderer (SDL's software one here): the art is a texture moved by the
         renderer, only the strip is sent each frame, and the picture matches the whole-frame path."""
@@ -546,7 +588,7 @@ class Render(unittest.TestCase):
             art.fill((200, 40, 40))
             gpu.art, gpu.art_for = gpu.opaque(art), ("a", "")
             now = {"duration": 321, "elapsed": 134}
-            bg = gpu.now_playing_background("", (300, 20))
+            bg = gpu.now_playing_background((300, 20))
             self.assertEqual(bg.get_at((640, 300))[:3], (0, 0, 0))   # the art is not in the background
             for i, pos in enumerate(((300, 20), (310, 22))):
                 spent = gpu.show_now_playing(bg, i == 0, pos, now, "joy", 3.3, "good", True, "wire")
@@ -555,7 +597,7 @@ class Render(unittest.TestCase):
                 # The art is drawn centred in its square, where the chip put it this frame.
                 x = pos[0] + d.ART // 2
                 self.assertEqual(shot.get_at((x, pos[1] + 300))[:3], (200, 40, 40))
-                self.assertEqual(shot.get_at((pos[0] + 50, pos[1] + 300))[:3], (0, 0, 0))   # pillarbox
+                self.assertEqual(shot.get_at((pos[0] + 20, pos[1] + 300))[:3], (0, 0, 0))   # pillarbox
             self.assertEqual(gpu.strip_tex.get_rect().size, (1280, 720 - d.STRIP_TOP))
             # The strip in the shot is the strip that was drawn.
             strip = pygame.Rect(0, d.STRIP_TOP, 1280, 720 - d.STRIP_TOP)
@@ -638,7 +680,7 @@ class Render(unittest.TestCase):
 
     def test_strip_drawn_off_screen_in_one_blit(self):
         sc = self.screen
-        bg = sc.now_playing_background("", (d.ART_X, d.ART_Y))
+        bg = sc.now_playing_background((d.ART_X, d.ART_Y))
         sc.win.blit(bg, (0, 0))
         rect = sc.draw_strip(sc.win, bg, {"duration": 300, "elapsed": 60}, "joy", 2.0, "good", True)
         top = sc.win.subsurface(rect).copy()
@@ -656,7 +698,7 @@ class Render(unittest.TestCase):
         sc.art_for = None
         try:
             sc.set_art("test")
-            bg = sc.now_playing_background("", (900, 22))
+            bg = sc.now_playing_background((900, 22))
             w, h = bg.get_size()
             for x in range(0, int(sc.s(900)), max(1, w // 64)):   # left of the art: no ghost of it
                 for y in range(0, h, max(1, h // 36)):
