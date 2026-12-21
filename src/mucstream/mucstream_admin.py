@@ -20,11 +20,14 @@ import socket
 import socketserver
 import struct
 import threading
+import base64
 import time
 
+import mucstream_art as art
 import mucstream_browsers as browsers
 import mucstream_ca as ca
 import mucstream_music as music
+import mucstream_player as player
 import mucstream_reset as reset
 import mucstream_settings as settings
 import mucstream_sshkeys as sshkeys
@@ -281,6 +284,63 @@ class Ops:
         # After the answer has reached the browser: the reset stops the web service at once.
         threading.Timer(1.5, reset.start_logged).start()
         return {}
+
+    # ---- the web player (mucstream_player.py does the UPnP work, as for an assistant)
+    def _player(self, fn, *args):
+        try:
+            return fn(*args)
+        except player.PlayerError as e:
+            raise Failure(str(e))
+        except (OSError, ValueError) as e:   # the player or the library didn't answer, or answered nonsense
+            log.info("web player: %s", e)
+            raise Failure(f"the player didn't answer: {e}")
+
+    @staticmethod
+    def _int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return v
+
+    def op_player(self, a):
+        return self._player(player.state)
+
+    def op_player_control(self, a):
+        return self._player(player.control, str(a.get("action", "")), a.get("seconds"))
+
+    def op_player_queue(self, a):
+        return self._player(player.queue)
+
+    def op_player_queue_edit(self, a):
+        return self._player(player.queue_edit, str(a.get("action", "")), self._int(a.get("id")))
+
+    def op_player_play(self, a):
+        return self._player(player.play_item, str(a.get("udn", "")), str(a.get("id", "")),
+                            str(a.get("mode") or "replace"), str(a.get("start") or "") or None)
+
+    def op_music_browse(self, a):
+        return self._player(player.browse, str(a.get("udn", "")), str(a.get("id") or "0"),
+                            self._int(a.get("start") or 0))
+
+    def op_music_search(self, a):
+        """Instant search of every indexed library (the NAS; Qobuz isn't indexed)."""
+        q = str(a.get("q", ""))[:200]
+        names = {lib["udn"]: lib["name"] for lib in music.music()["libraries"]}
+        out = []
+        for udn, idx in list(music.INDEXER.indexes.items()):
+            if not idx.ready or udn not in names:
+                continue
+            hits = idx.search(q)
+            out.append({"udn": udn, "name": names[udn],
+                        **{k: [player.view(e) for e in hits[k]] for k in ("albums", "artists", "tracks")}})
+        return {"libraries": out}
+
+    def op_art(self, a):
+        try:
+            mime, data = art.art(str(a.get("url", ""))[:2000], str(a.get("uri", ""))[:2000])
+        except art.ArtError as e:
+            raise Failure(str(e))
+        return {"type": mime, "data": base64.b64encode(data).decode()}
 
     def op_power(self, a):
         action = {"restart": "reboot", "shutdown": "poweroff"}.get(a.get("action"))

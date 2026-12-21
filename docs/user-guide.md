@@ -337,8 +337,18 @@ The browser stays signed in until it goes 30 days without opening the web settin
 streamer the last signed-in browser stays however long it goes unused. It is listed under
 PHONES in the app (marked browser) and under **Access** in the web settings; **Remove** signs it out.
 
-Pages: **Status** (output format, software, temperature, power, storage, services), **Qobuz**, **Qobuz
-Connect**, **Library** (servers found and added; add a NAS),
+**Play music from the browser.** **Player** opens first: the cover, the track, its format (while playing,
+what the sound card is sent), a position bar to drag, previous, play or pause, next, and the queue below.
+Click a queued track to play it, **×** to take it out, **Clear** (twice) to empty the queue. **Music** lists
+your libraries (the NAS, and Qobuz through the streamer); open folders down to an album. **Play**, **Next**
+and **Queue** at the top of an album play it now, after the current track, or at the end. Click a track to
+play the album from there, or **⋯** for Play next or Add to queue. The search box finds albums, artists and
+tracks on the NAS (not Qobuz yet). The streamer fetches lists and covers for the page, and plays from the NAS
+itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
+and controls on a phone's lock screen.
+
+Pages: **Player**, **Music**, **Status** (output format, software, temperature, power, storage, services),
+**Qobuz**, **Library** (servers found and added; add a NAS),
 **Device** (name, Wi-Fi country, time zone), **Network**, **Access** (paired phones and signed-in browsers, a code
 to add a phone, certificates and their renewal, SSH keys), **System** (restart, shut down, logs, factory
 reset).

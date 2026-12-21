@@ -39,7 +39,7 @@ const h2 = (t) => el("h2", {}, t);
 const err = () => el("div", {class: "error"});
 
 function page(title, ...kids) {
-  $main.replaceChildren($pins, el("h1", {}, title), ...kids.filter((k) => k !== null && k !== undefined && k !== false));
+  $main.replaceChildren($pins, ...[title && el("h1", {}, title), ...kids].filter((k) => k !== null && k !== undefined && k !== false && k !== ""));
 }
 
 function fail(box, e) { box.textContent = e.message || String(e); }
@@ -437,14 +437,17 @@ setInterval(() => { if (!document.hidden) pins(); }, 3000);
 pins();
 
 // ------------------------------------------------------------------- router
+// A page that keeps its own timers (the player) sets leave(), which runs when another page opens.
+let leave = null;
 async function render() {
   clearTimeout(timer);
-  const name = (location.hash || "#status").slice(1);
-  const fn = pages[name] || pages.status;
+  if (leave) { leave(); leave = null; }
+  const [name, query] = (location.hash || "#player").slice(1).split("?");
+  const fn = pages[name] || pages.player || pages.status;
   current = name;
   for (const a of document.querySelectorAll("nav a")) a.classList.toggle("on", a.getAttribute("href") === "#" + name);
   try {
-    const again = await fn();
+    const again = await fn(new URLSearchParams(query || ""));
     if (again && current === name) timer = setTimeout(() => { if (current === name && !document.hidden) render(); else timer = setTimeout(render, again); }, again);
   } catch (x) {
     if (current === name) page(name.replace("-", " "), el("div", {class: "error"}, x.message || String(x)));
@@ -459,4 +462,5 @@ function showModel(s) {
   if (logo && MARKS[s.kind] && !logo.src.endsWith(MARKS[s.kind])) logo.src = MARKS[s.kind];
 }
 api("/api/status").then(showModel).catch(() => {});
-render();
+// After player.js has added its pages: deferred scripts all run before DOMContentLoaded.
+document.addEventListener("DOMContentLoaded", render);
