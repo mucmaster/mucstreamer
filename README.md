@@ -120,16 +120,21 @@ off and nothing is added to the audio path.
   sampler, the same one the app's Network page uses, so nothing is measured twice; the screen holds a
   lease on it (an open local socket, `/run/mucstream-net/net.sock`) only while a screen is plugged in,
   and the sampler stops when no phone or screen is left. The sampler pings nothing.
-- **Nothing playing:** black, the MUC logo, host and address, and the network type, signal, link rate,
-  Wi-Fi disconnects since the screen came on, and last format; the whole screen wanders slowly
-  up to 30 pixels each way, so nothing stays lit in one place. After 5 minutes it becomes a **screen saver**: black, with the
-  MUC logo and the streamer's figures drifting slowly together.
+- **Nothing playing** (stopped, or paused for 5 minutes), **or a track with no cover:** black, the logo
+  (MUCstreamer over its line) transmitting the phrase, the streamer's name, address and software version, then
+  live rows: System (CPU, temperature, memory, uptime, power), Network (Wi-Fi signal or, on a cable, how
+  busy the link is; link rate, disconnects, traffic), Music (mpd, upmpdcli), Audio (output, sound card,
+  last format) and Friends (other MUCstreamers nearby). With a track on, the progress line runs along
+  the bottom as it does under album art. Against burn-in, the logo, whose solid red letters are wider
+  than any small drift, sweeps slowly across the screen and back (2.4 pixels a second, a lap about
+  every 11 minutes) with the name line under it, and the whole screen also wanders up to 30 pixels
+  each way.
 - **Where it gets the track:** mpd (position, length, format), upmpdcli (title and art of what it
   plays: Qobuz, the NAS).
 
 Settings, all optional: `/etc/mucstream/phrases` (one phrase per line, used one per track in turn;
 the defaults are in `/usr/share/mucstream/phrases`), and `/etc/mucstream/display.conf` with
-`title = on` (an Artist · Title line under the art), `saver_minutes = 10`, `art_speed = 4` (pixels a second; 0 holds the art still) or `progress = classic` (the
+`title = on` (an Artist · Title line under the art), `saver_minutes = 10` (paused this long, the album art gives way to the detailed screen), `art_speed = 4` (pixels a second; 0 holds the art still) or `progress = classic` (the
 first progress line: bits behind the playhead, the whole phrase by the end of the track, noise ahead), or `render = scaled` (draw at 1280 × 720 and let the display smooth it up, less
 work than the default, which draws sharp at the display's own resolution). Restart
 `mucstream-display` after changing them.

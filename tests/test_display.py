@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 import unittest
 
 SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -110,6 +111,14 @@ class Wire(unittest.TestCase):
 
 
 class IdleDrift(unittest.TestCase):
+    def test_the_logo_sweeps_end_to_end(self):
+        xs = [d.logo_x(t) for t in range(0, 1400)]
+        self.assertEqual(xs[0], d.W / 2)   # it starts in the middle
+        self.assertAlmostEqual(min(xs), d.LOGO_SWEEP[0], delta=d.LOGO_SWEEP_SPEED)
+        self.assertAlmostEqual(max(xs), d.LOGO_SWEEP[1], delta=d.LOGO_SWEEP_SPEED)
+        for a, b in zip(xs, xs[1:]):   # evenly, a couple of pixels a second
+            self.assertLessEqual(abs(b - a), d.LOGO_SWEEP_SPEED + 1e-6)
+
     def test_the_nothing_playing_screen_wanders(self):
         offs = [d.idle_offset(t) for t in range(0, 3600)]
         xs, ys = {o[0] for o in offs}, {o[1] for o in offs}
@@ -552,15 +561,32 @@ class Render(unittest.TestCase):
             strip = pygame.Rect(0, d.STRIP_TOP, 1280, 720 - d.STRIP_TOP)
             self.assertEqual(pygame.image.tobytes(shot.subsurface(strip), "RGB"),
                              pygame.image.tobytes(gpu.win.subsurface(strip), "RGB"))
-            gpu.art = None   # no art: the logo stands in, moved the same way
-            gpu.art_for = ("b", "")
-            gpu.show_now_playing(bg, True, (300, 20), now, "joy", 3.3, "good", True, "wire")
+            # No art: the detailed screen with the line, through the chip; the line matches what was drawn.
+            gpu.show_idle(gpu.idle_parts({"services": {}}, "1.32.1", ""), 3.3, (0, 0), (0, 1), d.W / 2,
+                          (now, "joy", "good", True, "wire"))
+            shot = gpu.gpu.to_surface()
+            self.assertEqual(pygame.image.tobytes(shot.subsurface(strip), "RGB"),
+                             pygame.image.tobytes(gpu.win.subsurface(strip), "RGB"))
             gpu.win.fill((9, 9, 9))
             gpu.present()   # the slow screens: the whole picture
             self.assertEqual(gpu.gpu.to_surface().get_at((5, 5))[:3], (9, 9, 9))
         finally:
             gpu.gpu = gpu.strip_tex = gpu.art_tex = gpu.bg_tex = gpu.full_tex = None
             gpu.window.destroy()   # not close(): that would end the display for the other tests
+
+    def test_systemctl_stop_ends_it(self):
+        """SIGTERM ends the service: SDL must not swallow it as a Quit event (which reopened the screen
+        and made systemd wait 90 s, then kill it)."""
+        import signal
+        self.assertEqual(os.environ.get("SDL_NO_SIGNAL_HANDLERS"), "1")
+        old = signal.getsignal(signal.SIGTERM)
+        try:
+            d.stop_on_sigterm()
+            with self.assertRaises(SystemExit):
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(1)
+        finally:
+            signal.signal(signal.SIGTERM, old)
 
     def test_frame_rate_is_a_fraction_of_the_refresh(self):
         self.assertEqual(d.frame_rate(0.0), 30)
@@ -571,52 +597,44 @@ class Render(unittest.TestCase):
         for w in (0.001, 0.02, 0.03, 0.05, 0.08):
             self.assertIn(60 % d.frame_rate(w), (0,))
 
-    def test_no_cover_shows_the_live_rows(self):
-        """With no cover, the art's square is the MUC album: the logo and the System, Network, Music and
-        Audio rows, redrawn only when a figure changes."""
+    def test_no_cover_shows_the_detailed_screen_with_the_line(self):
+        """A track with no cover: the detailed screen, every row above the progress line wherever the
+        screen has drifted, and the progress line along the bottom."""
         sc = self.screen
-        art, art_for = sc.art, sc.art_for
-        try:
-            sc.art, sc.art_for, sc.card, sc.card_key = None, ("none", ""), None, None
-            v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "eth0",
-                 "signal": None, "link": 1000, "util": 0.2, "rx": 184000, "tx": 2100,
-                 "services": {"mpd": "active"}, "output": "analog", "card": "HiFiBerry DAC+", "friends": ["x"]}
-            rows = sc.live_rows(v, "16 / 44.1")[:4]
-            self.assertEqual([r[0] for r in rows], ["System", "Network", "Music", "Audio"])
-            self.assertTrue(sc.set_card(rows))
-            self.assertFalse(sc.set_card(rows))   # nothing changed: nothing drawn
-            img = sc.art_image()
-            self.assertEqual(img.get_size(), (int(sc.s(d.ART)),) * 2)
-            lit = pygame.mask.from_threshold(img, (236, 232, 225, 255), (40, 40, 40, 255))
-            self.assertGreater(lit.count(), 500)   # the figures' text is there
-            self.assertTrue(sc.set_card(sc.live_rows(dict(v, cpu=9.0), "16 / 44.1")[:4]))
-            bg = sc.now_playing_background("", (300, 20))
-            sc.win.blit(bg, (0, 0))
-            self.save("now-playing-no-cover")
-        finally:
-            sc.art, sc.art_for, sc.card, sc.card_key = art, art_for, None, None
+        v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "eth0",
+             "signal": None, "link": 1000, "util": 0.2, "rx": 184000, "tx": 2100,
+             "services": {"mpd": "active"}, "output": "analog", "card": "HiFiBerry DAC+", "friends": ["x"]}
+        parts = sc.idle_parts(v, "1.32.1", "16 / 44.1")
+        for name, (x, y), img in parts:
+            self.assertLessEqual(y + img.get_height() / sc.k + d.IDLE_DRIFT[1], d.STRIP_TOP, name)
+        strip = ({"duration": 300, "elapsed": 60}, "joy", "good", True, "wire")
+        sc.show_idle(parts, 3.0, (0, d.IDLE_DRIFT[1]), sc.bits("joy"), d.logo_x(0), strip)
+        self.save("no-cover-playing")
+        line = sc.win.subsurface(pygame.Rect(0, int(sc.s(d.STRIP_TOP)), sc.size[0],
+                                             sc.size[1] - int(sc.s(d.STRIP_TOP))))
+        lit = pygame.mask.from_threshold(line, (0, 0, 0, 255), (20, 20, 20, 255))
+        self.assertLess(lit.count(), line.get_width() * line.get_height())   # the line and times are drawn
 
-    def test_no_art_logo_moves_with_the_art(self):
+    def test_logo_and_host_line_sweep(self):
+        """The logo moves its whole width and more, and the host line stays under it, on the screen."""
         sc = self.screen
-        sc.art = None
-        for pos in ((d.ART_X, d.BOUNCE_Y[0]), (d.W - d.ART // 2 - 1, d.BOUNCE_Y[1]), (-400, d.BOUNCE_Y[0])):
-            bg = sc.now_playing_background("", pos)
-            # Every bright pixel of the logo lies inside the art's square, and the square is black.
-            px = pygame.PixelArray(bg)
-            x0, y0 = sc.s(pos[0]), sc.s(pos[1])
-            side = sc.s(d.ART)
-            w, h = bg.get_size()
-            for y in range(0, h, 2):
-                for x in range(0, w, 2):
-                    r, g, b, _ = bg.unmap_rgb(px[x, y])
-                    if max(r, g, b) > 120:
-                        inside = any(x1 <= x < x1 + side for x1 in (x0, x0 + sc.s(d.WRAP)))
-                        self.assertTrue(inside and y0 <= y < y0 + side, (x, y, pos))
+        v = {"address": "192.0.2.70", "services": {}}
+        parts = sc.idle_parts(v, "1.32.1", "")
+
+        def red_columns():
+            px = pygame.surfarray.pixels3d(sc.win)
+            reds = (px[:, :, 0] > 150) & (px[:, :, 1] < 60)
+            cols = reds.any(axis=1).nonzero()[0]
             del px
-            if 0 <= x0 and x0 + side < w:   # no brown square: black at its corners and edges
-                for cx, cy in ((x0 + 4, y0 + 4), (x0 + side - 5, y0 + side - 5), (x0 + side / 2, y0 + 4)):
-                    if 0 <= cy < h:
-                        self.assertEqual(bg.get_at((int(cx), int(cy)))[:3], (0, 0, 0), (cx, cy, pos))
+            return cols.min(), cols.max()
+        for lx in d.LOGO_SWEEP:
+            sc.show_idle(parts, 3.0, (0, 0), (0, 1), lx)
+            lo, hi = red_columns()
+            self.assertAlmostEqual((lo + hi) / 2 / sc.k, lx, delta=d.LOGO_BOX[0] / 2)
+            if lx == d.LOGO_SWEEP[0]:
+                left = hi
+            self.save(f"nothing-playing-logo-{lx}")
+        self.assertLess(left, lo)   # at the two ends the logo doesn't overlap itself at all
 
     def test_strip_drawn_off_screen_in_one_blit(self):
         sc = self.screen
@@ -647,7 +665,7 @@ class Render(unittest.TestCase):
             del sc.fetch_art
             sc.art = sc.art_for = None
 
-    def test_idle_and_saver(self):
+    def test_nothing_playing(self):
         sc = self.screen
         v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "wlan0",
              "signal": -41, "link": 433, "disconnects": 0, "address": "192.0.2.70", "band": "5 GHz",
@@ -655,7 +673,7 @@ class Render(unittest.TestCase):
              "output": "spdif", "card": "HiFiBerry Digi2 Pro", "friends": ["duet"],
              "temps": [48, 48.5, 49], "signals": [-41, -42, -40]}
         parts = sc.idle_parts(v, "1.29.0", "24 / 192")
-        self.assertEqual({p[0] for p in parts}, {"host", "version", "row0", "row1", "row2", "row3", "row4"})
+        self.assertEqual({p[0] for p in parts}, {"host", "row0", "row1", "row2", "row3", "row4"})
         again = sc.idle_parts(v, "1.29.0", "24 / 192")   # nothing changed: nothing drawn again
         self.assertTrue(all(a[2] is b[2] for a, b in zip(parts, again)))
         changed = sc.idle_parts(dict(v, cpu=8.0), "1.29.0", "24 / 192")
@@ -675,15 +693,6 @@ class Render(unittest.TestCase):
                             "1.29.0", "")
         sc.show_idle(eth, 3.0, (0, 0))
         self.save("nothing-playing-ethernet")
-        sc.saver({"name": "kitchen", "address": "192.0.2.70", "software": "1.29.0",
-                  "services": {"mpd": True, "upmpdcli": False}}, 700, "")
-        self.save("screen-saver")
-        px = pygame.PixelArray(sc.win)   # the logo's red is on the saver
-        w, h = sc.win.get_size()
-        reds = sum(1 for x in range(0, w, 2) for y in range(0, h, 2)
-                   if (lambda c: c[0] > 100 and c[1] < 60)(sc.win.unmap_rgb(px[x, y])))
-        del px
-        self.assertGreater(reds, 50)
 
 
 def _flac(*blocks, padding=8192):
