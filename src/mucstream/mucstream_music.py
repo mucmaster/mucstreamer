@@ -188,11 +188,34 @@ _cache = {"at": 0.0, "value": None}
 _cache_lock = threading.Lock()
 
 
+STALE_SECONDS = 600   # an older answer isn't used even while a fresh one is found
+_refreshing = threading.Event()
+
+
 def music(fresh=False):
-    """What GET /music returns: this streamer's player and the libraries it knows."""
+    """What GET /music returns: this streamer's player and the libraries it knows.
+    Answers from the last search when there is one: after CACHE_SECONDS a new search starts in the
+    background, so no caller waits the 2 s it takes (the web player asks every 2 s)."""
     with _cache_lock:
-        if not fresh and _cache["value"] and time.time() - _cache["at"] < CACHE_SECONDS:
-            return _cache["value"]
+        value, age = _cache["value"], time.time() - _cache["at"]
+    if not fresh and value and age < STALE_SECONDS:
+        if age >= CACHE_SECONDS and not _refreshing.is_set():
+            _refreshing.set()
+            threading.Thread(target=_refresh, daemon=True, name="music-refresh").start()
+        return value
+    return _discover()
+
+
+def _refresh():
+    try:
+        _discover()
+    except Exception as e:   # best effort: the next caller searches again
+        log.info("music refresh: %s", e)
+    finally:
+        _refreshing.clear()
+
+
+def _discover():
     mine = local_addresses()
     found = ssdp_search("ssdp:all", 2)   # one search for both kinds
     renderer = None

@@ -265,6 +265,48 @@ class WebPlayer(unittest.TestCase):
             ops.op_player_queue_edit({"action": "dance"})
 
 
+class MusicCache(unittest.TestCase):
+    """GET /music answers from the last search: a stale answer starts a search in the background
+    instead of making the caller wait for it (the web player asks every 2 s)."""
+
+    def setUp(self):
+        self.saved = music._discover
+        self.calls = []
+        done = threading.Event()
+
+        def discover():
+            self.calls.append(1)
+            value = {"renderer": {"n": len(self.calls)}, "libraries": []}
+            with music._cache_lock:
+                music._cache.update(at=music.time.time(), value=value)
+            done.set()
+            return value
+        music._discover, self.done = discover, done
+        with music._cache_lock:
+            music._cache.update(at=0.0, value=None)
+
+    def tearDown(self):
+        music._discover = self.saved
+        with music._cache_lock:
+            music._cache.update(at=0.0, value=None)
+
+    def test_stale_answers_at_once_and_refreshes_behind(self):
+        self.assertEqual(music.music()["renderer"]["n"], 1)          # nothing yet: waits
+        with music._cache_lock:
+            music._cache["at"] -= music.CACHE_SECONDS + 1
+        self.done.clear()
+        self.assertEqual(music.music()["renderer"]["n"], 1)          # stale: the old answer, now
+        self.assertTrue(self.done.wait(5))                            # ... and a search behind it
+        self.assertEqual(music.music()["renderer"]["n"], 2)
+
+    def test_too_old_or_fresh_waits(self):
+        music.music()
+        with music._cache_lock:
+            music._cache["at"] -= music.STALE_SECONDS + 1
+        self.assertEqual(music.music()["renderer"]["n"], 2)
+        self.assertEqual(music.music(fresh=True)["renderer"]["n"], 3)
+
+
 class Embedded(unittest.TestCase):
     def test_flac_cover_from_the_file(self):
         picture = (b"\x00\x00\x00\x03" + b"\x00\x00\x00\x0aimage/jpeg" + b"\x00\x00\x00\x00" + b"\x00" * 16
