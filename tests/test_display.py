@@ -659,7 +659,13 @@ class Render(unittest.TestCase):
         v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "eth0",
              "signal": None, "link": 1000, "util": 0.2, "rx": 184000, "tx": 2100,
              "services": {"mpd": "active"}, "output": "analog", "card": "HiFiBerry DAC+", "friends": ["x"]}
-        parts = sc.idle_parts(v, "1.32.1", "16 / 44.1")
+        parts = sc.idle_parts(v, "1.32.1", "16 / 44.1",
+                              ("Wish You Were Here", "Pink Floyd · Wish You Were Here", "FLAC 44.1/16"))
+        names = [p[0] for p in parts]
+        self.assertIn("song", names)   # the song's lines, as under album art ...
+        self.assertEqual(len([n for n in names if n.startswith("row")]), 4)   # ... in Friends' place
+        song = dict((p[0], p) for p in parts)["song"][2]
+        self.assertGreater(pygame.mask.from_threshold(song, d.BRASS + (255,), (30, 30, 30, 255)).count(), 10)
         for name, (x, y), img in parts:
             self.assertLessEqual(y + img.get_height() / sc.k + d.IDLE_DRIFT[1], d.STRIP_TOP, name)
         strip = ({"duration": 300, "elapsed": 60}, "joy", "good", True, "wire")

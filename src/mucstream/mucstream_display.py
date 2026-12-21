@@ -1512,6 +1512,20 @@ class Screen:
         self.card, self.card_for = self.opaque(card) if not self.gpu else card, key
         return self.card
 
+    def song_lines(self, caption, width):
+        """The song, "Artist · Album" and format lines (as under album art) on black, [width] screen
+        px wide."""
+        surf = self.pg.Surface((width, int(self.s(CAPTION_H - CAPTION_GAP))), 0, 32)
+        surf.fill((0, 0, 0))
+        title, sub, fmt = caption
+        lines = ((title, "inter_600.ttf", TITLE_SIZE, TITLE_COLOUR, 0), (sub, "inter_400.ttf", SUB_SIZE, MUTED, 0),
+                 (fmt, "jetbrains_mono_500.ttf", FORMAT_SIZE, BRASS, 1))
+        for (text, name, size, colour, spacing), top in zip(lines, CAPTION_LINES):
+            if text:
+                surf.blit(self.render_line(text, name, size, colour, width, spacing),
+                          (0, int(self.s(top - CAPTION_GAP))))
+        return surf
+
     def render_line(self, text, name, size, colour, width, spacing=0):
         """[text] in one line no wider than [width] screen px, ending in … if cut; [spacing] design px
         between letters (the app's format line has 1)."""
@@ -1707,23 +1721,31 @@ class Screen:
         ]
         return rows
 
-    def idle_parts(self, v, version, fmt):
+    def idle_parts(self, v, version, fmt, song=None):
         """The detailed screen apart from the logo: [(name, (x, y) design px, surface)]. A part is drawn
         again only when what it shows changed. The host line (name, address, software) goes with the
-        logo: its x is where its centre sits when the logo is in the middle."""
+        logo: its x is where its centre sits when the logo is in the middle. While a track with no
+        cover is on, [song] = (song, "Artist · Album", format): those lines, as under album art, take
+        the first row's place and the Friends row makes room for them."""
         host = socket.gethostname()
         addr = v.get("address") or ""
         rows = self.live_rows(v, fmt)
+        top = IDLE_ROWS_TOP
         wanted = [("host", (W / 2, IDLE_HOST_Y), ("host", host, addr, version))]
-        wanted += [(f"row{i}", (IDLE_X0, IDLE_ROWS_TOP + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
+        if song and any(song):
+            wanted.append(("song", (IDLE_X0, top + 2), ("song",) + tuple(song)))
+            rows, top = rows[:-1], top + IDLE_ROW_H   # Friends (last) gives way
+        wanted += [(f"row{i}", (IDLE_X0, top + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
         parts = []
         for name, pos, content in wanted:
-            key = repr(content)
+            key = repr((content, pos))
             have = self.idle_cache.get(name)
             if have is None or have[0] != key:
                 if name == "host":
                     img = self.font("inter_500.ttf", 15).render(
                         " · ".join(x for x in (f"{host}.local", addr, version) if x), True, MUTED)
+                elif name == "song":
+                    img = self.song_lines(content[1:], int(self.s(IDLE_X1 - IDLE_X0)))
                 else:
                     img = self.idle_row(*content)
                 have = self.idle_cache[name] = (key, pos, img, None)
@@ -1940,14 +1962,16 @@ class App:
             idle = time.monotonic() - idle_since
             # A track is on: playing, or paused for less than saver_minutes.
             on = playing or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60)
+            song = None
+            if on and self.settings["title"]:   # the app's Now playing lines: song, Artist · Album, format
+                if now.get("kbps") and not kbps:
+                    kbps = now["kbps"]   # a lossy track's rate, read once (it varies as it plays)
+                song = (now.get("title") or "", " · ".join(x for x in (now.get("artist"), now.get("album")) if x),
+                        quality(now.get("codec", ""), now.get("format", ""), kbps))
             if on and screen.art is not None:
                 pos = art_position(t - track_t0, self.settings["art_speed"])
-                if self.settings["title"]:   # the app's Now playing lines under the art
-                    if now.get("kbps") and not kbps:
-                        kbps = now["kbps"]   # a lossy track's rate, read once (it varies as it plays)
-                    screen.set_caption(now.get("title"),
-                                       " · ".join(x for x in (now.get("artist"), now.get("album")) if x),
-                                       quality(now.get("codec", ""), now.get("format", ""), kbps))
+                if song:
+                    screen.set_caption(*song)
                 # The graphics chip moves the art (and its lines) itself: the background is then plain black.
                 want = ("np", screen.art_for, None if screen.gpu else (pos, screen.caption))
                 el = self.elapsed(now, playing)
@@ -1978,7 +2002,7 @@ class App:
                 if time.monotonic() - sampled >= 1:   # the figures, once a second
                     sampled = time.monotonic()
                     parts = screen.idle_parts(self.live.sample(self.health.figures), self.version,
-                                              self.last_format)
+                                              self.last_format, song)
                 strip = None
                 if on:
                     strip = (dict(now, elapsed=self.elapsed(now, playing)), phrase, self.health.state, playing,
