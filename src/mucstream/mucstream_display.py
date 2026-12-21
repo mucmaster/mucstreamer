@@ -492,6 +492,19 @@ def fmt_rate(bps):
     return f"{bps:.0f} B/s"
 
 
+def link_cell(v):
+    """The Link cell: the negotiated rate alone tells little, so while music plays it is the music's
+    rate over what the link can practically carry (as the app's Music row), with the headroom."""
+    link, need = v.get("link"), v.get("need")
+    if not link:
+        return {"caption": "Link", "value": "–"}
+    if not need:
+        return {"caption": "Link", "value": f"{link} Mb/s"}
+    usable = link * (USABLE["wl"] if (v.get("iface") or "").startswith("wl") else USABLE[""])
+    return {"caption": f"Music / link · {usable * 1e6 / need:.0f}×",
+            "value": f"{need / 1e6:.1f}/~{usable:.0f} Mb/s"}
+
+
 def link_use(rx, tx, link_mbps):
     """How busy the link is, 0..100 %: the busier direction against the link rate (a wired link is
     full duplex, so each way has the whole rate)."""
@@ -691,6 +704,7 @@ class LiveStats:
         if v["signal"] is not None:
             self.signals.append(v["signal"])
         v["link"] = fig.get("link")
+        v["need"] = fig.get("need")   # b/s the music is taking while it plays
         v["disconnects"] = fig.get("disconnects", 0)
         v["address"] = self.every("address:" + iface, 10, lambda: address(iface) if iface else "")
         v["band"] = self.every("band:" + iface, 30, lambda: wifi_band(iface) if iface.startswith("wl") else "")
@@ -952,7 +966,7 @@ class StreamHealth(threading.Thread):
         self.samples.append(s)
         self.state = classify(self.samples)
         self.figures = {"iface": iface or "", "signal": s["signal"], "link": s["link_mbps"],
-                        "disconnects": self.disconnects}
+                        "need": s["need_bps"], "disconnects": self.disconnects}
 
     def run(self):
         while not self.stop_flag:
@@ -1726,7 +1740,7 @@ class Screen:
                           "spark": v.get("signals"), "span": 6} if sig is not None else
                          {"caption": "Utilization", "value": fmt_use(v.get("util")),
                           "spark": v.get("utils"), "span": 1},
-                         {"caption": "Link", "value": f"{v['link']} Mb/s" if v.get("link") else "–"},
+                         link_cell(v),
                          {"caption": "Disconnects", "value": str(v.get("disconnects", 0))},
                          # last, as it runs wider than a cell
                          {"caption": "Traffic", "value": f"↓ {fmt_rate(v.get('rx'))}   ↑ {fmt_rate(v.get('tx'))}"

@@ -389,7 +389,8 @@ class SharedSampler(unittest.TestCase):
         wlan = [1000, 100, 0, 3.2, 0, 1, -50, 300]
         h.feed({"sample": {"wlan0": wlan, "_mpd": [1, 1411, 1], "_music": [180000, 0]}}, iface="wlan0")
         self.assertEqual(h.state, "good")
-        self.assertEqual(h.figures, {"iface": "wlan0", "signal": -50, "link": 300, "disconnects": 0})
+        self.assertEqual(h.figures, {"iface": "wlan0", "signal": -50, "link": 300, "need": 1411000,
+                                     "disconnects": 0})
         self.assertEqual(h.samples[-1]["need_bps"], 1411000)
         for _ in range(3):
             h.feed({"sample": {"wlan0": wlan, "_mpd": [1, 1411, 0]}}, iface="wlan0")
@@ -660,7 +661,7 @@ class Render(unittest.TestCase):
         screen has drifted, and the progress line along the bottom."""
         sc = self.screen
         v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "eth0",
-             "signal": None, "link": 1000, "util": 0.2, "rx": 184000, "tx": 2100,
+             "signal": None, "link": 1000, "need": 1_100_000, "util": 0.2, "rx": 184000, "tx": 2100,
              "services": {"mpd": "active"}, "output": "analog", "card": "HiFiBerry DAC+", "friends": ["x"]}
         parts = sc.idle_parts(v, "1.32.1", "16 / 44.1",
                               ("Wish You Were Here", "Pink Floyd · Wish You Were Here", "FLAC 44.1/16"),
@@ -679,6 +680,15 @@ class Render(unittest.TestCase):
                                              sc.size[1] - int(sc.s(d.STRIP_TOP))))
         lit = pygame.mask.from_threshold(line, (0, 0, 0, 255), (20, 20, 20, 255))
         self.assertLess(lit.count(), line.get_width() * line.get_height())   # the line and times are drawn
+
+    def test_link_cell(self):
+        """Link speed alone, or while music plays: the music's rate over the practical link, and headroom."""
+        self.assertEqual(d.link_cell({"link": 1000})["value"], "1000 Mb/s")
+        c = d.link_cell({"link": 1000, "need": 1_100_000, "iface": "eth0"})
+        self.assertEqual(c["value"], "1.1/~940 Mb/s")
+        self.assertEqual(c["caption"], "Music / link · 855×")
+        self.assertEqual(d.link_cell({"link": 866, "need": 4_600_000, "iface": "wlan0"})["value"], "4.6/~433 Mb/s")
+        self.assertEqual(d.link_cell({})["value"], "–")
 
     def test_stream_address(self):
         """Host and path of a stream, never its query (it can hold a token); nothing for a local file."""
