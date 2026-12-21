@@ -122,7 +122,7 @@ IDLE_DRIFT = (30, 24)          # px either way that the nothing-playing screen w
 # Burn-in for the logo: its letters are solid red and wider than any drift, so it sweeps across the
 # screen at LOGO_SWEEP_SPEED px a second, its centre from LOGO_SWEEP[0] to LOGO_SWEEP[1] and back.
 LOGO_SWEEP, LOGO_SWEEP_SPEED = (240, 1040), 2.4
-BOUNCE_Y = (8, 22)             # top edge (the art and its lines stay above the progress line)
+BOUNCE_Y = (8, 18)             # top edge (the art and its lines stay above the progress line)
 BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
@@ -164,12 +164,14 @@ STRIP_TOP = 640
 BITS_AMP = 4.5
 WIRE_BITS_AMP = 3.0            # the "wire" line's bits: a little lower than the classic line's
 BURST_LEN, BURST_AMP = 91, 30  # the burst ends BURST_LEN behind the playhead
-ART = 500
+ART = 540
 # Under the art, as in the app's Now playing: the song (Inter 600), "Artist · Album" (muted), then the
 # format (brass mono), left-aligned with the art and moving with it. CAPTION_H is the whole block.
-CAPTION_GAP, TITLE_SIZE, SUB_SIZE, FORMAT_SIZE = 18, 26, 17, 13
-CAPTION_LINES = (CAPTION_GAP, CAPTION_GAP + 37, CAPTION_GAP + 64)   # each line's top, below the art
-CAPTION_H = CAPTION_LINES[2] + 20
+# Small and quiet so the cover dominates (user, Dec 21); the song a soft white, not INK.
+CAPTION_GAP, TITLE_SIZE, SUB_SIZE, FORMAT_SIZE = 14, 17, 13, 10
+CAPTION_LINES = (CAPTION_GAP, CAPTION_GAP + 25, CAPTION_GAP + 46)   # each line's top, below the art
+CAPTION_H = CAPTION_LINES[2] + 16
+TITLE_COLOUR = (196, 191, 183)
 ART_X, ART_Y = (W - ART) // 2, 14
 WRAP = W + ART // 2            # the art's lap: its copy comes in on the left as it is half off the right
 
@@ -1501,7 +1503,7 @@ class Screen:
             card.blit(self.art, (ax, (side - ah) // 2))
         left, width = ax / self.k, aw
         title, sub, fmt = self.caption
-        lines = ((title, "inter_600.ttf", TITLE_SIZE, INK, 0), (sub, "inter_400.ttf", SUB_SIZE, MUTED, 0),
+        lines = ((title, "inter_600.ttf", TITLE_SIZE, TITLE_COLOUR, 0), (sub, "inter_400.ttf", SUB_SIZE, MUTED, 0),
                  (fmt, "jetbrains_mono_500.ttf", FORMAT_SIZE, BRASS, 1))
         for (text, name, size, colour, spacing), top in zip(lines, CAPTION_LINES):
             if text:
