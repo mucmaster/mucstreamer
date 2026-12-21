@@ -494,15 +494,16 @@ def fmt_rate(bps):
 
 def link_cell(v):
     """The Link cell: the negotiated rate alone tells little, so while music plays it is the music's
-    rate over what the link can practically carry (as the app's Music row), with the headroom."""
+    rate over what the link can practically carry (as the app's Music row), and that as a percentage."""
     link, need = v.get("link"), v.get("need")
     if not link:
         return {"caption": "Link", "value": "–"}
     if not need:
         return {"caption": "Link", "value": f"{link} Mb/s"}
     usable = link * (USABLE["wl"] if (v.get("iface") or "").startswith("wl") else USABLE[""])
-    return {"caption": f"Music / link · {usable * 1e6 / need:.0f}×",
-            "value": f"{need / 1e6:.1f}/~{usable:.0f} Mb/s"}
+    use = 100 * need / (usable * 1e6)
+    return {"caption": f"Music / link · {use:.1f} %" if use < 10 else f"Music / link · {use:.0f} %",
+            "value": f"{need / 1e6:.1f}/{usable:.0f} Mb/s"}
 
 
 def link_use(rx, tx, link_mbps):

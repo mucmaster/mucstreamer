@@ -682,12 +682,12 @@ class Render(unittest.TestCase):
         self.assertLess(lit.count(), line.get_width() * line.get_height())   # the line and times are drawn
 
     def test_link_cell(self):
-        """Link speed alone, or while music plays: the music's rate over the practical link, and headroom."""
+        """Link speed alone, or while music plays: the music's rate over the practical link, and its share."""
         self.assertEqual(d.link_cell({"link": 1000})["value"], "1000 Mb/s")
         c = d.link_cell({"link": 1000, "need": 1_100_000, "iface": "eth0"})
-        self.assertEqual(c["value"], "1.1/~940 Mb/s")
-        self.assertEqual(c["caption"], "Music / link · 855×")
-        self.assertEqual(d.link_cell({"link": 866, "need": 4_600_000, "iface": "wlan0"})["value"], "4.6/~433 Mb/s")
+        self.assertEqual(c["value"], "1.1/940 Mb/s")
+        self.assertEqual(c["caption"], "Music / link · 0.1 %")
+        self.assertEqual(d.link_cell({"link": 866, "need": 4_600_000, "iface": "wlan0"})["value"], "4.6/433 Mb/s")
         self.assertEqual(d.link_cell({})["value"], "–")
 
     def test_stream_address(self):
