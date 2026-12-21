@@ -126,7 +126,12 @@ BOUNCE_Y = (8, 22)             # top edge (the art and its lines stay above the 
 BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
 MAX_ART_BYTES = 8 * 2**20
-FPS_MAX, FPS_MIN = 30, 10      # the progress strip's frame rate while playing ...
+# Drawing size: at most 1080 rows, scaled up by the graphics chip on a bigger screen. Measured off the
+# Pi (SDL software renderer, Dec 21 2026): a now-playing frame took 12.5 ms of CPU at 3840x2160 and
+# 3.7 ms at 1920x1080; the process peaked at 281 MB vs 113 MB. quintet at 4K measured 34-35% of a core
+# and 279 MB at about 33 frames a second.
+MAX_DRAW_H = 1080
+FPS_MAX, FPS_MIN = 20, 10      # the progress strip's frame rate while playing (20 looked right on duet) ...
 CPU_SHARE = 0.85               # ... lowered on a slow Pi to keep drawing under 85% of one core. The
                                # service runs at the idle CPU priority, so this never takes time from mpd.
 SNAP = 0.75                    # s: a position this far off what is shown is a seek, taken at once
@@ -1258,8 +1263,15 @@ class Screen:
             win.destroy()
             raise
         self.window, self.Texture = win, Texture
-        self.win = self.pg.Surface(win.size, 0, 32)   # everything is drawn here, off screen
-        self.k = win.size[1] / H
+        w, h = win.size
+        if h > MAX_DRAW_H:
+            # A 4K screen: draw at 1080p and let the chip scale it up. Drawing and sending 4K cost
+            # about 3x the CPU and 2.5x the memory (see MAX_DRAW_H) for no detail you can see at a
+            # couch's distance on text this size.
+            w, h = round(w * MAX_DRAW_H / h), MAX_DRAW_H
+            self.gpu.logical_size = (w, h)
+        self.win = self.pg.Surface((w, h), 0, 32)   # everything is drawn here, off screen
+        self.k = h / H
 
     def open(self, dims, flags):
         try:   # vsync: each frame is shown whole, never half old and half new
@@ -1315,8 +1327,6 @@ class Screen:
             rect = self.draw_strip(self.win, bg, now, phrase, t, health, playing, style)
             self.pg.display.flip() if whole else self.pg.display.update(rect)
             return time.monotonic() - t0
-        if whole or self.bg_tex is None:
-            self.bg_tex = self.Texture.from_surface(self.gpu, bg)
         card = self.art_card()
         if self.art_tex_for != self.card_for or self.art_tex is None:
             self.art_tex_for, self.art_tex = self.card_for, self.Texture.from_surface(self.gpu, card)
@@ -1326,8 +1336,7 @@ class Screen:
         self.strip_tex.update(self.win.subsurface(rect))
         g = self.gpu
         g.draw_color = (0, 0, 0, 255)
-        g.clear()
-        self.bg_tex.draw()
+        g.clear()   # the background is plain black: nothing to send for it
         cw, ch = self.art_tex.get_rect().size
         for x in (pos[0], pos[0] + WRAP):   # the art, and its copy coming in on the left as it leaves
             if x >= W or x + ART <= 0:
