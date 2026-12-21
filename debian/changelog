@@ -26,8 +26,6 @@ mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
     (540 of 720 rows, was 600).
   * HDMI screen: a track with no cover also shows its song, Artist · Album
     and format, above the live rows (the Friends row makes room).
-  * HDMI screen: while a stream plays, its address (host and path, no query)
-    shows dimly after the format under the art, and under the Audio row.
   * HDMI screen: while music plays, the Link cell shows the music's rate over
     what the link can practically carry, and that as a percentage.
   * HDMI screen: figures carry a light hint of colour: green normally, then
