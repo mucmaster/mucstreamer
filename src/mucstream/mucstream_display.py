@@ -158,6 +158,27 @@ BRASS = (201, 164, 92)
 LOGO_RED = (192, 24, 42)
 HEALTH_COLOURS = {"good": (127, 191, 142), "at risk": (232, 197, 71), "impacted": LOGO_RED}
 
+# A light hint of colour on a figure: mostly green, rarely yellow, orange when nearly alarming, red when it
+# needs attention. The share is how much of the colour is mixed into the ink (red stronger, as a call).
+HINTS = [((127, 191, 142), 0.30), ((232, 197, 71), 0.40), ((236, 136, 64), 0.50), ((214, 52, 64), 0.70)]
+# Where each figure turns yellow, orange and red (a higher value is worse). Thresholds are judgement
+# calls, except temperature: Raspberry Pi firmware starts throttling at 80 °C.
+HINT_STEPS = {"cpu": (60, 80, 95), "temp": (65, 75, 80), "mem": (70, 85, 95), "util": (50, 75, 90),
+              "music": (25, 50, 75), "disconnects": (1, 3, 10)}
+SIGNAL_STEPS = (-67, -75, -82)   # dBm; lower is worse (-75 is the stream health's "weak")
+
+
+def hint(kind, x):
+    """The ink for figure [x] of [kind], lightly coloured by how it stands; plain ink if unknown."""
+    if x is None:
+        return INK
+    if kind == "signal":
+        level = sum(x < t for t in SIGNAL_STEPS)
+    else:
+        level = sum(x >= t for t in HINT_STEPS[kind])
+    colour, share = HINTS[level]
+    return tuple(round(i + (c - i) * share) for i, c in zip(INK, colour))
+
 # The progress strip: bar from BAR_X0 to BAR_X1, centred on BAR_Y; times either side.
 BAR_X0, BAR_X1, BAR_Y = 106, 1174, 682
 STRIP_TOP = 640
@@ -503,7 +524,7 @@ def link_cell(v):
     usable = link * (USABLE["wl"] if (v.get("iface") or "").startswith("wl") else USABLE[""])
     use = 100 * need / (usable * 1e6)
     return {"caption": f"Music / link · {use:.1f} %" if use < 10 else f"Music / link · {use:.0f} %",
-            "value": f"{need / 1e6:.1f}/{usable:.0f} Mb/s"}
+            "value": f"{need / 1e6:.1f}/{usable:.0f} Mb/s", "colour": hint("music", use)}
 
 
 def link_use(rx, tx, link_mbps):
@@ -1728,21 +1749,23 @@ class Screen:
             return f"{x:.0f} %" if x is not None else "–"
         inter = "inter_500.ttf"
         rows = [
-            ("System", [{"caption": "CPU", "value": pct(v.get("cpu"))},
+            ("System", [{"caption": "CPU", "value": pct(v.get("cpu")), "colour": hint("cpu", v.get("cpu"))},
                         {"caption": "Temperature", "value": f"{temp:.0f} °C" if temp is not None else "–",
-                         "spark": v.get("temps"), "span": 4},
-                        {"caption": "Memory", "value": pct(v.get("mem"))},
+                         "spark": v.get("temps"), "span": 4, "colour": hint("temp", temp)},
+                        {"caption": "Memory", "value": pct(v.get("mem")), "colour": hint("mem", v.get("mem"))},
                         {"caption": "Uptime", "value": fmt_uptime(v.get("uptime"))},
                         {"caption": "Power", "value": v.get("power") or "–", "font": inter,
-                         "colour": bad if v.get("power") == "Undervoltage" else INK}]),
+                         "colour": bad if v.get("power") == "Undervoltage" else
+                         hint("cpu", 0) if v.get("power") == "OK" else INK}]),
             ("Network", [{"caption": "Network", "value": net, "font": inter},
                          # Wi-Fi: the signal; on a cable (no signal): how busy the link is.
-                         {"caption": "Signal", "value": f"−{abs(sig)} dBm",
+                         {"caption": "Signal", "value": f"−{abs(sig)} dBm", "colour": hint("signal", sig),
                           "spark": v.get("signals"), "span": 6} if sig is not None else
                          {"caption": "Utilization", "value": fmt_use(v.get("util")),
-                          "spark": v.get("utils"), "span": 1},
+                          "colour": hint("util", v.get("util")), "spark": v.get("utils"), "span": 1},
                          link_cell(v),
-                         {"caption": "Disconnects", "value": str(v.get("disconnects", 0))},
+                         {"caption": "Disconnects", "value": str(v.get("disconnects", 0)),
+                          "colour": hint("disconnects", v.get("disconnects", 0))},
                          # last, as it runs wider than a cell
                          {"caption": "Traffic", "value": f"↓ {fmt_rate(v.get('rx'))}   ↑ {fmt_rate(v.get('tx'))}"
                           if v.get("rx") is not None else "–", "font": inter}]),

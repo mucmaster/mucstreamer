@@ -681,6 +681,19 @@ class Render(unittest.TestCase):
         lit = pygame.mask.from_threshold(line, (0, 0, 0, 255), (20, 20, 20, 255))
         self.assertLess(lit.count(), line.get_width() * line.get_height())   # the line and times are drawn
 
+    def test_figures_get_a_hint_of_colour(self):
+        """Mostly green, then yellow, orange and red as a figure worsens; always light except red."""
+        self.assertEqual(d.hint("cpu", None), d.INK)
+        levels = [d.hint("cpu", x) for x in (7, 70, 85, 99)]
+        self.assertEqual(len(set(levels)), 4)
+        g, y, o, r = levels
+        self.assertGreater(g[1], g[0])                 # greenish
+        self.assertGreater(r[0], r[1] + 60)            # clearly red
+        self.assertEqual(d.hint("signal", -50), g)     # signal: lower is worse
+        self.assertEqual(d.hint("signal", -90), r)
+        self.assertEqual(d.hint("temp", 80), r)        # firmware throttles from 80 °C
+        self.assertEqual(d.hint("disconnects", 0), g)
+
     def test_link_cell(self):
         """Link speed alone, or while music plays: the music's rate over the practical link, and its share."""
         self.assertEqual(d.link_cell({"link": 1000})["value"], "1000 Mb/s")
@@ -697,6 +710,16 @@ class Render(unittest.TestCase):
         self.assertEqual(d.stream_address("https://u:p@host.example/a/b.flac?token=x"), "host.example/a/b.flac")
         self.assertEqual(d.stream_address("NAS/album/01.flac"), "")
         self.assertEqual(d.stream_address(""), "")
+
+    def test_hint_levels_drawn(self):
+        """A preview with every level: CPU green, memory yellow, temperature orange, signal red."""
+        sc = self.screen
+        v = {"cpu": 7.0, "temp": 77.0, "mem": 88.0, "uptime": 90000, "power": "OK", "iface": "wlan0",
+             "signal": -84, "link": 433, "need": 4_600_000, "rx": 584000, "tx": 2100, "disconnects": 2,
+             "services": {"mpd": "active", "upmpdcli": "active"}, "output": "spdif", "card": "HiFiBerry Digi2 Pro"}
+        parts = sc.idle_parts(v, "1.34.1", "24 / 96")
+        sc.show_idle(parts, 3.0, (0, 0), sc.bits("joy"), d.logo_x(0), None)
+        self.save("hint-levels")
 
     def test_logo_and_host_line_sweep(self):
         """The logo moves its whole width and more, and the host line stays under it, on the screen."""
