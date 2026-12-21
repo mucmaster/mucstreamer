@@ -20,6 +20,10 @@ mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
     "Artist · Album" and the format (FLAC 96/24); they move with the art.
     The art is a little smaller (500 of 720 rows, was 600) to make room.
     display.conf `title = off` hides the lines (title was off by default).
+  * HDMI screen: on a 4K screen it draws at 1080p and the graphics chip
+    scales it up (quintet at 4K used 34-35% of a core and 279 MB); the
+    progress line runs at up to 20 frames a second (was 30); the plain black
+    background is no longer sent to the chip every frame.
 
  -- MUCstreamer <faqenright@gmail.com>  Mon, 21 Dec 2026 09:00:00 -0800
 

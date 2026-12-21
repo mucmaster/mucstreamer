@@ -630,10 +630,23 @@ class Render(unittest.TestCase):
         finally:
             signal.signal(signal.SIGTERM, old)
 
+    def test_4k_is_drawn_at_1080p(self):
+        """A 4K screen is drawn at 1080 rows and scaled up by the graphics chip."""
+        class H:
+            state = "good"
+        big = d.Screen(H(), size=(3840, 2160), gpu=True)
+        try:
+            self.assertEqual(big.win.get_size(), (1920, 1080))
+            self.assertEqual(big.gpu.logical_size, (1920, 1080))
+            self.assertEqual(big.k, 1.5)
+        finally:
+            big.gpu = big.strip_tex = big.art_tex = big.full_tex = None
+            big.window.destroy()
+
     def test_frame_rate_is_a_fraction_of_the_refresh(self):
-        self.assertEqual(d.frame_rate(0.0), 30)
-        self.assertEqual(d.frame_rate(d.CPU_SHARE / 30), 30)
-        self.assertEqual(d.frame_rate(d.CPU_SHARE / 25), 20)
+        self.assertEqual(d.frame_rate(0.0), 20)   # FPS_MAX
+        self.assertEqual(d.frame_rate(d.CPU_SHARE / 20), 20)
+        self.assertEqual(d.frame_rate(d.CPU_SHARE / 18), 15)
         self.assertEqual(d.frame_rate(d.CPU_SHARE / 11), 10)
         self.assertEqual(d.frame_rate(1.0), d.FPS_MIN)
         for w in (0.001, 0.02, 0.03, 0.05, 0.08):
