@@ -54,6 +54,7 @@ import math
 import os
 import random
 import re
+import signal
 import socket
 import struct
 import subprocess
@@ -1147,6 +1148,8 @@ class Screen:
         self.pg = pygame
         self.health = health
         os.environ.setdefault("SDL_VIDEODRIVER", "kmsdrm")
+        # SDL would turn systemd's SIGTERM into a Quit event; main()'s handler deals with it instead.
+        os.environ.setdefault("SDL_NO_SIGNAL_HANDLERS", "1")
         os.environ.setdefault("SDL_RENDER_SCALE_QUALITY", "linear")   # scaled mode: smooth, not blocks
         pygame.display.init()
         pygame.font.init()
@@ -1794,8 +1797,8 @@ class App:
         while True:
             t = time.monotonic() - started
             for ev in pg.event.get():
-                if ev.type == pg.QUIT:
-                    return
+                if ev.type == pg.QUIT:   # asked to stop, not a screen unplugged: stop for good
+                    raise SystemExit(0)
             if time.monotonic() - checked > CHECK_SCREEN:
                 checked = time.monotonic()
                 if not hdmi_connected():
@@ -1896,8 +1899,18 @@ def pretty_format(audio):
     return f"{parts[1]} / {k:g}"
 
 
+def stop_on_sigterm():
+    """systemctl stop (SIGTERM) ends the service at once: the screen and the sampler's lease are let go
+    on the way out (run()'s finally). Before this, SDL caught SIGTERM as a Quit event, the screen was
+    opened again, and systemd waited its 90 s before killing it."""
+    def stop(signum, frame):
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, stop)
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    stop_on_sigterm()
     App().run()
 
 
