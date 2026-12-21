@@ -120,8 +120,8 @@ off and nothing is added to the audio path.
   sampler, the same one the app's Network page uses, so nothing is measured twice; the screen holds a
   lease on it (an open local socket, `/run/mucstream-net/net.sock`) only while a screen is plugged in,
   and the sampler stops when no phone or screen is left. The sampler pings nothing.
-- **Nothing playing** (stopped, or paused for 5 minutes), **or a track with no cover:** black, the MUC
-  logo with its line transmitting the phrase, the streamer's name, address and software version, then
+- **Nothing playing** (stopped, or paused for 5 minutes), **or a track with no cover:** black, the logo
+  (MUCstreamer over its line) transmitting the phrase, the streamer's name, address and software version, then
   live rows: System (CPU, temperature, memory, uptime, power), Network (Wi-Fi signal or, on a cable, how
   busy the link is; link rate, disconnects, traffic), Music (mpd, upmpdcli), Audio (output, sound card,
   last format) and Friends (other MUCstreamers nearby). With a track on, the progress line runs along

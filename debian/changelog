@@ -7,6 +7,8 @@ mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
     replaces the small "MUC album" square). Burn-in: the logo now sweeps
     across the screen and back with its name line, as the red letters were
     too big for the old few-dozen-pixel drift to protect.
+  * HDMI screen: the logo reads MUCstreamer instead of MUC, set smaller in
+    Archivo Black (the MUC lettering's typeface, now also in www/fonts).
 
  -- MUCstreamer <faqenright@gmail.com>  Mon, 21 Dec 2026 09:00:00 -0800
 

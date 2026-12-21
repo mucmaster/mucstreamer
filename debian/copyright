@@ -24,7 +24,7 @@ Copyright: 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains
 License: OFL-1.1
  Full text: android/font-licenses/JetBrainsMono-OFL.txt
 
-Files: android/app/src/main/res/font/archivo_black.ttf
+Files: www/fonts/archivo_black.ttf android/app/src/main/res/font/archivo_black.ttf
 Copyright: 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
 License: OFL-1.1
  Full text: android/font-licenses/ArchivoBlack-OFL.txt
