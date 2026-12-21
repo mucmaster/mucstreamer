@@ -1091,6 +1091,24 @@ def art_position(t, speed=ART_SPEED):
     return math.floor(x), int(lo + (pos if pos <= span else 2 * span - pos))
 
 
+def set_wordmark(pg, img, cap=WORDMARK_CAP, fonts=None):
+    """Replaces the logo PNG's lettering with MUCstreamer (see WORDMARK), centred, in the PNG's own
+    pixels: [img] is the 1280-px-wide logo, [cap] the capitals' height. Also used by
+    tools/logo-wordmark.py, which bakes it (larger, for the web pages) into www/logo*.png."""
+    iw = img.get_width()
+    img.fill((0, 0, 0, 0), pg.Rect(0, 0, iw, LOGO_LETTERING))
+    path = os.path.join(fonts or FONTS, WORDMARK_FONT)
+    probe = pg.font.Font(path, 100)
+    size = max(8, round(100 * cap / probe.metrics("M")[0][3]))
+    font = pg.font.Font(path, size)
+    glyphs = [font.render(c, True, LOGO_RED) for c in WORDMARK]
+    gap = WORDMARK_TRACK * size
+    x = (iw - sum(g.get_width() for g in glyphs) - gap * (len(glyphs) - 1)) / 2
+    for g in glyphs:
+        img.blit(g, (round(x), WORDMARK_BASE - font.get_ascent()))
+        x += g.get_width() + gap
+
+
 def logo_x(t, speed=LOGO_SWEEP_SPEED):
     """Where the logo's centre is across the screen at [t] seconds (design px): it starts in the middle
     and sweeps evenly between LOGO_SWEEP's ends (a lap of 2 x 800 px takes about 11 minutes), so each
@@ -1304,7 +1322,7 @@ class Screen:
                 img = img.convert_alpha()
             brass = self.pg.mask.from_threshold(img, LOGO_BRASS + (128,), (60, 60, 60, 255))
             brass.to_surface(surface=img, setcolor=(0, 0, 0, 0), unsetcolor=None)
-            self.set_wordmark(img)
+            set_wordmark(self.pg, img)
             w, h = int(self.s(LOGO_BOX[0])), int(self.s(LOGO_BOX[1]))
             iw, ih = img.get_size()
             f = min(w / iw, h / ih)
@@ -1312,21 +1330,6 @@ class Screen:
         except (OSError, self.pg.error, ValueError) as e:
             log.info("logo: %s; using text", e)
             return None, 1
-
-    def set_wordmark(self, img):
-        """Replaces the logo PNG's MUC with MUCstreamer (see WORDMARK), centred, in the PNG's pixels."""
-        iw = img.get_width()
-        img.fill((0, 0, 0, 0), self.pg.Rect(0, 0, iw, LOGO_LETTERING))
-        path = os.path.join(FONTS, WORDMARK_FONT)
-        probe = self.pg.font.Font(path, 100)
-        size = max(8, round(100 * WORDMARK_CAP / probe.metrics("M")[0][3]))
-        font = self.pg.font.Font(path, size)
-        glyphs = [font.render(c, True, LOGO_RED) for c in WORDMARK]
-        gap = WORDMARK_TRACK * size
-        x = (iw - sum(g.get_width() for g in glyphs) - gap * (len(glyphs) - 1)) / 2
-        for g in glyphs:
-            img.blit(g, (round(x), WORDMARK_BASE - font.get_ascent()))
-            x += g.get_width() + gap
 
     def lines(self, surf, colour, pts, width=1.0):
         """A smooth (antialiased) line [width] design px thick: antialiased 1 px lines side by side,
