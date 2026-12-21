@@ -16,6 +16,10 @@ mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
   * HDMI screen: `systemctl stop` (and so every upgrade) ends it at once.
     SDL caught SIGTERM as a Quit event and the screen reopened, so systemd
     waited 90 s and then killed it.
+  * HDMI screen, Now playing: under the art, as in the app, the song,
+    "Artist · Album" and the format (FLAC 96/24); they move with the art.
+    The art is a little smaller (500 of 720 rows, was 600) to make room.
+    display.conf `title = off` hides the lines (title was off by default).
 
  -- MUCstreamer <faqenright@gmail.com>  Mon, 21 Dec 2026 09:00:00 -0800
 

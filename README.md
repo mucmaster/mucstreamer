@@ -105,7 +105,9 @@ checks). It draws straight to the screen through KMS/DRM with pygame (no desktop
 the user `mucstream-display` at idle CPU priority, and never opens the sound card: HDMI audio stays
 off and nothing is added to the audio path.
 
-- **Now playing:** the album art fills most of the screen, on black. Along
+- **Now playing:** the album art on black and, under it as in the app's Now playing, the song, Artist ·
+  Album, and the format (for example FLAC 96/24: the codec and what goes to the sound card); the lines
+  move with the art. Along
   the bottom, the progress line and the time used and left. Brass bits spelling a phrase in ASCII (8
   bits a letter) come in at the right end and stream left, crossing the line in about 9 s (the whole
   phrase then lies on it once, in order), into the burst of wave at the playhead, which turns them into
@@ -134,7 +136,7 @@ off and nothing is added to the audio path.
 
 Settings, all optional: `/etc/mucstream/phrases` (one phrase per line, used one per track in turn;
 the defaults are in `/usr/share/mucstream/phrases`), and `/etc/mucstream/display.conf` with
-`title = on` (an Artist · Title line under the art), `saver_minutes = 10` (paused this long, the album art gives way to the detailed screen), `art_speed = 4` (pixels a second; 0 holds the art still) or `progress = classic` (the
+`title = off` (no song, artist and format lines under the art), `saver_minutes = 10` (paused this long, the album art gives way to the detailed screen), `art_speed = 4` (pixels a second; 0 holds the art still) or `progress = classic` (the
 first progress line: bits behind the playhead, the whole phrase by the end of the track, noise ahead), or `render = scaled` (draw at 1280 × 720 and let the display smooth it up, less
 work than the default, which draws sharp at the display's own resolution). Restart
 `mucstream-display` after changing them.
