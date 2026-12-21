@@ -315,6 +315,15 @@ CODECS = (("flac", "FLAC"), ("mpeg", "MP3"), ("mp3", "MP3"), ("wav", "WAV"), ("a
 LOSSY = {"MP3", "AAC", "OGG", "OPUS"}
 
 
+def stream_address(uri):
+    """What the screen shows of a stream's URL: host and path, without the scheme or a query (which can
+    carry a token). "" for a local file."""
+    u = urllib.parse.urlsplit(uri or "")
+    if u.scheme not in ("http", "https") or not u.netloc:
+        return ""
+    return u.netloc.rsplit("@", 1)[-1] + u.path
+
+
 def codec_name(mime, uri=""):
     """The app's codec names (PlayerUi.kt quality()): from the media server's MIME type, else from the
     file's extension."""
@@ -1246,7 +1255,7 @@ class Screen:
         self.logo_tex = self.wave_tex = None
         self.idle_cache = {}   # part name: (what it shows, position, surface, texture)
         self.art_tex, self.art_tex_for = None, False
-        self.caption, self.card, self.card_for = ("", "", ""), None, None   # see art_card()
+        self.caption, self.card, self.card_for = ("", "", "", ""), None, None   # see art_card()
         self.black = None   # the detailed screen's background, for draw_strip
         self.colour = HEALTH_COLOURS["good"]
         self.text_cache = {}
@@ -1484,9 +1493,10 @@ class Screen:
                 surf.blit(self.art_card(), (self.s(x), self.s(y)))
         return surf
 
-    def set_caption(self, title, sub, fmt):
-        """The lines under the art: the song, "Artist · Album" and the format."""
-        self.caption = (title or "", sub or "", fmt or "")
+    def set_caption(self, title, sub, fmt, stream=""):
+        """The lines under the art: the song, "Artist · Album" and the format, with the stream's
+        address dimly after it."""
+        self.caption = (title or "", sub or "", fmt or "", stream or "")
 
     def art_card(self):
         """The art centred in its ART square, with the caption lines under it, left-aligned with the
@@ -1502,15 +1512,34 @@ class Screen:
         if self.art:
             card.blit(self.art, (ax, (side - ah) // 2))
         left, width = ax / self.k, aw
-        title, sub, fmt = self.caption
+        title, sub, fmt, stream = self.caption
         lines = ((title, "inter_600.ttf", TITLE_SIZE, TITLE_COLOUR, 0), (sub, "inter_400.ttf", SUB_SIZE, MUTED, 0),
                  (fmt, "jetbrains_mono_500.ttf", FORMAT_SIZE, BRASS, 1))
         for (text, name, size, colour, spacing), top in zip(lines, CAPTION_LINES):
             if text:
                 img = self.render_line(text, name, size, colour, width, spacing)
                 card.blit(img, (int(self.s(left)), int(self.s(ART + top))))
+                if text is fmt and stream:   # the address, dim, after the format
+                    gap = img.get_width() + int(self.s(14))
+                    if width - gap > self.s(40):
+                        card.blit(self.render_line(stream, name, size, DIM, width - gap, spacing),
+                                  (int(self.s(left)) + gap, int(self.s(ART + top))))
         self.card, self.card_for = self.opaque(card) if not self.gpu else card, key
         return self.card
+
+    def song_lines(self, caption, width):
+        """The song, "Artist · Album" and format lines (as under album art) on black, [width] screen
+        px wide."""
+        surf = self.pg.Surface((width, int(self.s(CAPTION_H - CAPTION_GAP))), 0, 32)
+        surf.fill((0, 0, 0))
+        title, sub, fmt = caption
+        lines = ((title, "inter_600.ttf", TITLE_SIZE, TITLE_COLOUR, 0), (sub, "inter_400.ttf", SUB_SIZE, MUTED, 0),
+                 (fmt, "jetbrains_mono_500.ttf", FORMAT_SIZE, BRASS, 1))
+        for (text, name, size, colour, spacing), top in zip(lines, CAPTION_LINES):
+            if text:
+                surf.blit(self.render_line(text, name, size, colour, width, spacing),
+                          (0, int(self.s(top - CAPTION_GAP))))
+        return surf
 
     def render_line(self, text, name, size, colour, width, spacing=0):
         """[text] in one line no wider than [width] screen px, ending in … if cut; [spacing] design px
@@ -1640,6 +1669,12 @@ class Screen:
         surf.fill((0, 0, 0))
         self.pg.draw.line(surf, LINE, (0, 0), (self.s(w), 0))
         self.text(surf, label.upper(), (0, 30), name="inter_600.ttf", size=11, colour=MUTED)
+        for c in cells:   # a dim line under the values, across the row (the stream's address)
+            if c.get("note"):
+                x = IDLE_CELL_X - IDLE_X0
+                surf.blit(self.render_line(c["note"], "jetbrains_mono_500.ttf", 10, DIM, int(self.s(w - x)), 1),
+                          (int(self.s(x)), int(self.s(54))))
+        cells = [c for c in cells if "note" not in c]
         for i, c in enumerate(cells):
             x = IDLE_CELL_X - IDLE_X0 + i * IDLE_CELL_W
             if c.get("caption"):
@@ -1654,9 +1689,10 @@ class Screen:
                 self.spark(surf, c["spark"], x, 56, IDLE_CELL_W - 44, 9, c.get("span", 1))
         return surf
 
-    def live_rows(self, v, fmt):
+    def live_rows(self, v, fmt, stream=""):
         """The live figures as rows: [(label, [cell])], a cell being a dict with caption, value and maybe
-        font, colour, a dot before it, and a trend line (spark, span) under it."""
+        font, colour, a dot before it, and a trend line (spark, span) under it. [stream]: the address
+        of what is playing, shown dimly under the Audio row."""
         iface = v.get("iface") or ""
         net = "Not connected" if not iface else "Ethernet" if iface.startswith("eth") else \
             ("Wi-Fi " + (v.get("band") or "")).strip()
@@ -1701,29 +1737,38 @@ class Screen:
                         "value": {"spdif": "S/PDIF", "analog": "Analogue"}.get(v.get("output") or "", "–")},
                        {"caption": "Sound card", "value": v.get("card") or "–", "font": inter},
                        {"caption": "", "value": ""},
-                       {"caption": "Last format", "value": fmt or "–"}]),
+                       {"caption": "Last format", "value": fmt or "–"}]
+             + ([{"note": stream}] if stream else [])),
             ("Friends", [{"caption": "", "value": n, "dot": good, "font": inter} for n in v.get("friends", [])[:5]]
              or [{"caption": "", "value": "None nearby", "font": inter, "colour": MUTED}]),
         ]
         return rows
 
-    def idle_parts(self, v, version, fmt):
+    def idle_parts(self, v, version, fmt, song=None, stream=""):
         """The detailed screen apart from the logo: [(name, (x, y) design px, surface)]. A part is drawn
         again only when what it shows changed. The host line (name, address, software) goes with the
-        logo: its x is where its centre sits when the logo is in the middle."""
+        logo: its x is where its centre sits when the logo is in the middle. While a track with no
+        cover is on, [song] = (song, "Artist · Album", format): those lines, as under album art, take
+        the first row's place and the Friends row makes room for them."""
         host = socket.gethostname()
         addr = v.get("address") or ""
-        rows = self.live_rows(v, fmt)
+        rows = self.live_rows(v, fmt, stream)
+        top = IDLE_ROWS_TOP
         wanted = [("host", (W / 2, IDLE_HOST_Y), ("host", host, addr, version))]
-        wanted += [(f"row{i}", (IDLE_X0, IDLE_ROWS_TOP + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
+        if song and any(song):
+            wanted.append(("song", (IDLE_X0, top + 2), ("song",) + tuple(song)))
+            rows, top = rows[:-1], top + IDLE_ROW_H   # Friends (last) gives way
+        wanted += [(f"row{i}", (IDLE_X0, top + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
         parts = []
         for name, pos, content in wanted:
-            key = repr(content)
+            key = repr((content, pos))
             have = self.idle_cache.get(name)
             if have is None or have[0] != key:
                 if name == "host":
                     img = self.font("inter_500.ttf", 15).render(
                         " · ".join(x for x in (f"{host}.local", addr, version) if x), True, MUTED)
+                elif name == "song":
+                    img = self.song_lines(content[1:], int(self.s(IDLE_X1 - IDLE_X0)))
                 else:
                     img = self.idle_row(*content)
                 have = self.idle_cache[name] = (key, pos, img, None)
@@ -1940,14 +1985,16 @@ class App:
             idle = time.monotonic() - idle_since
             # A track is on: playing, or paused for less than saver_minutes.
             on = playing or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60)
+            song = None
+            if on and self.settings["title"]:   # the app's Now playing lines: song, Artist · Album, format
+                if now.get("kbps") and not kbps:
+                    kbps = now["kbps"]   # a lossy track's rate, read once (it varies as it plays)
+                song = (now.get("title") or "", " · ".join(x for x in (now.get("artist"), now.get("album")) if x),
+                        quality(now.get("codec", ""), now.get("format", ""), kbps))
             if on and screen.art is not None:
                 pos = art_position(t - track_t0, self.settings["art_speed"])
-                if self.settings["title"]:   # the app's Now playing lines under the art
-                    if now.get("kbps") and not kbps:
-                        kbps = now["kbps"]   # a lossy track's rate, read once (it varies as it plays)
-                    screen.set_caption(now.get("title"),
-                                       " · ".join(x for x in (now.get("artist"), now.get("album")) if x),
-                                       quality(now.get("codec", ""), now.get("format", ""), kbps))
+                if song:
+                    screen.set_caption(*song, stream_address(now.get("uri", "")))
                 # The graphics chip moves the art (and its lines) itself: the background is then plain black.
                 want = ("np", screen.art_for, None if screen.gpu else (pos, screen.caption))
                 el = self.elapsed(now, playing)
@@ -1978,7 +2025,7 @@ class App:
                 if time.monotonic() - sampled >= 1:   # the figures, once a second
                     sampled = time.monotonic()
                     parts = screen.idle_parts(self.live.sample(self.health.figures), self.version,
-                                              self.last_format)
+                                              self.last_format, song, stream_address(now.get("uri", "")) if on else "")
                 strip = None
                 if on:
                     strip = (dict(now, elapsed=self.elapsed(now, playing)), phrase, self.health.state, playing,

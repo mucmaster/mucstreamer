@@ -542,7 +542,8 @@ class Render(unittest.TestCase):
         sc.art, sc.art_for = sc.opaque(pygame.transform.smoothscale(art, (int(sc.s(d.ART)),) * 2)), ("t", "")
         try:
             sc.set_caption("Shine On You Crazy Diamond (Parts I–V) and a very long name that will not fit",
-                           "Pink Floyd · Wish You Were Here", d.quality("FLAC", "96000:24:2"))
+                           "Pink Floyd · Wish You Were Here", d.quality("FLAC", "96000:24:2"),
+                           d.stream_address("http://192.168.253.61:8200/MediaItems/2231.flac"))
             card = sc.art_card()
             self.assertIs(card, sc.art_card())   # drawn once until something changes
             self.assertEqual(card.get_size(), (int(sc.s(d.ART)), int(sc.s(d.ART + d.CAPTION_H))))
@@ -552,6 +553,8 @@ class Render(unittest.TestCase):
             brass = pygame.mask.from_threshold(below, d.BRASS + (255,), (30, 30, 30, 255))
             self.assertGreater(ink.count(), 200)
             self.assertGreater(brass.count(), 20)
+            dim = pygame.mask.from_threshold(below, d.DIM + (255,), (12, 12, 12, 255))
+            self.assertGreater(dim.count(), 20)   # the stream's address after the format
             self.assertLess(max(x for x, _ in ink.outline() or [(0, 0)]), card.get_width())
             bg = sc.now_playing_background((d.ART_X, d.ART_Y))
             sc.win.blit(bg, (0, 0))
@@ -659,7 +662,14 @@ class Render(unittest.TestCase):
         v = {"cpu": 7.0, "temp": 48.2, "mem": 31.0, "uptime": 90000, "power": "OK", "iface": "eth0",
              "signal": None, "link": 1000, "util": 0.2, "rx": 184000, "tx": 2100,
              "services": {"mpd": "active"}, "output": "analog", "card": "HiFiBerry DAC+", "friends": ["x"]}
-        parts = sc.idle_parts(v, "1.32.1", "16 / 44.1")
+        parts = sc.idle_parts(v, "1.32.1", "16 / 44.1",
+                              ("Wish You Were Here", "Pink Floyd · Wish You Were Here", "FLAC 44.1/16"),
+                              "192.168.253.61:8200/MediaItems/2231.flac")
+        names = [p[0] for p in parts]
+        self.assertIn("song", names)   # the song's lines, as under album art ...
+        self.assertEqual(len([n for n in names if n.startswith("row")]), 4)   # ... in Friends' place
+        song = dict((p[0], p) for p in parts)["song"][2]
+        self.assertGreater(pygame.mask.from_threshold(song, d.BRASS + (255,), (30, 30, 30, 255)).count(), 10)
         for name, (x, y), img in parts:
             self.assertLessEqual(y + img.get_height() / sc.k + d.IDLE_DRIFT[1], d.STRIP_TOP, name)
         strip = ({"duration": 300, "elapsed": 60}, "joy", "good", True, "wire")
@@ -669,6 +679,14 @@ class Render(unittest.TestCase):
                                              sc.size[1] - int(sc.s(d.STRIP_TOP))))
         lit = pygame.mask.from_threshold(line, (0, 0, 0, 255), (20, 20, 20, 255))
         self.assertLess(lit.count(), line.get_width() * line.get_height())   # the line and times are drawn
+
+    def test_stream_address(self):
+        """Host and path of a stream, never its query (it can hold a token); nothing for a local file."""
+        self.assertEqual(d.stream_address("http://192.168.253.61:8200/MediaItems/2231.flac"),
+                         "192.168.253.61:8200/MediaItems/2231.flac")
+        self.assertEqual(d.stream_address("https://u:p@host.example/a/b.flac?token=x"), "host.example/a/b.flac")
+        self.assertEqual(d.stream_address("NAS/album/01.flac"), "")
+        self.assertEqual(d.stream_address(""), "")
 
     def test_logo_and_host_line_sweep(self):
         """The logo moves its whole width and more, and the host line stays under it, on the screen."""
