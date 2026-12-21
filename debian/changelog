@@ -1,3 +1,15 @@
+mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
+
+  * HDMI screen: the detailed screen (logo, name, System, Network, Music,
+    Audio and Friends rows) now shows whenever there is no album art:
+    stopped, paused for 5 minutes (it replaces the shorter screen saver), or
+    playing a track with no cover (with the progress line underneath; this
+    replaces the small "MUC album" square). Burn-in: the logo now sweeps
+    across the screen and back with its name line, as the red letters were
+    too big for the old few-dozen-pixel drift to protect.
+
+ -- MUCstreamer <faqenright@gmail.com>  Mon, 21 Dec 2026 09:00:00 -0800
+
 mucstreamer (1.34.0-1) trixie; urgency=medium
 
   * Factory reset: from the app (owner phone, type the streamer's name) or

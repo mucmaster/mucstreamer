@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """MucStream HDMI screen: album art and a progress line while music plays, the streamer's own
-screen when it doesn't, and a drifting screen saver after a few idle minutes.
+detailed screen whenever there is no art to show.
 
 Draws straight to the display through KMS/DRM (SDL's kmsdrm driver, via pygame): no X, Wayland or
 browser. It never opens the sound card and adds nothing to the audio path; HDMI audio stays off
@@ -23,16 +23,16 @@ Screens:
   on time, with a cue beyond colour: it
   jitters when at risk and breaks into gaps when impacted. The art drifts across the screen and
   wraps round (half off one side, it comes in on the other), so nothing stays lit in one place.
-  With no album art the logo floats on black in the art's place, moving as the art would.
-- Nothing playing: black, the MUCstreamer logo (with this model's note) with its line transmitting:
+  With no album art the detailed screen (below) is shown instead, with the progress line under it.
+- Nothing playing (stopped, or paused for SAVER_MINUTES), or playing with no art: black, the MUCstreamer logo (with this model's note) with its line transmitting:
   the phrase's bits stream in from the left and flow into the analogue part, whose ripple runs on
   under the logo's own envelope; a glint sweeps across it now and then. Then host and address, then live rows read once a second (LiveStats):
   system (CPU, temperature, memory, uptime, power), network (Wi-Fi signal, or on a cable how busy
   the link is; link rate, disconnects, traffic), music services, audio path, and friends: other
-  MUCstreamers answering on the network (one mDNS question every FRIENDS_EVERY seconds). The whole
-  screen wanders slowly a few dozen pixels (burn-in).
-- Screen saver (after SAVER_MINUTES with nothing playing): black, with the logo and
-  dimmed stats drifting slowly together (no progress line: nothing is playing).
+  MUCstreamers answering on the network (one mDNS question every FRIENDS_EVERY seconds). Burn-in:
+  the logo (big solid red letters, which a few dozen pixels of drift can't spread) sweeps slowly from
+  one side of the screen to the other and back, its host line with it (logo_x); everything wanders a
+  few dozen pixels as well (idle_offset), which is enough for thin text and lines.
 
 Where the track comes from:
 - mpd (`status`, `currentsong`): state, elapsed, duration, format. Art and titles for what upmpdcli
@@ -41,7 +41,7 @@ Where the track comes from:
 
 Settings, all optional:
 - /etc/mucstream/display.conf, `key = value` lines: title = on (an Artist · Title line under the
-  art), saver_minutes = 5, progress = wire | classic, art_speed = 2.4 (px a second; 0 holds it still),
+  art), saver_minutes = 5 (paused this long, the art gives way to the detailed screen), progress = wire | classic, art_speed = 2.4 (px a second; 0 holds it still),
   render = native | scaled (scaled: draw at 1280 x 720 and let SDL smooth it up, less work).
 - /etc/mucstream/phrases, one phrase per line (else the package's /usr/share/mucstream/phrases):
   the phrases the bits spell, one per track in turn.
@@ -78,7 +78,7 @@ LOGOS = {"spdif": "logo-c-sharp.png", "analog": "logo-c-flat.png", "": "logo.png
 LOGO_BOX = (380, 181)          # the logo's size on the nothing-playing screen (design px)
 # The nothing-playing screen: the logo, the streamer's name and address, then rows of live figures.
 IDLE_LOGO_Y, IDLE_HOST_Y = 118, 222
-IDLE_ROWS_TOP, IDLE_ROW_H = 262, 76
+IDLE_ROWS_TOP, IDLE_ROW_H = 262, 70   # the last row ends above the progress line (STRIP_TOP), drift and all
 IDLE_X0, IDLE_X1, IDLE_CELL_X, IDLE_CELL_W = 110, 1210, 230, 188
 # On the nothing-playing screen the logo's wave transmits: the phrase's bits stream in from the left
 # and flow into the analogue part, whose ripple runs on to the right under the logo's own envelope.
@@ -100,8 +100,6 @@ CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a 
 SHIMMER_EVERY, SHIMMER_CROSS, SHIMMER_WIDTH, SHIMMER_ALPHA = 7.0, 2.2, 45, 110
 GLINT_STRIP = 4                # design px
 IDLE_FPS_MAX = 20
-# The MUC album, in the art's square when a track has no cover: the logo, then the live rows.
-CARD_LOGO_Y, CARD_TOP, CARD_X, CARD_COLS, CARD_LINE = 78, 160, 40, 3, 46
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
@@ -112,7 +110,9 @@ CHECK_SCREEN = 5               # seconds between looks for a screen
 # slowly. No edge of it stays in one place.
 ART_SPEED = 2.4                # px per second across (display.conf art_speed); a lap takes WRAP / speed
 IDLE_DRIFT = (30, 24)          # px either way that the nothing-playing screen wanders
-SAVER_LOGO = 0.6                # the saver's logo, as a share of the idle screen's
+# Burn-in for the logo: its letters are solid red and wider than any drift, so it sweeps across the
+# screen at LOGO_SWEEP_SPEED px a second, its centre from LOGO_SWEEP[0] to LOGO_SWEEP[1] and back.
+LOGO_SWEEP, LOGO_SWEEP_SPEED = (240, 1040), 2.4
 BOUNCE_Y = (8, 36)             # top edge (the art's bottom stays above the progress line)
 BOUNCE_SPEED_Y = 0.12          # px per second, up and down
 CRAWL_SECONDS = 6.0            # "wire" progress line: the bits cross the whole bar in this long
@@ -356,29 +356,6 @@ def wifi_band(iface="wlan0"):
         return ""
     f = int(m.group(1))
     return "6 GHz" if f > 5925 else "5 GHz" if f > 4900 else "2.4 GHz"
-
-
-def system_stats():
-    """What the screen saver shows: the app's status page, briefly."""
-    st = {"name": socket.gethostname()}
-    try:
-        with open("/sys/class/thermal/thermal_zone0/temp") as f:
-            st["temperature"] = f"{int(f.read()) / 1000:.0f} °C"
-    except (OSError, ValueError):
-        pass
-    out = run("vcgencmd", "get_throttled")
-    if "=" in out:
-        bits = int(out.split("=")[1], 16)
-        st["power"] = "Undervoltage" if bits & 0x10001 else "OK"
-    v = os.statvfs("/")
-    st["disk"] = f"{v.f_bavail * v.f_frsize / 2**30:.1f} GB"
-    st["software"] = mucstream_buildinfo.read()["version"] or "unknown"
-    services = {}
-    for name in ("mpd", "upmpdcli"):
-        if run("systemctl", "cat", name):   # installed
-            services[name] = run("systemctl", "is-active", name).strip() == "active"
-    st["services"] = services
-    return st
 
 
 # ------------------------------------------------------------------ live figures (nothing playing)
@@ -1108,6 +1085,16 @@ def art_position(t, speed=ART_SPEED):
     return math.floor(x), int(lo + (pos if pos <= span else 2 * span - pos))
 
 
+def logo_x(t, speed=LOGO_SWEEP_SPEED):
+    """Where the logo's centre is across the screen at [t] seconds (design px): it starts in the middle
+    and sweeps evenly between LOGO_SWEEP's ends (a lap of 2 x 800 px takes about 11 minutes), so each
+    red pixel is lit for only part of the time (burn-in)."""
+    lo, hi = LOGO_SWEEP
+    span = hi - lo
+    pos = (W / 2 - lo + speed * t) % (2 * span)
+    return lo + (pos if pos <= span else 2 * span - pos)
+
+
 def idle_offset(t):
     """How far the nothing-playing screen has drifted at [t] seconds, whole pixels: the whole screen
     wanders slowly within +-IDLE_DRIFT, so nothing stays lit in one place (burn-in)."""
@@ -1173,17 +1160,13 @@ class Screen:
         self.logo = self.load_logo()
         self.logo_red, self.logo_png_w = self.load_logo_red()
         self.logo_wave_surf = None
-        self.saver_logo = self.load_logo(SAVER_LOGO)
-        self.art_logo = self.load_logo(0.6)   # stands in for missing album art
-        if self.saver_logo:
-            self.saver_logo.set_alpha(205)   # dimmed like the saver's text
         self.art_for, self.art = None, None
         self.static_key = None
         self.full_tex = self.bg_tex = self.strip_tex = None
         self.logo_tex = self.wave_tex = None
         self.idle_cache = {}   # part name: (what it shows, position, surface, texture)
         self.art_tex, self.art_tex_for = None, False
-        self.card, self.card_key = None, None   # the MUC album shown when a track has no cover
+        self.black = None   # the detailed screen's background, for draw_strip
         self.colour = HEALTH_COLOURS["good"]
         self.text_cache = {}
 
@@ -1260,9 +1243,8 @@ class Screen:
             return time.monotonic() - t0
         if whole or self.bg_tex is None:
             self.bg_tex = self.Texture.from_surface(self.gpu, bg)
-        showing = (self.art_for, None if self.art else self.card_key)
-        if self.art_tex_for != showing or self.art_tex is None:
-            self.art_tex_for, self.art_tex = showing, self.Texture.from_surface(self.gpu, self.art_image())
+        if self.art_tex_for != self.art_for or self.art_tex is None:
+            self.art_tex_for, self.art_tex = self.art_for, self.Texture.from_surface(self.gpu, self.art)
         rect = self.draw_strip(self.win, bg, now, phrase, t, health, playing, style)
         if self.strip_tex is None or self.strip_tex.get_rect().size != rect.size:
             self.strip_tex = self.Texture(self.gpu, rect.size, streaming=True)
@@ -1282,54 +1264,6 @@ class Screen:
         spent = time.monotonic() - t0
         g.present()
         return spent
-
-    def art_image(self):
-        """The album art; when there is none, the MUC album: the logo and the live rows (set_card)."""
-        if self.art:
-            return self.art
-        if self.card is None:
-            self.card = self.card_image([])
-        return self.card
-
-    def set_card(self, rows):
-        """The figures for the MUC album shown when a track has no cover. Returns True if it changed."""
-        key = repr(rows)
-        if key == self.card_key:
-            return False
-        self.card_key, self.card = key, self.card_image(rows)
-        return True
-
-    def card_image(self, rows):
-        """The MUC album: the logo at the top of the art's square, then each row's label and its cells,
-        CARD_COLS to a line."""
-        side = int(self.s(ART))
-        surf = self.pg.Surface((side, side), 0, 32)
-        surf.fill((0, 0, 0))
-        if not rows:   # no figures yet: just the logo, in the middle as before
-            self.draw_logo(surf, (ART / 2, ART / 2), 0.6, logo=self.art_logo)
-            return surf
-        self.draw_logo(surf, (ART / 2, CARD_LOGO_Y), 0.6, logo=self.art_logo)
-        y = CARD_TOP
-        cw = (ART - 2 * CARD_X) / CARD_COLS
-        for label, cells in rows:
-            cells = [c for c in cells if c.get("caption") or c.get("value")]
-            self.pg.draw.line(surf, LINE, (self.s(CARD_X), self.s(y)), (self.s(ART - CARD_X), self.s(y)))
-            self.text(surf, label.upper(), (CARD_X, y + 8), name="inter_600.ttf", size=10, colour=MUTED)
-            y += 26
-            for i, c in enumerate(cells):
-                x = CARD_X + (i % CARD_COLS) * cw
-                cy = y + (i // CARD_COLS) * CARD_LINE
-                self.text(surf, c.get("caption", "").upper(), (x, cy), name="inter_600.ttf", size=8, colour=DIM)
-                vx = x
-                if c.get("dot"):
-                    self.dot(surf, c["dot"], (x + 3, cy + 22), 3)
-                    vx += 11
-                self.text(surf, c.get("value", ""), (vx, cy + 13), name=c.get("font", "jetbrains_mono_500.ttf"),
-                          size=14, colour=c.get("colour", INK))
-                if c.get("spark"):
-                    self.spark(surf, c["spark"], x, cy + 34, cw - 40, 5, c.get("span", 1))
-            y += ((len(cells) + CARD_COLS - 1) // CARD_COLS) * CARD_LINE + 8
-        return surf
 
     def font(self, name, size):
         key = (name, size)
@@ -1483,9 +1417,6 @@ class Screen:
                 aw, ah = self.art.get_size()
                 side = self.s(ART)
                 surf.blit(self.art, (self.s(x) + (side - aw) / 2, self.s(y) + (side - ah) / 2))
-            else:
-                # No art: the MUC album (logo and live rows) in its place, moving as the art would.
-                surf.blit(self.art_image(), (self.s(x), self.s(y)))
         if title:
             self.text(surf, title, (W / 2, 630), size=13, colour=MUTED, anchor="midtop")
         return surf
@@ -1673,13 +1604,13 @@ class Screen:
         return rows
 
     def idle_parts(self, v, version, fmt):
-        """The nothing-playing screen apart from the logo: [(name, (x, y) design px, surface)]. A part is
-        drawn again only when what it shows changed."""
+        """The detailed screen apart from the logo: [(name, (x, y) design px, surface)]. A part is drawn
+        again only when what it shows changed. The host line (name, address, software) goes with the
+        logo: its x is where its centre sits when the logo is in the middle."""
         host = socket.gethostname()
         addr = v.get("address") or ""
         rows = self.live_rows(v, fmt)
-        wanted = [("host", (W / 2, IDLE_HOST_Y), ("host", host, addr)),
-                  ("version", (W - 36, 28), ("version", version))]
+        wanted = [("host", (W / 2, IDLE_HOST_Y), ("host", host, addr, version))]
         wanted += [(f"row{i}", (IDLE_X0, IDLE_ROWS_TOP + i * IDLE_ROW_H), r) for i, r in enumerate(rows)]
         parts = []
         for name, pos, content in wanted:
@@ -1687,23 +1618,28 @@ class Screen:
             have = self.idle_cache.get(name)
             if have is None or have[0] != key:
                 if name == "host":
-                    img = self.font("inter_500.ttf", 15).render(f"{host}.local · {addr}" if addr else
-                                                                f"{host}.local", True, MUTED)
-                    pos = (pos[0] - img.get_width() / self.k / 2, pos[1])
-                elif name == "version":
-                    img = self.font("jetbrains_mono_500.ttf", 12).render(version, True, DIM)
-                    pos = (pos[0] - img.get_width() / self.k, pos[1])
+                    img = self.font("inter_500.ttf", 15).render(
+                        " · ".join(x for x in (f"{host}.local", addr, version) if x), True, MUTED)
                 else:
                     img = self.idle_row(*content)
                 have = self.idle_cache[name] = (key, pos, img, None)
             parts.append((name, have[1], have[2]))
         return parts
 
-    def show_idle(self, parts, t, off, bits=(0, 1)):
-        """One frame of the nothing-playing screen, moved by [off] (design px, burn-in). Returns the
-        seconds it took, not counting the wait for the screen's refresh."""
+    def show_idle(self, parts, t, off, bits=(0, 1), lx=W / 2, strip=None):
+        """One frame of the detailed screen, moved by [off] (design px), with the logo and its host line
+        at [lx] across (both burn-in); and, while a track with no art is on, [strip]: (now, phrase,
+        health, playing, style), the progress line along the bottom as on the now-playing screen.
+        Returns the seconds it took, not counting the wait for the screen's refresh."""
         t0 = time.monotonic()
         ox, oy = off
+
+        def where(name, x, y, img):
+            if name == "host":   # centred under the logo, kept on the screen
+                w = img.get_width() / self.k
+                x = min(max(lx - w / 2, 36), W - 36 - w)
+            return int(self.s(x + ox)), int(self.s(y + oy))
+
         if self.gpu:
             g = self.gpu
             g.draw_color = (0, 0, 0, 255)
@@ -1713,17 +1649,31 @@ class Screen:
                 if tex is None:
                     tex = self.Texture.from_surface(g, img)
                     self.idle_cache[name] = (key, pos, img, tex)
-                tex.draw(dstrect=(int(self.s(x + ox)), int(self.s(y + oy)), img.get_width(), img.get_height()))
-            self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t, bits)
+                tex.draw(dstrect=where(name, x, y, img) + (img.get_width(), img.get_height()))
+            self.draw_logo_wave((lx + ox, IDLE_LOGO_Y + oy), t, bits)
+            if strip:
+                rect = self.draw_strip(self.win, self.black_canvas(), strip[0], strip[1], t, *strip[2:])
+                if self.strip_tex is None or self.strip_tex.get_rect().size != rect.size:
+                    self.strip_tex = self.Texture(g, rect.size, streaming=True)
+                self.strip_tex.update(self.win.subsurface(rect))
+                self.strip_tex.draw(dstrect=rect)
             spent = time.monotonic() - t0
             g.present()
             return spent
         self.win.fill((0, 0, 0))
         for name, (x, y), surf in parts:
-            self.win.blit(surf, (int(self.s(x + ox)), int(self.s(y + oy))))
-        self.draw_logo_wave((W / 2 + ox, IDLE_LOGO_Y + oy), t, bits)
+            self.win.blit(surf, where(name, x, y, surf))
+        self.draw_logo_wave((lx + ox, IDLE_LOGO_Y + oy), t, bits)
+        if strip:
+            self.draw_strip(self.win, self.black_canvas(), strip[0], strip[1], t, *strip[2:])
         self.pg.display.flip()
         return time.monotonic() - t0
+
+    def black_canvas(self):
+        if self.black is None or self.black.get_size() != self.size:
+            self.black = self.canvas()
+            self.black.fill((0, 0, 0))
+        return self.black
 
     def show_identify(self, name, t):
         """The app's Identify: the streamer's name, large, flashing with the green light."""
@@ -1766,35 +1716,6 @@ class Screen:
                   anchor="midright")
         final.blit(surf, rect, rect)
         return rect
-
-    def saver(self, stats, t, fmt):
-        surf = self.win
-        surf.fill((0, 0, 0))
-        period = 3600.0
-        sx = 120 + 700 * (0.5 + 0.5 * math.sin(2 * math.pi * t / period * 0.9))
-        sy = 50 + 200 * (0.5 + 0.5 * math.sin(2 * math.pi * t / period * 1.37 + 1.1))
-        soft, label = (184, 178, 167), (142, 137, 127)
-        # The logo drifts with the stats, dimmed like them.
-        self.draw_logo(surf, (sx + LOGO_BOX[0] / 2 * SAVER_LOGO, sy + 33), SAVER_LOGO, logo=self.saver_logo)
-        sy += 110
-        self.text(surf, stats.get("name", ""), (sx + 17, sy), size=20, colour=soft)
-        self.dot(surf, (94, 138, 103), (sx + 3, sy + 13), 3.5)
-        rows = [("Music", "Not playing"), ("Address", stats.get("address", "")),
-                ("Wi-Fi", stats.get("wifi", "")), ("Temperature", stats.get("temperature", "")),
-                ("Power", stats.get("power", "")), ("Disk free", stats.get("disk", "")),
-                ("Software", stats.get("software", ""))]
-        y = sy + 40
-        for k, v in rows:
-            if not v:
-                continue
-            self.text(surf, k.upper(), (sx, y + 2), name="inter_600.ttf", size=10, colour=label)
-            self.text(surf, v, (sx + 132, y), size=13, colour=soft)
-            y += 22
-        x = sx
-        for name, ok in stats.get("services", {}).items():
-            self.dot(surf, (94, 138, 103) if ok else LOGO_RED, (x + 3, y + 16), 3)
-            r = self.text(surf, name, (x + 12, y + 9), size=12, colour=label)
-            x += (r.width / self.k) + 28
 
 
 class App:
@@ -1864,7 +1785,6 @@ class App:
         bg, bg_key = None, None
         now = {"state": "stop"}
         polled = 0.0
-        stats, stats_at = {}, -1e9
         checked = time.monotonic()
         clock = pg.time.Clock()
         work = 0.0   # seconds a strip frame takes to draw (moving average)
@@ -1912,17 +1832,14 @@ class App:
                     phrase = self.phrases[self.phrase_i]
                     screen.set_art(now.get("art", ""), now.get("uri", ""))
             idle = time.monotonic() - idle_since
-            if now["state"] == "play" or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60):
+            # A track is on: playing, or paused for less than saver_minutes.
+            on = playing or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60)
+            if on and screen.art is not None:
                 pos = art_position(t - track_t0, self.settings["art_speed"])
                 title = " · ".join(x for x in (now.get("artist"), now.get("title")) if x) \
                     if self.settings["title"] else ""
                 # The graphics chip moves the art itself: the background then changes only with the title.
-                if screen.art is None and time.monotonic() - sampled >= 1:   # the MUC album's figures
-                    sampled = time.monotonic()
-                    screen.set_card(screen.live_rows(self.live.sample(self.health.figures, friends=False),
-                                                     self.last_format)[:4])
-                want = ("np", screen.art_for, None if screen.gpu else pos, title,
-                        None if screen.gpu or screen.art else screen.card_key)
+                want = ("np", screen.art_for, None if screen.gpu else pos, title)
                 el = self.elapsed(now, playing)
                 shown = dict(now, elapsed=el)
                 whole = want != bg_key
@@ -1942,32 +1859,31 @@ class App:
                     log.info("strip: %.1f frames/s, %.1f ms a frame", frames / (time.monotonic() - fps_at),
                              work * 1000)
                     fps_at, frames = time.monotonic(), 0
-            elif idle < self.settings["saver_minutes"] * 60:
-                key, bg_key = None, None
+            else:
+                # The detailed screen: nothing playing, paused a long while, or a track with no art (then
+                # with the progress line along the bottom).
+                bg_key = None
+                if not on:
+                    key = None
                 if time.monotonic() - sampled >= 1:   # the figures, once a second
                     sampled = time.monotonic()
                     parts = screen.idle_parts(self.live.sample(self.health.figures), self.version,
                                               self.last_format)
-                # The logo's line moves every frame (it transmits the phrase); the whole screen drifts a
-                # little (burn-in).
-                spent = screen.show_idle(parts, t, idle_offset(t), screen.bits(phrase))
+                strip = None
+                if on:
+                    strip = (dict(now, elapsed=self.elapsed(now, playing)), phrase, self.health.state, playing,
+                             self.settings["progress"])
+                # The logo's line moves every frame (it transmits the phrase); the logo sweeps across the
+                # screen and everything drifts a little (burn-in).
+                spent = screen.show_idle(parts, t, idle_offset(t), screen.bits(phrase), logo_x(t), strip)
                 idle_work = 0.9 * idle_work + 0.1 * spent
                 if time.monotonic() - fps_set >= FPS_HOLD:
                     fps_set = time.monotonic()
-                    idle_fps = min(IDLE_FPS_MAX, frame_rate(idle_work)) if screen.gpu else 2
+                    if strip and playing:   # the progress line wants the playing rate, as with art
+                        idle_fps = frame_rate(idle_work)
+                    else:
+                        idle_fps = min(IDLE_FPS_MAX, frame_rate(idle_work)) if screen.gpu else 2
                 clock.tick(idle_fps * (1.1 if screen.gpu else 1))
-            else:
-                key, bg_key = None, None
-                if time.monotonic() - stats_at > 30:
-                    stats_at = time.monotonic()
-                    stats = system_stats()
-                    fig = self.health.figures
-                    stats["address"] = address(fig.get("iface")) if fig.get("iface") else ""
-                    if fig.get("signal") is not None:
-                        stats["wifi"] = f"−{abs(fig['signal'])} dBm · {fig.get('disconnects', 0)} disconnects"
-                screen.saver(stats, t, self.last_format)
-                screen.present()
-                clock.tick(1)   # the stats drift about a pixel a second: once a second is enough
 
 
 def pretty_format(audio):
