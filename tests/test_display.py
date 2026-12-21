@@ -548,7 +548,7 @@ class Render(unittest.TestCase):
             self.assertEqual(card.get_size(), (int(sc.s(d.ART)), int(sc.s(d.ART + d.CAPTION_H))))
             below = card.subsurface(pygame.Rect(0, int(sc.s(d.ART)), card.get_width(),
                                                 card.get_height() - int(sc.s(d.ART))))
-            ink = pygame.mask.from_threshold(below, (236, 232, 225, 255), (40, 40, 40, 255))
+            ink = pygame.mask.from_threshold(below, d.TITLE_COLOUR + (255,), (40, 40, 40, 255))
             brass = pygame.mask.from_threshold(below, d.BRASS + (255,), (30, 30, 30, 255))
             self.assertGreater(ink.count(), 200)
             self.assertGreater(brass.count(), 20)
