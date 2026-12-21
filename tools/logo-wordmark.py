@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bakes MUCstreamer into the web pages' logos (www/logo.png, logo-c-sharp.png, logo-c-flat.png) in
 place of their MUC lettering, the same way the HDMI screen does it (mucstream_display.set_wordmark),
-but larger, so it reads at the web pages' logo widths. Run from the repository's top folder; it
+at the same size. Run from the repository's top folder; it
 rewrites the PNGs. Running it again redraws the same thing.
 
     python3 tools/logo-wordmark.py
@@ -17,7 +17,7 @@ import pygame  # noqa: E402
 
 import mucstream_display as d  # noqa: E402
 
-WEB_CAP = 76    # PNG px: the capitals at 150 px wide (the web pages' side bar) are about 9 px tall
+WEB_CAP = d.WORDMARK_CAP   # the same as the HDMI screen; the web pages show the logo wide enough to read it
 
 
 def main():

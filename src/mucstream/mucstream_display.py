@@ -100,7 +100,7 @@ LOGO_BRASS = (202, 165, 93)
 # sitting on WORDMARK_BASE (where MUC sat).
 WORDMARK, WORDMARK_FONT = "MUCstreamer", "archivo_black.ttf"
 WORDMARK_CAP, WORDMARK_TRACK, WORDMARK_BASE, LOGO_LETTERING = 64, 0.06, 167, 186
-WORDMARK_SPAN = (10, 1000)     # PNG px: the word is centred over the line left of the note (x 1039 on)
+WORDMARK_CENTRE = 610          # PNG px: over the dip between the line's two big pulses (x ~450, ~760)
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
 # Now and then a glint sweeps across the logo.
@@ -1093,8 +1093,8 @@ def art_position(t, speed=ART_SPEED):
 
 
 def set_wordmark(pg, img, cap=WORDMARK_CAP, fonts=None):
-    """Replaces the logo PNG's lettering with MUCstreamer (see WORDMARK), centred over WORDMARK_SPAN so
-    it keeps clear of the note, in the PNG's own
+    """Replaces the logo PNG's lettering with MUCstreamer (see WORDMARK), centred over the dip between the
+    line's two pulses (WORDMARK_CENTRE), in the PNG's own
     pixels: [img] is the 1280-px-wide logo, [cap] the capitals' height. Also used by
     tools/logo-wordmark.py, which bakes it (larger, for the web pages) into www/logo*.png."""
     iw = img.get_width()
@@ -1105,8 +1105,7 @@ def set_wordmark(pg, img, cap=WORDMARK_CAP, fonts=None):
     font = pg.font.Font(path, size)
     glyphs = [font.render(c, True, LOGO_RED) for c in WORDMARK]
     gap = WORDMARK_TRACK * size
-    lo, hi = WORDMARK_SPAN
-    x = lo + (hi - lo - sum(g.get_width() for g in glyphs) - gap * (len(glyphs) - 1)) / 2
+    x = WORDMARK_CENTRE - (sum(g.get_width() for g in glyphs) + gap * (len(glyphs) - 1)) / 2
     for g in glyphs:
         img.blit(g, (round(x), WORDMARK_BASE - font.get_ascent()))
         x += g.get_width() + gap
