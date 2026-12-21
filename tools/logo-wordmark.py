@@ -17,7 +17,7 @@ import pygame  # noqa: E402
 
 import mucstream_display as d  # noqa: E402
 
-WEB_CAP = 100   # PNG px: the capitals at 150 px wide (the web pages' side bar) are about 12 px tall
+WEB_CAP = 76    # PNG px: the capitals at 150 px wide (the web pages' side bar) are about 9 px tall
 
 
 def main():
