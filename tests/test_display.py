@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tempfile
+import time
 import unittest
 
 SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -572,6 +573,20 @@ class Render(unittest.TestCase):
         finally:
             gpu.gpu = gpu.strip_tex = gpu.art_tex = gpu.bg_tex = gpu.full_tex = None
             gpu.window.destroy()   # not close(): that would end the display for the other tests
+
+    def test_systemctl_stop_ends_it(self):
+        """SIGTERM ends the service: SDL must not swallow it as a Quit event (which reopened the screen
+        and made systemd wait 90 s, then kill it)."""
+        import signal
+        self.assertEqual(os.environ.get("SDL_NO_SIGNAL_HANDLERS"), "1")
+        old = signal.getsignal(signal.SIGTERM)
+        try:
+            d.stop_on_sigterm()
+            with self.assertRaises(SystemExit):
+                os.kill(os.getpid(), signal.SIGTERM)
+                time.sleep(1)
+        finally:
+            signal.signal(signal.SIGTERM, old)
 
     def test_frame_rate_is_a_fraction_of_the_refresh(self):
         self.assertEqual(d.frame_rate(0.0), 30)
