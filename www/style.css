@@ -92,7 +92,61 @@ pre.log { margin: 0; padding: 14px 16px; max-height: 60vh; overflow: auto; font:
 .signin .root { display: inline-block; margin-top: 40px; font-size: 13px; }
 [hidden] { display: none !important; }
 
+/* player (player.js) */
+nav a.gap { margin-top: 18px; }
+button.icon { border: 0; padding: 8px; line-height: 0; color: var(--ink); background: transparent; }
+button.icon svg { width: 26px; height: 26px; fill: currentColor; }
+button.icon.small svg { width: 18px; height: 18px; }
+button.icon.small { color: var(--muted); padding: 6px; }
+button.icon:hover { color: var(--brass); }
+button.done { border-color: var(--live); color: var(--live); }
+.art { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; flex: none; }
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.thumb { width: 44px; height: 44px; }
+.np { display: grid; grid-template-columns: minmax(0, 320px) 1fr; gap: 32px; align-items: end; }
+.np-art { width: 100%; aspect-ratio: 1; border-radius: 6px; }
+.np-side { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.np-title { font-size: 21px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.np-sub { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-quality { color: var(--brass); font-size: 11px; letter-spacing: 1px; min-height: 16px; margin-top: 4px; }
+.np-progress { margin-top: 22px; }
+.np-bar { width: 100%; padding: 0; border: 0; background: transparent; accent-color: var(--brass); height: 24px; }
+.np-times { display: flex; justify-content: space-between; font-size: 11px; }
+.np-transport { display: flex; align-items: center; justify-content: space-evenly; margin-top: 10px; }
+.np-play { width: 72px; height: 72px; border-radius: 50%; border: 0; padding: 0; background: var(--brass); color: var(--ground);
+           display: grid; place-items: center; }
+.np-play svg { width: 28px; height: 28px; fill: currentColor; }
+.np-play:hover { color: var(--ground); filter: brightness(1.08); }
+.qhead { border: 0; padding: 0 4px 8px; min-height: 0; }
+.qlist { max-height: 60vh; overflow-y: auto; position: relative; }
+.row.track, .row.link { cursor: pointer; padding-top: 8px; padding-bottom: 8px; color: var(--ink); }
+.row.track:hover, .row.link:hover { background: #1C1C20; text-decoration: none; }
+.row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .s { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.now .t { color: var(--brass); }
+.row .num { width: 22px; flex: none; font-size: 12px; }
+.trackwrap { border-top: 1px solid var(--line); }
+.trackwrap:first-child { border-top: 0; }
+.trackwrap > .row { border-top: 0; }
+.actions { display: flex; gap: 8px; padding: 0 16px 12px; flex-wrap: wrap; }
+.live { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
+.live i { width: 3px; background: var(--brass); animation: bounce 1s ease-in-out infinite; }
+.live i:nth-child(2) { animation-delay: -.3s; }
+.live i:nth-child(3) { animation-delay: -.6s; }
+@keyframes bounce { 0%, 100% { height: 3px; } 50% { height: 12px; } }
+input.search { margin-bottom: 18px; }
+.crumb { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; margin: 0 0 14px -6px; }
+.crumb svg { width: 20px; height: 20px; fill: currentColor; }
+.album { display: flex; gap: 18px; align-items: flex-end; margin-bottom: 22px; }
+.album-art { width: 132px; height: 132px; }
+.album-side { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pills { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.pad { padding: 16px 4px; }
+
 @media (max-width: 760px) {
+  .np { grid-template-columns: 1fr; gap: 20px; }
+  .np-art { max-width: 420px; margin: 0 auto; }
+  nav a.gap { margin-top: 0; margin-left: 14px; }
   .shell { grid-template-columns: 1fr; }
   nav { position: sticky; z-index: 2; height: auto; padding: 14px 16px 0; border-right: 0; border-bottom: 1px solid var(--line); background: var(--ground);
         display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 2px; align-items: center; }

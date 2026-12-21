@@ -11,6 +11,11 @@ streamer does that work and answers in plain JSON.
 - streamers(): the other MUCstreamers' players on the network
 - move(to): what plays here moves to another streamer, as the app's swipe does (Move.kt)
 
+For the web player (mucstream_web.py, through the admin socket):
+- queue(), queue_edit(action, id): the queue's tracks; jump to one, remove one, clear
+- browse(udn, id): one page of a known library's folder (the NAS, or upmpdcli's own Qobuz server)
+- play_item(udn, id, mode, start): plays a library's album, folder or track by its id
+
 Qobuz isn't searchable here yet: its catalogue lives behind upmpdcli's own server, not the index.
 """
 import base64
@@ -189,8 +194,9 @@ def didl_item(e):
     return "".join(parts)
 
 
-def plain(e):
-    """The fields of a library entry worth showing a client."""
+def plain(e, uri=False):
+    """The fields of a library entry worth showing a client; [uri]: also the track's link (the web
+    player asks for the cover embedded in it)."""
     if not e:
         return None
     out = {k: e[k] for k in ("title", "artist", "album", "art", "track") if e.get(k)}
@@ -198,6 +204,11 @@ def plain(e):
     for k in ("duration", "sampleRate", "bitsPerSample"):
         if r.get(k):
             out[k] = r[k]
+    mime = (r.get("protocolInfo") or "").split(":")
+    if len(mime) > 2 and mime[2] not in ("", "*"):
+        out["mime"] = mime[2]
+    if uri and r.get("url"):
+        out["uri"] = r["url"]
     return out
 
 
@@ -237,7 +248,7 @@ def state(r=None):
         "name": r.name,
         "state": r.transport() if active is not False else "Playing" if output else "Stopped",
         "source": "playlist" if active is not False else "other",   # other: another app
-        "track": plain(r.track()),
+        "track": plain(r.track(), uri=True),
         "seconds": t.get("seconds", 0),
         "duration": t.get("duration", 0),
         "queue": len(r.ids()) if active is not False else 0,
@@ -324,13 +335,26 @@ def play(query, kind="auto", mode="replace", r=None):
     if not tracks:
         raise PlayerError(f"{entry.get('title')!r} has no playable tracks", 404)
     r = r or local()
+    enqueue(r, tracks, mode)
+    log.info("player: %s %r (%s, %d tracks, %s)", mode, entry.get("title"), k, len(tracks), r.name)
+    return {"matched": plain(entry) | {"kind": k}, "queued": len(tracks), "player": state(r)}
+
+
+def enqueue(r, tracks, mode, start=0):
+    """Puts [tracks] in the queue. replace: a new queue that plays from tracks[start] (that one goes in
+    first, so it starts at once; the ones before it go in after); next: after the current track;
+    end: at the end. Adding to an empty queue starts it."""
     r.use_playlist()
     if mode == "replace":
+        start = start if 0 <= start < len(tracks) else 0
         r.p("DeleteAll")
-        first = r.insert(0, tracks[0])
+        first = r.insert(0, tracks[start])
         r.seek_id(first)
         after = first
-        for t in tracks[1:]:
+        for t in tracks[start + 1:]:
+            after = r.insert(after, t)
+        after = 0
+        for t in tracks[:start]:
             after = r.insert(after, t)
     else:
         ids = r.ids()
@@ -339,8 +363,196 @@ def play(query, kind="auto", mode="replace", r=None):
             after = r.insert(after, t)
         if not ids:
             r.p("Play")
-    log.info("player: %s %r (%s, %d tracks, %s)", mode, entry.get("title"), k, len(tracks), r.name)
-    return {"matched": plain(entry) | {"kind": k}, "queued": len(tracks), "player": state(r)}
+
+
+# ------------------------------------------------------------- the queue
+
+QUEUE_ACTIONS = ("jump", "remove", "clear")
+
+
+def queue(r=None):
+    """{current, tracks: [{id, title, ...}]}: the queue in playing order (the first MAX_INSERT)."""
+    r = r or local()
+    if r.playlist_active() is False:
+        return {"current": 0, "tracks": [], "other": True}
+    ids = r.ids()[:MAX_INSERT]
+    by_id = {q["id"]: q for q in r.read_list(ids)} if ids else {}
+    tracks = []
+    for i in ids:
+        q = by_id.get(i)
+        if q is None:
+            continue
+        tracks.append({"id": i} | (plain(q["entry"]) or {"title": q["uri"].rsplit("/", 1)[-1]})
+                      | ({"qobuz": True} if is_qobuz(q["uri"]) else {}))
+    return {"current": r.current_id() if ids else 0, "tracks": tracks}
+
+
+def queue_edit(action, track_id=None, r=None):
+    """jump: play that track; remove: take it out; clear: empty the queue. Returns queue()."""
+    if action not in QUEUE_ACTIONS:
+        raise PlayerError(f"action must be one of {', '.join(QUEUE_ACTIONS)}", 400)
+    r = r or local()
+    if action == "clear":
+        r.p("DeleteAll")
+        return queue(r)
+    if not isinstance(track_id, int) or isinstance(track_id, bool) or track_id <= 0:
+        raise PlayerError("id must be a track's id in the queue", 400)
+    if track_id not in r.ids():
+        raise PlayerError("that track isn't in the queue any more", 404)
+    if action == "jump":
+        r.seek_id(track_id)
+    else:
+        r.p("DeleteId", ("Value", track_id))
+    return queue(r)
+
+
+# ------------------------------------------------------------- browsing a library
+
+BROWSE_PAGE = 200
+BROWSE_CACHE_SECONDS = 120   # upmpdcli's Qobuz Favourites take ~10 s a request: going back is instant
+_cd_urls = {}
+_browse_cache = {}
+_browse_lock = threading.Lock()
+
+
+def library(udn):
+    """The known library (GET /music) with this UDN. Only these are ever asked: the web player can't
+    make the streamer fetch from anywhere else on the network."""
+    if not isinstance(udn, str) or not udn:
+        raise PlayerError("udn must name a library", 400)
+    for lib in music.music()["libraries"]:
+        if lib["udn"] == udn:
+            return lib
+    raise PlayerError("no such library on the network", 404)
+
+
+def cd_url(location):
+    """The ContentDirectory control URL of the media server described at [location]."""
+    url = _cd_urls.get(location)
+    if url:
+        return url
+    _, body = music.fetch(location)
+    for s in ET.fromstring(body).iter(f"{music.DEV_NS}service"):
+        if "ContentDirectory" in s.findtext(f"{music.DEV_NS}serviceType", ""):
+            url = urllib.parse.urljoin(location, s.findtext(f"{music.DEV_NS}controlURL", ""))
+            _cd_urls[location] = url
+            return url
+    raise PlayerError("that library has no ContentDirectory", 502)
+
+
+def _browse(url, oid, flag, start, count):
+    r = music.soap(url, "Browse", [("ObjectID", oid), ("BrowseFlag", flag), ("Filter", "*"),
+                                    ("StartingIndex", start), ("RequestedCount", count), ("SortCriteria", "")],
+                   timeout=60)
+    return music.didl_entries(r.get("Result", "")), int(r.get("TotalMatches") or 0)
+
+
+def view(e, art=None):
+    """A library entry as the web player shows it."""
+    out = {"id": e.get("id", ""), "container": bool(e.get("container"))} | (plain(e) or {})
+    c = e.get("class") or ""
+    out["kind"] = ("album" if "musicAlbum" in c else "artist" if "person" in c else "folder") if out["container"] \
+        else "track"
+    if e.get("childCount") is not None:
+        out["count"] = e["childCount"]
+    if is_qobuz((e.get("res") or {}).get("url", "")):
+        out["qobuz"] = True   # upmpdcli puts the account's best rate on every Qobuz track, not the track's
+    if not out.get("art") and art and out["kind"] == "album":
+        found = art.get((music.fold(e.get("title")), music.fold(e.get("artist")))) or \
+            art.get((music.fold(e.get("title")), ""))
+        if found:
+            out["art"] = found
+    return out
+
+
+def album_art(udn):
+    """(album title, artist) -> art from the library's index: MiniDLNA's album folders carry none."""
+    idx = music.INDEXER.get(udn)
+    if not idx or not idx.ready:
+        return {}
+    with idx.lock:
+        albums = [a for _, a in idx.albums]
+    out = {}
+    for a in albums:
+        if a.get("art"):
+            out.setdefault((music.fold(a.get("title")), music.fold(a.get("artist"))), a["art"])
+            out.setdefault((music.fold(a.get("title")), ""), a["art"])
+    return out
+
+
+def browse(udn, oid="0", start=0):
+    """One page of a library folder: {udn, id, title, parent, library, local, total, start, items}."""
+    lib = library(udn)
+    oid = oid if isinstance(oid, str) and oid else "0"
+    if not isinstance(start, int) or isinstance(start, bool) or start < 0:
+        raise PlayerError("start must be a whole number >= 0", 400)
+    key = (udn, oid, start)
+    now = time.monotonic()
+    with _browse_lock:
+        hit = _browse_cache.get(key)
+        if hit and now - hit[0] < BROWSE_CACHE_SECONDS:
+            return hit[1]
+    url = cd_url(lib["location"])
+    items, total = _browse(url, oid, "BrowseDirectChildren", start, BROWSE_PAGE)
+    title, parent = lib["name"], ""
+    if oid != "0":
+        try:
+            meta, _ = _browse(url, oid, "BrowseMetadata", 0, 1)
+            if meta:
+                title, parent = meta[0]["title"], meta[0]["parentId"]
+        except (OSError, ET.ParseError, ValueError):
+            pass
+    art = album_art(udn) if any(e.get("container") for e in items) else {}
+    out = {"udn": udn, "id": oid, "title": title, "parent": parent, "library": lib["name"], "local": lib["local"],
+           "total": max(total, start + len(items)), "start": start, "items": [view(e, art) for e in items]}
+    with _browse_lock:
+        if len(_browse_cache) > 200:
+            _browse_cache.clear()
+        _browse_cache[key] = (now, out)
+    return out
+
+
+def item_tracks(url, oid):
+    """The playable tracks of a library entry, in order: a track itself, or a folder's tracks (an
+    artist's folder holds albums: one level further down)."""
+    meta, _ = _browse(url, oid, "BrowseMetadata", 0, 1)
+    if not meta:
+        raise PlayerError("that isn't in the library any more", 404)
+    if not meta[0]["container"]:
+        return [meta[0]]
+    out, subs, at = [], [], 0
+    while len(out) < MAX_INSERT:
+        page, total = _browse(url, oid, "BrowseDirectChildren", at, 500)
+        out += [e for e in page if not e["container"]]
+        subs += [e for e in page if e["container"]]
+        at += len(page)
+        if not page or at >= total:
+            break
+    if not out:   # no tracks of its own: its folders' tracks, in order
+        for sub in subs:
+            if len(out) >= MAX_INSERT:
+                break
+            page, _ = _browse(url, sub["id"], "BrowseDirectChildren", 0, MAX_INSERT - len(out))
+            out += [e for e in page if not e["container"]]
+    return out[:MAX_INSERT]
+
+
+def play_item(udn, oid, mode="replace", start_id=None, r=None):
+    """Plays a library entry by id: a track, or an album or folder (from [start_id] when given).
+    Returns {queued, player}."""
+    if not isinstance(oid, str) or not oid:
+        raise PlayerError("id must name something in the library", 400)
+    if mode not in MODES:
+        raise PlayerError(f"mode must be one of {', '.join(MODES)}", 400)
+    lib = library(udn)
+    tracks = [t for t in item_tracks(cd_url(lib["location"]), oid) if (t.get("res") or {}).get("url")]
+    if not tracks:
+        raise PlayerError("nothing playable there", 404)
+    at = next((n for n, t in enumerate(tracks) if t["id"] == start_id), 0) if start_id else 0
+    r = r or local()
+    enqueue(r, tracks, mode, at)
+    log.info("player: %s %s/%s (%d tracks, %s)", mode, lib["name"], oid, len(tracks), r.name)
+    return {"queued": len(tracks), "player": state(r)}
 
 
 # ------------------------------------------------------------- other streamers

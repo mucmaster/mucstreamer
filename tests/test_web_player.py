@@ -1,0 +1,358 @@
+"""The web player's server side: the queue, browsing a library by folder, playing by id (mucstream_player),
+covers through the streamer (mucstream_art) and the admin socket's ops for them (mucstream_admin).
+A small fake media server answers real UPnP Browse requests; the OpenHome player is faked."""
+import base64
+import http.server
+import os
+import sys
+import threading
+import unittest
+import urllib.parse
+import xml.etree.ElementTree as ET
+
+SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(SRC, "src", "mucstream"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mucstream_admin as admin  # noqa: E402
+import mucstream_art as art  # noqa: E402
+import mucstream_music as music  # noqa: E402
+import mucstream_player as player  # noqa: E402
+from test_player import FakeRenderer  # noqa: E402
+
+JPEG = b"\xff\xd8\xff\xe0" + b"cover" * 20
+
+
+def didl(*entries):
+    out = ['<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+           'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">']
+    for e in entries:
+        out.append(e)
+    out.append("</DIDL-Lite>")
+    return "".join(out)
+
+
+def container(oid, parent, title, cls="object.container.storageFolder", artist=""):
+    a = f"<upnp:artist>{artist}</upnp:artist>" if artist else ""
+    return f'<container id="{oid}" parentID="{parent}" childCount="3"><dc:title>{title}</dc:title>{a}' \
+           f"<upnp:class>{cls}</upnp:class></container>"
+
+
+def item(oid, parent, title, n, base, art=""):
+    a = f"<upnp:albumArtURI>{base}{art}</upnp:albumArtURI>" if art else ""
+    return (f'<item id="{oid}" parentID="{parent}"><dc:title>{title}</dc:title><upnp:artist>Miles Davis</upnp:artist>'
+            f"<upnp:album>Kind of Blue</upnp:album><upnp:originalTrackNumber>{n}</upnp:originalTrackNumber>{a}"
+            f"<upnp:class>object.item.audioItem.musicTrack</upnp:class>"
+            f'<res protocolInfo="http-get:*:audio/x-flac:*" duration="0:05:0{n}.000" sampleFrequency="44100" '
+            f'bitsPerSample="16">{base}/MediaItems/{oid}.flac</res></item>')
+
+
+class FakeNas(http.server.BaseHTTPRequestHandler):
+    """MiniDLNA, enough of it: a description, Browse, a cover and a redirect."""
+    tree = {}       # object id -> (metadata xml, [children xml])
+    browses = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path == "/rootDesc.xml":
+            body = ('<root xmlns="urn:schemas-upnp-org:device-1-0"><device><friendlyName>nascent</friendlyName>'
+                    '<UDN>uuid:nas</UDN><deviceType>urn:schemas-upnp-org:device:MediaServer:1</deviceType>'
+                    '<serviceList><service><serviceType>urn:schemas-upnp-org:service:ContentDirectory:1</serviceType>'
+                    '<controlURL>/ctl/ContentDir</controlURL></service></serviceList></device></root>').encode()
+            return self.answer(200, body, "text/xml")
+        if self.path == "/AlbumArt/1.jpg":
+            return self.answer(200, JPEG, "image/jpeg")
+        if self.path == "/notimage":
+            return self.answer(200, b"<html>", "text/html")
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "http://169.254.169.254/")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        self.answer(404, b"", "text/plain")
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        root = ET.fromstring(body)
+        args = {el.tag: el.text or "" for el in root.iter() if "}" not in el.tag}
+        self.browses.append((args["ObjectID"], args["BrowseFlag"], int(args["StartingIndex"])))
+        meta, kids = self.tree[args["ObjectID"]]
+        if args["BrowseFlag"] == "BrowseMetadata":
+            result, total = didl(meta), 1
+        else:
+            start, count = int(args["StartingIndex"]), int(args["RequestedCount"])
+            result, total = didl(*kids[start:start + count]), len(kids)
+        x = music.xml_escape
+        body = ('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+                '<u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">'
+                f"<Result>{x(result)}</Result><NumberReturned>0</NumberReturned><TotalMatches>{total}</TotalMatches>"
+                "</u:BrowseResponse></s:Body></s:Envelope>").encode()
+        self.answer(200, body, "text/xml")
+
+    def answer(self, code, body, ctype):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class WebPlayer(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeNas)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.base = f"http://127.0.0.1:{cls.server.server_port}"
+        b = cls.base
+        kob = [item(f"t{n}", "alb1", t, n, b, "/AlbumArt/1.jpg")
+               for n, t in enumerate(["So What", "Freddie Freeloader", "Blue in Green"], 1)]
+        FakeNas.tree = {
+            "0": (container("0", "-1", "root"), [container("music", "0", "Music")]),
+            "music": (container("music", "0", "Music"), [container("alb1", "music", "Kind of Blue",
+                                                                    "object.container.album.musicAlbum", "Miles Davis"),
+                                                          container("art1", "music", "Miles Davis",
+                                                                    "object.container.person.musicArtist")]),
+            "alb1": (container("alb1", "music", "Kind of Blue", "object.container.album.musicAlbum"), kob),
+            "art1": (container("art1", "music", "Miles Davis", "object.container.person.musicArtist"),
+                     [container("alb1", "art1", "Kind of Blue", "object.container.album.musicAlbum")]),
+            "t2": (kob[1], []),
+        }
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+
+    def setUp(self):
+        self.saved = music.music, player.local, player.state
+        lib = {"name": "nascent", "location": self.base + "/rootDesc.xml", "udn": "uuid:nas", "local": False}
+        music.music = lambda fresh=False: {"renderer": None, "libraries": [lib]}
+        self.r = FakeRenderer()
+        player.local = lambda: self.r
+        player.state = lambda r=None: {"name": "quintet"}
+        player._browse_cache.clear()
+        player._cd_urls.clear()
+        art._cache.clear()
+        FakeNas.browses = []
+
+    def tearDown(self):
+        music.music, player.local, player.state = self.saved
+
+    # --- browsing
+    def test_browse_a_folder(self):
+        b = player.browse("uuid:nas", "music")
+        self.assertEqual((b["title"], b["parent"], b["total"], b["library"]), ("Music", "0", 2, "nascent"))
+        self.assertEqual([(i["title"], i["kind"]) for i in b["items"]], [("Kind of Blue", "album"), ("Miles Davis", "artist")])
+        self.assertEqual(b["items"][0]["artist"], "Miles Davis")
+
+    def test_album_tracks_carry_what_the_page_shows(self):
+        t = player.browse("uuid:nas", "alb1")["items"][0]
+        self.assertEqual((t["kind"], t["title"], t["track"], t["mime"], t["sampleRate"]),
+                         ("track", "So What", 1, "audio/x-flac", 44100))
+        self.assertTrue(t["art"].endswith("/AlbumArt/1.jpg"))
+        self.assertNotIn("qobuz", t)
+
+    def test_browse_is_cached_briefly(self):
+        player.browse("uuid:nas", "alb1")
+        n = len(FakeNas.browses)
+        player.browse("uuid:nas", "alb1")
+        self.assertEqual(len(FakeNas.browses), n)
+
+    def test_only_known_libraries(self):
+        with self.assertRaises(player.PlayerError) as c:
+            player.browse("uuid:somewhere-else", "0")
+        self.assertEqual(c.exception.status, 404)
+        with self.assertRaises(player.PlayerError):
+            player.play_item("", "alb1")
+
+    # --- playing by id
+    def test_album_from_a_track_keeps_album_order(self):
+        insert = self.r.insert
+        self.r.insert = lambda after, e: self.r.calls.append("Insert") or insert(after, e)
+        res = player.play_item("uuid:nas", "alb1", "replace", "t2")
+        self.assertEqual(res["queued"], 3)
+        self.assertEqual(self.r.titles(), ["So What", "Freddie Freeloader", "Blue in Green"])
+        self.assertEqual(dict(self.r.queue)[self.r.current]["title"], "Freddie Freeloader")
+        # The chosen track went in first, so it plays while the rest are added.
+        self.assertEqual(self.r.calls[:4], ["use_playlist", "DeleteAll", "Insert", "SeekId"])
+
+    def test_one_track_next(self):
+        player.play_item("uuid:nas", "alb1")
+        player.play_item("uuid:nas", "t2", "next")
+        self.assertEqual(self.r.titles(), ["So What", "Freddie Freeloader", "Freddie Freeloader", "Blue in Green"])
+
+    def test_artist_folder_plays_its_albums(self):
+        player.play_item("uuid:nas", "art1", "end")
+        self.assertEqual(self.r.titles(), ["So What", "Freddie Freeloader", "Blue in Green"])
+        self.assertIn("Play", self.r.calls)   # the queue was empty: it starts
+
+    def test_bad_mode(self):
+        with self.assertRaises(player.PlayerError) as c:
+            player.play_item("uuid:nas", "alb1", "shuffle")
+        self.assertEqual(c.exception.status, 400)
+
+    # --- the queue
+    def test_queue_edits(self):
+        player.play_item("uuid:nas", "alb1")
+        ids = self.r.ids()
+        self.r.read_list = lambda want: [{"id": i, "uri": e["res"]["url"], "entry": e}
+                                         for i, e in self.r.queue if i in want]
+        q = player.queue(self.r)
+        self.assertEqual([t["title"] for t in q["tracks"]], ["So What", "Freddie Freeloader", "Blue in Green"])
+        self.assertEqual(q["current"], ids[0])
+        self.r.p = self._with_delete(self.r.p)
+        q = player.queue_edit("remove", ids[1], self.r)
+        self.assertEqual([t["title"] for t in q["tracks"]], ["So What", "Blue in Green"])
+        player.queue_edit("jump", ids[2], self.r)
+        self.assertEqual(self.r.current, ids[2])
+        with self.assertRaises(player.PlayerError):
+            player.queue_edit("jump", 99999, self.r)
+        with self.assertRaises(player.PlayerError):
+            player.queue_edit("remove", "x", self.r)
+        self.assertEqual(player.queue_edit("clear", None, self.r)["tracks"], [])
+
+    def _with_delete(self, p):
+        def call(action, *args, **kw):
+            if action == "DeleteId":
+                gone = int(args[0][1])
+                self.r.queue = [(i, e) for i, e in self.r.queue if i != gone]
+                return {}
+            return p(action, *args, **kw)
+        return call
+
+    # --- covers
+    def test_cover_from_a_known_library(self):
+        mime, data = art.art(self.base + "/AlbumArt/1.jpg")
+        self.assertEqual((mime, data), ("image/jpeg", JPEG))
+
+    def test_cover_anywhere_else_is_refused(self):
+        hosts = art.library_hosts()
+        for url in ("http://192.168.1.1/AlbumArt/1.jpg", "http://127.0.0.1:1/x.jpg", "file:///etc/shadow",
+                    "https://evil.example/x.jpg", "https://static.qobuz.com.evil.example/x.jpg",
+                    "https://static.qobuz.com:8443/x.jpg", f"http://user:pw@127.0.0.1:{self.server.server_port}/x"):
+            self.assertFalse(art.allowed(url, hosts), url)
+            with self.assertRaises(art.ArtError):
+                art.art(url)
+        self.assertTrue(art.allowed("https://static.qobuz.com/images/covers/ab/cd/x_600.jpg", hosts))
+
+    def test_redirects_and_non_images_are_refused(self):
+        with self.assertRaises(art.ArtError):
+            art.art(self.base + "/redirect")
+        with self.assertRaises(art.ArtError):
+            art.art(self.base + "/notimage")
+
+    def test_sniff(self):
+        self.assertEqual(art.sniff(b"\x89PNG\r\n\x1a\nxxxx", "application/octet-stream"), "image/png")
+        self.assertEqual(art.sniff(b"RIFF1234WEBPxxx"), "image/webp")
+        self.assertIsNone(art.sniff(b"<svg", "image/svg+xml"))   # never passed on: it can carry script
+
+    # --- the admin socket's ops, as the web server calls them
+    def test_admin_ops(self):
+        ops = admin.Ops(None)
+        b = ops.op_music_browse({"udn": "uuid:nas", "id": "alb1", "start": "0"})
+        self.assertEqual(len(b["items"]), 3)
+        res = ops.op_player_play({"udn": "uuid:nas", "id": "alb1", "mode": "replace", "start": "t3"})
+        self.assertEqual(res["queued"], 3)
+        self.assertEqual(dict(self.r.queue)[self.r.current]["title"], "Blue in Green")
+        a = ops.op_art({"url": self.base + "/AlbumArt/1.jpg"})
+        self.assertEqual((a["type"], base64.b64decode(a["data"])), ("image/jpeg", JPEG))
+        with self.assertRaises(admin.Failure):
+            ops.op_art({"url": "http://10.0.0.1/"})
+        with self.assertRaises(admin.Failure):
+            ops.op_player_play({"udn": "uuid:nas", "id": "alb1", "mode": "loud"})
+        with self.assertRaises(admin.Failure):
+            ops.op_player_queue_edit({"action": "dance"})
+
+
+class MusicCache(unittest.TestCase):
+    """GET /music answers from the last search: a stale answer starts a search in the background
+    instead of making the caller wait for it (the web player asks every 2 s)."""
+
+    def setUp(self):
+        self.saved = music._discover
+        self.calls = []
+        done = threading.Event()
+
+        def discover():
+            self.calls.append(1)
+            value = {"renderer": {"n": len(self.calls)}, "libraries": []}
+            with music._cache_lock:
+                music._cache.update(at=music.time.time(), value=value)
+            done.set()
+            return value
+        music._discover, self.done = discover, done
+        with music._cache_lock:
+            music._cache.update(at=0.0, value=None)
+
+    def tearDown(self):
+        music._discover = self.saved
+        with music._cache_lock:
+            music._cache.update(at=0.0, value=None)
+
+    def test_stale_answers_at_once_and_refreshes_behind(self):
+        self.assertEqual(music.music()["renderer"]["n"], 1)          # nothing yet: waits
+        with music._cache_lock:
+            music._cache["at"] -= music.CACHE_SECONDS + 1
+        self.done.clear()
+        self.assertEqual(music.music()["renderer"]["n"], 1)          # stale: the old answer, now
+        self.assertTrue(self.done.wait(5))                            # ... and a search behind it
+        self.assertEqual(music.music()["renderer"]["n"], 2)
+
+    def test_too_old_or_fresh_waits(self):
+        music.music()
+        with music._cache_lock:
+            music._cache["at"] -= music.STALE_SECONDS + 1
+        self.assertEqual(music.music()["renderer"]["n"], 2)
+        self.assertEqual(music.music(fresh=True)["renderer"]["n"], 3)
+
+
+class Embedded(unittest.TestCase):
+    def test_flac_cover_from_the_file(self):
+        picture = (b"\x00\x00\x00\x03" + b"\x00\x00\x00\x0aimage/jpeg" + b"\x00\x00\x00\x00" + b"\x00" * 16
+                   + len(JPEG).to_bytes(4, "big") + JPEG)
+        flac = b"fLaC" + bytes([0x80 | 6]) + len(picture).to_bytes(3, "big") + picture + b"audio" * 100
+
+        class Server(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(flac)))
+                self.end_headers()
+                self.wfile.write(flac)
+        s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        try:
+            self.assertEqual(art.embedded(f"http://127.0.0.1:{s.server_port}/MediaItems/1.flac"), ("image/jpeg", JPEG))
+        finally:
+            s.shutdown()
+
+
+class Page(unittest.TestCase):
+    """The page's files: the player script is loaded, and needs nothing the CSP forbids."""
+
+    def test_index_loads_the_player(self):
+        html = open(os.path.join(SRC, "www", "index.html")).read()
+        self.assertIn('src="/static/player.js"', html)
+        self.assertLess(html.index("app.js"), html.index("player.js"))
+        self.assertIn('href="#player"', html)
+
+    def test_no_inline_styles_or_handlers(self):
+        js = open(os.path.join(SRC, "www", "player.js")).read()
+        self.assertNotIn("innerHTML", js)
+        self.assertNotIn("style=", js)
+        self.assertNotIn(".style.", js)
+
+    def test_web_routes_exist(self):
+        import mucstream_web as web
+        for route in (("GET", "/api/player"), ("POST", "/api/player"), ("GET", "/api/player/queue"),
+                      ("POST", "/api/player/queue"), ("POST", "/api/player/play"), ("GET", "/api/music/browse"),
+                      ("GET", "/api/music/search")):
+            op = web.API_OPS[route]
+            self.assertTrue(hasattr(admin.Ops, "op_" + op.replace(".", "_")), op)
+
+
+if __name__ == "__main__":
+    unittest.main()

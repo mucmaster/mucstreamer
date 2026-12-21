@@ -23,6 +23,7 @@ Cross-site requests: the cookie is SameSite=Strict, and every POST must also
 carry the header `X-MUC: 1` and a same-site Origin, which another site can't
 send without a CORS preflight that this server never answers.
 """
+import base64
 import http.cookies
 import ipaddress
 import json
@@ -35,6 +36,7 @@ import ssl
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from cryptography import x509
@@ -161,6 +163,14 @@ API_OPS = {   # (method, path) -> admin op; everything here needs a signed-in br
     ("POST", "/api/reset/request"): "reset.request",
     ("POST", "/api/reset/confirm"): "reset.confirm",
     ("GET", "/api/pins"): "pins",
+    # The web player (mucstream_player.py; GET arguments come from the query string)
+    ("GET", "/api/player"): "player",
+    ("POST", "/api/player"): "player.control",
+    ("GET", "/api/player/queue"): "player.queue",
+    ("POST", "/api/player/queue"): "player.queue.edit",
+    ("POST", "/api/player/play"): "player.play",
+    ("GET", "/api/music/browse"): "music.browse",
+    ("GET", "/api/music/search"): "music.search",
 }
 
 
@@ -294,6 +304,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/me" and self.command == "GET":
             return self.send_json(200, {"id": serial, "name": who.get("name", "")})
 
+        if self.command in ("GET", "HEAD") and path == "/api/art":
+            return self.art(query)
+
         op = API_OPS.get((self.command, path))
         if not op:
             return self.send_json(404, {"error": "not found"})
@@ -308,6 +321,9 @@ class Handler(BaseHTTPRequestHandler):
             args.update(browser=serial, name=who.get("name", ""), address=self.client_address[0])
         if op == "libraries":
             args["fresh"] = "fresh=1" in query
+        if op in ("music.browse", "music.search"):
+            q = dict(urllib.parse.parse_qsl(query))
+            args.update({k: q[k] for k in ("udn", "id", "start", "q") if k in q})
         if op == "logs":
             m = re.search(r"(?:^|&)unit=([\w.@-]+)", query)
             args["unit"] = m.group(1) if m else "mucstream-control"
@@ -320,6 +336,22 @@ class Handler(BaseHTTPRequestHandler):
         if not res.pop("ok", False):
             return self.send_json(400, {"error": res.get("error", "failed")})
         return self.send_json(200, res)
+
+    def art(self, query):
+        """A cover for the web player, fetched by the control service (mucstream_art.py): the page
+        may only show images from here, and a NAS serves its covers over plain HTTP."""
+        q = dict(urllib.parse.parse_qsl(query))
+        try:
+            res = admin("art", url=q.get("u", ""), uri=q.get("t", ""))
+        except OSError:
+            return self.send(503, b"unavailable", "text/plain")
+        if not res.get("ok"):
+            return self.send(404, b"no cover", "text/plain", cache="private, max-age=300")
+        try:
+            data = base64.b64decode(res["data"])
+        except (KeyError, ValueError):
+            return self.send(502, b"bad cover", "text/plain")
+        self.send(200, data, res.get("type", "image/jpeg"), cache="private, max-age=86400")
 
     def root_cert(self, which):
         try:

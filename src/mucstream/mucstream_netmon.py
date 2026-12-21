@@ -358,17 +358,43 @@ def serve_local(monitor, path=LOCAL_SOCKET, group=LOCAL_GROUP):
                 monitor.unwatch(name)
                 log.info("local watcher %s left", name)
 
+    stop = threading.Event()
+
     def accept():
         n = 0
-        while True:
+        while not stop.is_set():
             try:
                 conn, _ = srv.accept()
             except OSError:
+                if stop.is_set():
+                    return
                 time.sleep(1)
                 continue
             n += 1
             log.info("local watcher %s%d joined", LOCAL_PREFIX, n)
             threading.Thread(target=client, args=(conn, f"{LOCAL_PREFIX}{n}"), daemon=True, name=f"netmon-local-{n}").start()
 
-    threading.Thread(target=accept, daemon=True, name="netmon-local").start()
-    return srv
+    thread = threading.Thread(target=accept, daemon=True, name="netmon-local")
+    thread.start()
+    return _LocalServer(srv, thread, stop)
+
+
+class _LocalServer:
+    """serve_local's socket. close() stops its accept thread before closing: a thread still waiting in
+    accept() on a closed socket can wake on whatever socket reuses that file descriptor number, and
+    answer that socket's connections with the feed (seen in the tests, Dec 21)."""
+
+    def __init__(self, sock, thread, stop):
+        self.sock, self.thread, self.stop = sock, thread, stop
+
+    def fileno(self):
+        return self.sock.fileno()
+
+    def close(self):
+        self.stop.set()
+        try:
+            self.sock.shutdown(socket.SHUT_RDWR)   # wakes the accept() with an error
+        except OSError:
+            pass
+        self.thread.join(5)
+        self.sock.close()
