@@ -30,7 +30,7 @@ Screens:
   system (CPU, temperature, memory, uptime, power), network (Wi-Fi signal, or on a cable how busy
   the link is; link rate, disconnects, traffic), music services, audio path, and friends: other
   MUCstreamers answering on the network (one mDNS question every FRIENDS_EVERY seconds). Burn-in:
-  the logo (big solid red letters, which a few dozen pixels of drift can't spread) sweeps slowly from
+  the logo (solid red letters and note, which a few dozen pixels of drift can't spread) sweeps slowly from
   one side of the screen to the other and back, its host line with it (logo_x); everything wanders a
   few dozen pixels as well (idle_offset), which is enough for thin text and lines.
 
@@ -94,6 +94,13 @@ LOGO_HALVES = (306, 326, 345, 366, 388, 412, 436, 463, 490, 520, 552, 586, 622, 
 LOGO_END = 1268
 LOGO_WAVE_TOP, LOGO_WAVE_BOTTOM = 330, 610   # the PNG rows the line lives in
 LOGO_BRASS = (202, 165, 93)
+# The screens say MUCstreamer, not the PNG's large MUC: its letters (PNG rows above LOGO_LETTERING)
+# are taken out and the word set in their place in Archivo Black (the MUC lettering's typeface),
+# smaller so it stays quiet: capitals WORDMARK_CAP PNG px tall, spaced WORDMARK_TRACK of the size,
+# sitting on WORDMARK_BASE (where MUC sat).
+WORDMARK, WORDMARK_FONT = "MUCstreamer", "archivo_black.ttf"
+WORDMARK_CAP, WORDMARK_TRACK, WORDMARK_BASE, LOGO_LETTERING = 64, 0.06, 167, 186
+WORDMARK_CENTRE = 610          # PNG px: over the dip between the line's two big pulses (x ~450, ~760)
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
 # Now and then a glint sweeps across the logo.
@@ -1085,6 +1092,25 @@ def art_position(t, speed=ART_SPEED):
     return math.floor(x), int(lo + (pos if pos <= span else 2 * span - pos))
 
 
+def set_wordmark(pg, img, cap=WORDMARK_CAP, fonts=None):
+    """Replaces the logo PNG's lettering with MUCstreamer (see WORDMARK), centred over the dip between the
+    line's two pulses (WORDMARK_CENTRE), in the PNG's own
+    pixels: [img] is the 1280-px-wide logo, [cap] the capitals' height. Also used by
+    tools/logo-wordmark.py, which bakes it (larger, for the web pages) into www/logo*.png."""
+    iw = img.get_width()
+    img.fill((0, 0, 0, 0), pg.Rect(0, 0, iw, LOGO_LETTERING))
+    path = os.path.join(fonts or FONTS, WORDMARK_FONT)
+    probe = pg.font.Font(path, 100)
+    size = max(8, round(100 * cap / probe.metrics("M")[0][3]))
+    font = pg.font.Font(path, size)
+    glyphs = [font.render(c, True, LOGO_RED) for c in WORDMARK]
+    gap = WORDMARK_TRACK * size
+    x = WORDMARK_CENTRE - (sum(g.get_width() for g in glyphs) + gap * (len(glyphs) - 1)) / 2
+    for g in glyphs:
+        img.blit(g, (round(x), WORDMARK_BASE - font.get_ascent()))
+        x += g.get_width() + gap
+
+
 def logo_x(t, speed=LOGO_SWEEP_SPEED):
     """Where the logo's centre is across the screen at [t] seconds (design px): it starts in the middle
     and sweeps evenly between LOGO_SWEEP's ends (a lap of 2 x 800 px takes about 11 minutes), so each
@@ -1157,7 +1183,6 @@ class Screen:
         self.fonts = {}
         self.frame = None   # draw_strip's off-screen surface
         self.bits_cache = {}
-        self.logo = self.load_logo()
         self.logo_red, self.logo_png_w = self.load_logo_red()
         self.logo_wave_surf = None
         self.art_for, self.art = None, None
@@ -1299,6 +1324,7 @@ class Screen:
                 img = img.convert_alpha()
             brass = self.pg.mask.from_threshold(img, LOGO_BRASS + (128,), (60, 60, 60, 255))
             brass.to_surface(surface=img, setcolor=(0, 0, 0, 0), unsetcolor=None)
+            set_wordmark(self.pg, img)
             w, h = int(self.s(LOGO_BOX[0])), int(self.s(LOGO_BOX[1]))
             iw, ih = img.get_size()
             f = min(w / iw, h / ih)
@@ -1306,24 +1332,6 @@ class Screen:
         except (OSError, self.pg.error, ValueError) as e:
             log.info("logo: %s; using text", e)
             return None, 1
-
-    def load_logo(self, scale=1.0):
-        try:
-            kind = music.output_kind()
-        except Exception as e:   # noqa: BLE001 - the plain logo will do
-            log.info("output kind: %s", e)
-            kind = ""
-        try:
-            # A flattened PNG (the vector master is kept out of this public repo), scaled to fit.
-            img = self.pg.image.load(os.path.join(WWW, LOGOS.get(kind, LOGOS[""])))
-            img = img if self.gpu else img.convert_alpha()
-            w, h = int(self.s(LOGO_BOX[0] * scale)), int(self.s(LOGO_BOX[1] * scale))
-            iw, ih = img.get_size()
-            f = min(w / iw, h / ih)
-            return self.pg.transform.smoothscale(img, (max(1, round(iw * f)), max(1, round(ih * f))))
-        except (OSError, self.pg.error, ValueError) as e:
-            log.info("logo: %s; using text", e)
-            return None
 
     def lines(self, surf, colour, pts, width=1.0):
         """A smooth (antialiased) line [width] design px thick: antialiased 1 px lines side by side,
@@ -1421,16 +1429,6 @@ class Screen:
             self.text(surf, title, (W / 2, 630), size=13, colour=MUTED, anchor="midtop")
         return surf
 
-    def draw_logo(self, surf, centre, scale=1.0, logo=None):
-        """The logo centred on [centre]; the word MUC in red if its PNG is missing."""
-        cx, cy = centre
-        logo = logo or (self.logo if scale == 1.0 else None)
-        if logo:
-            surf.blit(logo, logo.get_rect(center=(self.s(cx), self.s(cy))))
-        else:
-            self.text(surf, "MUC", (cx, cy), name="inter_600.ttf", size=int(64 * scale), colour=LOGO_RED,
-                      anchor="center")
-
     # --- nothing playing
     def glint(self, width, t):
         """The glint's strips across something [width] screen px wide: [(x, w, strength 0..1)],
@@ -1479,7 +1477,7 @@ class Screen:
         """The logo centred on [centre] (design px): its red parts as they are, its line transmitting
         [bits] (see logo_line), and the glint sweeping across now and then (graphics chip only)."""
         if not self.logo_red:
-            self.text(self.win, "MUC", centre, name="inter_600.ttf", size=64, colour=LOGO_RED, anchor="center")
+            self.text(self.win, WORDMARK, centre, name="inter_600.ttf", size=40, colour=LOGO_RED, anchor="center")
             return
         lw, lh = self.logo_red.get_size()
         f = lw / self.logo_png_w                   # screen px per PNG px
