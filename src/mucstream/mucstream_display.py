@@ -662,6 +662,10 @@ class LiveStats:
         self.lock = threading.Lock()
         self.thread = None
         self.v = {}
+        self.sampler = None    # the background reader behind latest()
+        self.asked = -1e9      # when latest() was last called (clock)
+        self.fig = {}
+        self.ready = None      # the newest figures from the background reader
 
     def every(self, name, seconds, fn):
         at, value = self.slow.get(name, (None, None))
@@ -679,6 +683,24 @@ class LiveStats:
         me = socket.gethostname().lower()
         with self.lock:
             return sorted(n for n, at in self.seen.items() if self.clock() - at < FRIEND_TTL and n.lower() != me)
+
+    def latest(self, fig):
+        """The newest figures, read in the background once a second while the screen keeps asking, so
+        the slow reads (systemctl, vcgencmd, ip, iw start processes) never hold up a frame: a frame that
+        waits on them shows as a jerk in the logo's moving line. The first call reads them here."""
+        self.asked, self.fig = self.clock(), fig
+        if self.ready is None:
+            self.ready = self.sample(fig)
+        if self.sampler is None or not self.sampler.is_alive():
+            self.sampler = threading.Thread(target=self.keep_reading, daemon=True, name="figures")
+            self.sampler.start()
+        return self.ready
+
+    def keep_reading(self):
+        while self.clock() - self.asked < 3:   # stops once the screen stops asking (art, or unplugged)
+            time.sleep(1)
+            self.ready = self.sample(self.fig)
+        self.ready = None   # stale by the time it is asked again: read afresh then
 
     def look(self):
         while True:
@@ -1759,12 +1781,14 @@ class Screen:
         ]
         return rows
 
-    def idle_parts(self, v, version, fmt, song=None):
+    def idle_parts(self, v, version, fmt, song=None, redraw=None):
         """The detailed screen apart from the logo: [(name, (x, y) design px, surface)]. A part is drawn
         again only when what it shows changed. The host line (name, address, software) goes with the
         logo: its x is where its centre sits when the logo is in the middle. While a track with no
         cover is on, [song] = (song, "Artist · Album", format): those lines, as under album art, take
-        the first row's place and the Friends row makes room for them."""
+        the first row's place and the Friends row makes room for them. [redraw]: draw at most this many
+        changed parts now (the others keep showing what they showed until a later call), so no one frame
+        carries all the work and the logo's line keeps moving evenly."""
         host = socket.gethostname()
         addr = v.get("address") or ""
         rows = self.live_rows(v, fmt)
@@ -1779,6 +1803,11 @@ class Screen:
             key = repr((content, pos))
             have = self.idle_cache.get(name)
             if have is None or have[0] != key:
+                if have is not None and have[1] == pos and redraw is not None and redraw <= 0:
+                    parts.append((name, have[1], have[2]))   # next time
+                    continue
+                if redraw is not None:
+                    redraw -= 1
                 if name == "host":
                     img = self.font("inter_500.ttf", 15).render(
                         " · ".join(x for x in (f"{host}.local", addr, version) if x), True, MUTED)
@@ -1955,7 +1984,9 @@ class App:
         work = 0.0   # seconds a strip frame takes to draw (moving average)
         fps_at, frames = time.monotonic(), 0
         fps, fps_set = FPS_MAX, -1e9
-        sampled, parts, idle_work = -1e9, [], 0.0
+        parts, idle_work = [], 0.0
+        idle_at = frame_at = time.monotonic()
+        idle_frames, idle_gap = 0, 0.0
         idle_fps = IDLE_FPS_MAX if screen.gpu else 2
         identifying = False
         while True:
@@ -2037,10 +2068,9 @@ class App:
                 bg_key = None
                 if not on:
                     key = None
-                if time.monotonic() - sampled >= 1:   # the figures, once a second
-                    sampled = time.monotonic()
-                    parts = screen.idle_parts(self.live.sample(self.health.figures), self.version,
-                                              self.last_format, song)
+                # The figures are read in the background; a changed row is drawn again one a frame.
+                parts = screen.idle_parts(self.live.latest(self.health.figures), self.version,
+                                          self.last_format, song, redraw=1)
                 strip = None
                 if on:
                     strip = (dict(now, elapsed=self.elapsed(now, playing)), phrase, self.health.state, playing,
@@ -2056,6 +2086,13 @@ class App:
                     else:
                         idle_fps = min(IDLE_FPS_MAX, frame_rate(idle_work)) if screen.gpu else 2
                 clock.tick(idle_fps * (1.1 if screen.gpu else 1))
+                frame_at, gap = time.monotonic(), time.monotonic() - frame_at
+                if gap < 5:   # not the first frame back from another screen
+                    idle_frames, idle_gap = idle_frames + 1, max(idle_gap, gap)
+                if frame_at - idle_at >= 300:   # how evenly the logo's line moves, for tuning
+                    log.info("detailed screen: %.1f frames/s, longest gap %.0f ms", idle_frames / (frame_at - idle_at),
+                             idle_gap * 1000)
+                    idle_at, idle_frames, idle_gap = frame_at, 0, 0.0
 
 
 def pretty_format(audio):

@@ -5,6 +5,7 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import unittest
 
@@ -210,6 +211,26 @@ class Live(unittest.TestCase):
         now[0] += d.FRIEND_TTL
         self.assertEqual(live.friends(), [])
 
+
+    def test_figures_are_read_off_the_drawing_thread(self):
+        """latest(): the first call reads at once; after that a background thread keeps reading, so a
+        slow read (a process started) never holds up a frame."""
+        live = d.LiveStats(friends=lambda: set())
+        live.thread = object()   # don't look for friends
+        calls = []
+        real = live.sample
+        live.sample = lambda fig, friends=True: calls.append(threading.current_thread().name) or real(fig, False)
+        v = live.latest({"iface": ""})
+        self.assertIn("cpu", v)
+        self.assertEqual(calls, [threading.current_thread().name])
+        deadline = time.monotonic() + 3
+        while "figures" not in calls and time.monotonic() < deadline:
+            live.latest({"iface": ""})
+            time.sleep(0.1)
+        self.assertIn("figures", calls)   # read again, in the background
+        live.asked = -1e9                 # the screen stops asking: the reader ends
+        live.sampler.join(2.5)
+        self.assertFalse(live.sampler.is_alive())
 
 class LogoLine(unittest.TestCase):
     """The nothing-playing logo's line: the phrase's bits flow into the analogue part, which runs on."""
@@ -708,6 +729,19 @@ class Render(unittest.TestCase):
         parts = sc.idle_parts(v, "1.34.1", "24 / 96")
         sc.show_idle(parts, 3.0, (0, 0), sc.bits("joy"), d.logo_x(0), None)
         self.save("hint-levels")
+
+    def test_changed_rows_drawn_one_a_frame(self):
+        """With redraw=1 only one changed part is drawn per call; the rest catch up on later calls."""
+        sc = self.screen
+        v = {"cpu": 7.0, "temp": 48.0, "mem": 31.0, "iface": "eth0", "link": 1000, "services": {}}
+        sc.idle_parts(v, "1.34.1", "")
+        drawn = lambda ps: {n: id(img) for n, _, img in ps}
+        before = drawn(sc.idle_parts(v, "1.34.1", "", redraw=1))
+        v2 = dict(v, cpu=9.0, link=100)   # System and Network rows both change
+        first = drawn(sc.idle_parts(v2, "1.34.1", "", redraw=1))
+        self.assertEqual(sum(first[n] != before[n] for n in first), 1)
+        second = drawn(sc.idle_parts(v2, "1.34.1", "", redraw=1))
+        self.assertEqual(sum(second[n] != before[n] for n in second), 2)
 
     def test_logo_and_host_line_sweep(self):
         """The logo moves its whole width and more, and the host line stays under it, on the screen."""
