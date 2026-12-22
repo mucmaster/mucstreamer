@@ -670,6 +670,16 @@ class Remote(context: Context, private val store: StreamerStore) {
         }
     }
 
+    /** The streamer's favorites (GET /favorites), or after an edit ([what]: add, remove, move). {error} when it
+     *  refused the edit; null if unreachable, or too old to have them. */
+    suspend fun favorites(name: String, what: String? = null, body: JSONObject? = null): JSONObject? {
+        val o = online[name] ?: return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val (rc, text) = if (what == null) call(o, "GET", "/favorites") else call(o, "POST", "/favorites/$what", body.toString())
+            if (rc == 200 || what != null && rc >= 400) runCatching { JSONObject(text) }.getOrNull() else null
+        }
+    }
+
     /** Instant search in the streamer's index of a library; null if it has none for it. */
     suspend fun search(name: String, udn: String, q: String): JSONObject? {
         val o = online[name] ?: return null

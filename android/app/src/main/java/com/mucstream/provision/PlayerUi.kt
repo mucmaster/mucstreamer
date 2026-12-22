@@ -106,6 +106,9 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
             delay(5_000)
         }
     }
+    // Another phone or a browser may have changed the favorites meanwhile.
+    LaunchedEffect(music, active, tab) { if (active) music.favorites.load() }
+
     // Status once a second while the player is on screen.
     val polling = r.foreground && music.renderer != null
     LaunchedEffect(music, polling) {
@@ -184,13 +187,15 @@ internal class NowView(
     val art: String?, val title: String?, val subtitle: String, val quality: String?,
     val position: Int, val duration: Int, val playing: Boolean, val problem: String,
     val toggle: () -> Unit, val next: () -> Unit, val previous: () -> Unit, val seek: (Int) -> Unit,
+    val favorite: FavoriteAction? = null,
 )
 
+@Composable
 private fun musicView(m: Music): NowView {
     val e = m.current
     return NowView(e?.art, e?.title, listOfNotNull(e?.artist, e?.album).joinToString(" · "),
         quality(e?.res, m.output.takeIf { m.playing }), m.position, m.duration, m.playing, m.problem,
-        { m.toggle() }, { m.next() }, { m.previous() }, { m.seek(it) })
+        { m.toggle() }, { m.next() }, { m.previous() }, { m.seek(it) }, e?.let { m.favoriteAction(it) })
 }
 
 internal class MoveTarget(val name: String, val kind: MarkKind, val enabled: Boolean)
@@ -203,8 +208,11 @@ private fun NowPlaying(m: NowView, name: String, move: MoveView? = null, arrived
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 24.dp)) {
         Cover(m.art, move, arrived)
         Spacer(Modifier.height(22.dp))
-        Text(m.title ?: name, style = Body.copy(fontSize = 21.sp, fontWeight = FontWeight.SemiBold),
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(m.title ?: name, style = Body.copy(fontSize = 21.sp, fontWeight = FontWeight.SemiBold),
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            m.favorite?.let { Heart(it) }
+        }
         Spacer(Modifier.height(4.dp))
         Text(m.subtitle, style = Body.copy(color = Muted, fontSize = 14.sp),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -393,6 +401,9 @@ private class LibraryNav {
     /** Dropbox is open instead of a library. */
     var dropbox by mutableStateOf(false)
     val db = DropboxNav()
+    /** The favorites are open; an album opened from them goes back to them ([fromFavorites]). */
+    var favorites by mutableStateOf(false)
+    private var fromFavorites = false
     var server by mutableStateOf<MediaServer?>(null)
     val stack = mutableStateListOf<Entry>()
     var query by mutableStateOf("")
@@ -402,11 +413,32 @@ private class LibraryNav {
 
     /** Steps back; false when there's nothing left to go back from. */
     fun back(): Boolean = when {
+        fromFavorites && dropbox && db.stack.size <= 1 && db.query.isEmpty() && db.searched.isEmpty() -> {
+            dropbox = false; db.stack.clear(); fromFavorites = false; true
+        }
+        fromFavorites && !dropbox && stack.size <= 1 && searched.isEmpty() -> {
+            stack.clear(); query = ""; library = null; server = null; fromFavorites = false; true
+        }
         dropbox -> { if (!db.back()) dropbox = false; true }
         searched.isNotEmpty() -> { searched = ""; query = ""; true }
         stack.isNotEmpty() -> { stack.removeAt(stack.size - 1); true }
         library != null && !picked -> { library = null; server = null; true }
+        favorites -> { favorites = false; true }
         else -> false
+    }
+
+    /** Opens a favorite album in its own library, or in Dropbox when [lib] is null. */
+    fun open(f: Favorite, lib: LibraryRef?) {
+        fromFavorites = true
+        if (lib == null) {
+            db.query = ""; db.searched = ""
+            db.stack.clear(); db.stack.add(DbItem(f.entry.id.removePrefix(DbParse.ID), f.entry.title, true))
+            dropbox = true
+        } else {
+            query = ""; searched = ""
+            stack.clear(); stack.add(f.entry)
+            picked = false; library = lib
+        }
     }
 }
 
@@ -420,14 +452,25 @@ private fun Library(m: Music, db: Dropbox, nav: LibraryNav) {
     }
     when {
         nav.dropbox -> DropboxLibrary(m, db, nav.db)
-        lib == null -> Libraries(m, db, nav)
-        else -> Browser(m, nav)
+        lib != null -> Browser(m, nav)
+        nav.favorites -> FavoritesPage(m, db) { f, l -> nav.open(f, l) }
+        else -> Libraries(m, db, nav)
     }
 }
 
 @Composable
 private fun Libraries(m: Music, db: Dropbox, nav: LibraryNav) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        if (m.favorites.known) item {
+            Row(
+                Modifier.fillMaxWidth().clickable { nav.favorites = true }.padding(vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Favorites", style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+                Chevron()
+            }
+            Divider()
+        }
         itemsIndexed(m.libraries) { i, lib ->
             if (i > 0) Divider()
             Row(
@@ -565,7 +608,7 @@ private fun ContainerList(m: Music, server: MediaServer, here: Entry?, onOpen: (
     val isAlbum = here != null && tracks.isNotEmpty() && tracks.size == items.size &&
         (here.isAlbum || tracks.mapNotNull { it.album }.distinct().size <= 1)
     LazyColumn(Modifier.fillMaxSize(), state = list) {
-        if (isAlbum) item { AlbumHeader(m, here!!, tracks) }
+        if (isAlbum) item { AlbumHeader(m, server, here!!, tracks) }
         // A Qobuz artist: upmpdcli lists its Similar Artists link above the albums, where it reads as their heading.
         val artist = artistPage(items)
         if (artist != null) item { Heading("ALBUMS") }
@@ -587,15 +630,16 @@ internal fun NearEnd(list: LazyListState, size: Int, load: suspend () -> Unit) {
 }
 
 @Composable
-private fun AlbumHeader(m: Music, album: Entry, tracks: List<Entry>) {
+private fun AlbumHeader(m: Music, server: MediaServer, album: Entry, tracks: List<Entry>) {
     val art = album.art ?: tracks.firstNotNullOfOrNull { it.art }
+    val artist = album.artist ?: tracks.firstNotNullOfOrNull { it.artist }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Art(art, Modifier.size(132.dp).border(1.dp, Line, Shape), Shape, px = 512)
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(album.title, style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold), maxLines = 3, overflow = TextOverflow.Ellipsis)
-                (album.artist ?: tracks.firstNotNullOfOrNull { it.artist })?.let {
+                artist?.let {
                     Spacer(Modifier.height(4.dp))
                     Text(it, style = Body.copy(color = Muted, fontSize = 14.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -610,6 +654,7 @@ private fun AlbumHeader(m: Music, album: Entry, tracks: List<Entry>) {
             Pill("PLAY", filled = true) { m.playNow(tracks) }
             Pill("NEXT") { m.playNext(tracks) }
             Pill("QUEUE") { m.addToQueue(tracks) }
+            Heart(m, album.copy(art = art, artist = artist), server.device.udn)
         }
     }
 }
@@ -651,7 +696,8 @@ private fun ContainerRow(m: Music, server: MediaServer, e: Entry, scope: kotlinx
         Actions(menu, { menu = false },
             play = { scope.launch { m.playNow(m.tracksUnder(server, e)) } },
             next = { scope.launch { m.playNext(m.tracksUnder(server, e)) } },
-            queue = { scope.launch { m.addToQueue(m.tracksUnder(server, e)) } })
+            queue = { scope.launch { m.addToQueue(m.tracksUnder(server, e)) } },
+            favorite = if (e.isAlbum) m.favoriteAction(e, server.device.udn) { it.copy(art = m.artFor(server, it)) } else null)
     }
 }
 
@@ -683,15 +729,18 @@ private fun TrackRow(m: Music, e: Entry, numbered: Boolean, onPlay: () -> Unit) 
             }
             e.seconds?.let { Text(clock(it), style = Body.copy(fontFamily = Mono, color = Muted, fontSize = 12.sp)) }
         }
-        Actions(menu, { menu = false }, play = onPlay, next = { m.playNext(listOf(e)) }, queue = { m.addToQueue(listOf(e)) })
+        Actions(menu, { menu = false }, play = onPlay, next = { m.playNext(listOf(e)) }, queue = { m.addToQueue(listOf(e)) },
+            favorite = m.favoriteAction(e))
     }
 }
 
 @Composable
-internal fun Actions(open: Boolean, dismiss: () -> Unit, play: () -> Unit, next: () -> Unit, queue: () -> Unit) {
+internal fun Actions(open: Boolean, dismiss: () -> Unit, play: () -> Unit, next: () -> Unit, queue: () -> Unit,
+                     favorite: FavoriteAction? = null) {
     DropdownMenu(expanded = open, onDismissRequest = dismiss, containerColor = MenuGround, shape = Shape,
         border = androidx.compose.foundation.BorderStroke(1.dp, Brass), shadowElevation = 12.dp) {
-        listOf("Play" to play, "Play next" to next, "Add to queue" to queue).forEach { (label, action) ->
+        listOfNotNull("Play" to play, "Play next" to next, "Add to queue" to queue,
+            favorite?.let { (if (it.on) "Remove from favorites" else "Add to favorites") to it.toggle }).forEach { (label, action) ->
             DropdownMenuItem(text = { Text(label, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) }, onClick = { dismiss(); action() })
         }
     }
@@ -793,7 +842,7 @@ private fun Queue(m: Music) {
 
 // ------------------------------------------------------------------ icons
 
-internal enum class Icon { Play, Pause, Next, Previous, Search, Close }
+internal enum class Icon { Play, Pause, Next, Previous, Search, Close, Heart, HeartFull, Drag }
 
 @Composable
 internal fun Glyph(icon: Icon, label: String, onClick: () -> Unit) {
@@ -825,6 +874,23 @@ internal fun IconCanvas(icon: Icon, color: Color, size: androidx.compose.ui.unit
                 val s = 1.6.dp.toPx()
                 drawCircle(color, w * .34f, Offset(w * .42f, h * .42f), style = Stroke(s))
                 drawLine(color, Offset(w * .67f, h * .67f), Offset(w * .95f, h * .95f), s, StrokeCap.Round)
+            }
+            Icon.Heart, Icon.HeartFull -> {
+                val p = Path().apply {
+                    moveTo(w * .5f, h * .92f)
+                    cubicTo(w * .18f, h * .66f, w * .04f, h * .5f, w * .04f, h * .32f)
+                    cubicTo(w * .04f, h * .06f, w * .38f, h * .0f, w * .5f, h * .25f)
+                    cubicTo(w * .62f, h * .0f, w * .96f, h * .06f, w * .96f, h * .32f)
+                    cubicTo(w * .96f, h * .5f, w * .82f, h * .66f, w * .5f, h * .92f)
+                    close()
+                }
+                if (icon == Icon.HeartFull) drawPath(p, color)
+                else drawPath(p, color, style = Stroke(1.6.dp.toPx(), join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            Icon.Drag -> {
+                val s = 1.6.dp.toPx()
+                drawLine(color, Offset(0f, h * .34f), Offset(w, h * .34f), s, StrokeCap.Round)
+                drawLine(color, Offset(0f, h * .66f), Offset(w, h * .66f), s, StrokeCap.Round)
             }
             Icon.Close -> {
                 val s = 1.6.dp.toPx()

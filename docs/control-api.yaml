@@ -218,6 +218,54 @@ paths:
               schema: {type: object, properties: {to: {type: string}, tracks: {type: integer}}}
         "404": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
+  /favorites:
+    get:
+      tags: [player]
+      summary: This streamer's favorite albums and tracks, in order
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+  /favorites/add:
+    post:
+      tags: [player]
+      summary: Add an album or track, at the top of its kind
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entry]
+              properties:
+                entry: {type: object, description: the album or track as /search returns it}
+                udn: {type: string, description: its library; needed for an album}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites/move:
+    post:
+      tags: [player]
+      summary: Move a favorite to just above another of its kind, or to the end
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fav], properties: {fav: {type: string}, before: {type: [string, "null"]}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+  /favorites/remove:
+    post:
+      tags: [player]
+      summary: Take a favorite out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fav], properties: {fav: {type: string}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
   /music:
     get:
       tags: [library, assistant]
@@ -439,7 +487,32 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Player"}
+    Favorites:
+      description: The whole list
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              added: {type: string, description: "/favorites/add only: the id it has in the list"}
+              favorites:
+                type: array
+                items: {$ref: "#/components/schemas/Favorite"}
   schemas:
+    Favorite:
+      type: object
+      description: An album or track, with the fields of a /search entry
+      properties:
+        fav: {type: string, description: its id in the list}
+        kind: {type: string, enum: [album, track]}
+        source: {type: string, enum: [library, qobuz, dropbox]}
+        udn: {type: string, description: "the library it is in, empty for Dropbox"}
+        available: {type: boolean, description: false while its library is off the network or no longer has it}
+        id: {type: string}
+        title: {type: string}
+        artist: {type: string}
+        album: {type: string}
+        art: {type: string}
     Track:
       type: object
       properties:
