@@ -78,6 +78,16 @@ don't have to: these endpoints do that work on the streamer and answer in plain 
 | `GET /player/streamers` | the other streamers' players on the network |
 | `POST /player/move {"to"}` | moves the whole queue, from the same second, to the streamer named `to`, as the app's swipe does; the receiver's queue is replaced and this streamer stops |
 
+The streamer's favorites, for a paired phone (not an assistant). Every answer is the whole list, in order:
+`{"favorites": [{fav, kind, source, udn, available, ...}]}`, each with the fields of a `/search` entry.
+
+| Endpoint | |
+|---|---|
+| `GET /favorites` | the list. `kind`: `album` or `track`; `source`: `library`, `qobuz` or `dropbox`; `available`: false while its library is off the network or no longer has it |
+| `POST /favorites/add {"entry", "udn"?}` | adds an album or track, given as `/search` or a UPnP browse shows it, at the top of its kind; `added` is its id. `udn`: its library (needed for an album) |
+| `POST /favorites/move {"fav", "before"?}` | puts it just above another of its kind, or at the end |
+| `POST /favorites/remove {"fav"}` | takes it out |
+
 Example with curl, after pairing (`cert.pem`, `key.pem`, `ca.pem` from `/pair`):
 
 ```sh

@@ -449,7 +449,7 @@ def _browse(url, oid, flag, start, count):
 
 def view(e, art=None):
     """A library entry as the web player shows it."""
-    out = {"id": e.get("id", ""), "container": bool(e.get("container"))} | (plain(e) or {})
+    out = {"id": e.get("id", ""), "container": bool(e.get("container"))} | (plain(e, uri=True) or {})
     c = e.get("class") or ""
     out["kind"] = ("album" if "musicAlbum" in c else "artist" if "person" in c else "folder") if out["container"] \
         else "track"

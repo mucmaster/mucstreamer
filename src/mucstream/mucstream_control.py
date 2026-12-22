@@ -72,6 +72,12 @@ Endpoints (JSON):
                     -> {matched, queued, player}: finds it in the library index and plays it
     GET  /player/streamers -> [{name, location}]: the other streamers' players
     POST /player/move {"to": name} -> {to, tracks}: moves the queue and place there
+    GET  /favorites -> {favorites: [{fav, kind: album|track, source, udn, available, ...entry}]}: this
+                       streamer's favorite albums and tracks, in order (mucstream_favorites.py)
+    POST /favorites/add {"entry": an entry as in /search, "udn"?: its library} -> the same, and
+                       "added": its id (the one it has, if it is there already)
+    POST /favorites/remove {"fav"} -> the same
+    POST /favorites/move {"fav", "before"?: fav} -> the same: to just above another, or the end
     (mucstream_player.py; docs/developer-guide.md describes all of these for other developers)
 """
 import base64
@@ -96,6 +102,7 @@ import mucstream_admin
 import mucstream_browsers as browsers
 import mucstream_buildinfo
 import mucstream_ca as ca
+import mucstream_favorites as favorites
 import mucstream_identify
 import mucstream_mdnsname
 import mucstream_music
@@ -381,6 +388,8 @@ class Handler(BaseHTTPRequestHandler):
             })
         if path == "/player" or path.startswith("/player/"):
             return self.player(route, body)
+        if path == "/favorites" or path.startswith("/favorites/"):
+            return self.favorites(route, body)
         if route == ("GET", "/output"):
             return self.reply(200, mucstream_music.card_output())
         if route == ("GET", "/qobuz"):
@@ -519,6 +528,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, ops.op_library_remove({"location": body.get("location", "")}))
         except mucstream_admin.Failure as e:
             return self.reply(400, {"error": str(e)})
+        return self.reply(404)
+
+    def favorites(self, route, body):
+        """This streamer's favorite albums and tracks: mucstream_favorites.py."""
+        try:
+            if route == ("GET", "/favorites"):
+                return self.reply(200, favorites.listing())
+            if route == ("POST", "/favorites/add"):
+                return self.reply(200, favorites.add(body.get("entry"), str(body.get("udn") or "")))
+            if route == ("POST", "/favorites/remove"):
+                return self.reply(200, favorites.remove(body.get("fav")))
+            if route == ("POST", "/favorites/move"):
+                return self.reply(200, favorites.move(body.get("fav"), body.get("before")))
+        except player.PlayerError as e:
+            return self.reply(e.status, {"error": str(e)})
+        except OSError as e:
+            log.warning("favorites: %s", e)
+            return self.reply(500, {"error": "couldn't save the favorites"})
         return self.reply(404)
 
     def player(self, route, body):

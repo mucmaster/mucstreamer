@@ -58,6 +58,8 @@ class Music(private val remote: Remote, val streamer: String) {
     private var token = -1L
     private val known = HashMap<Long, QueueEntry>()
     private val servers = HashMap<String, MediaServer>()
+    /** This streamer's favorite albums and tracks. */
+    val favorites = Favorites(remote, streamer, scope)
 
     val playing: Boolean get() = state == "Playing" || state == "Buffering"
 
@@ -212,13 +214,19 @@ class Music(private val remote: Remote, val streamer: String) {
         val list = tracks.filter { it.isAudio }.take(MAX_INSERT)
         if (list.isEmpty()) return@act
         val first = start.coerceIn(0, list.size - 1)
+        val chosen = prepare(list[first])   // before the queue goes: if it can't be had, nothing changes
         oh.deleteAll()
-        val startId = oh.insert(0L, prepare(list[first]))
+        val startId = oh.insert(0L, chosen)
         oh.seekId(startId)
         var after = startId
-        for (e in list.subList(first + 1, list.size)) after = oh.insert(after, prepare(e))
+        // One file missing from Dropbox doesn't keep the rest out.
+        fun add(e: Entry) {
+            val ready = try { prepare(e) } catch (_: DropboxException) { return }
+            after = oh.insert(after, ready)
+        }
+        list.subList(first + 1, list.size).forEach(::add)
         after = 0L
-        for (e in list.subList(0, first)) after = oh.insert(after, prepare(e))
+        list.subList(0, first).forEach(::add)
     }
 
     /** Inserts after the current track. [prepare] gives a track its link (Dropbox) just before it goes in. */
@@ -321,6 +329,23 @@ class Music(private val remote: Remote, val streamer: String) {
         const val RECENT_MS = 2 * 60_000L
     }
 }
+
+/** The other way round: an entry as the streamer reads it (POST /favorites/add). */
+fun entryToJson(e: Entry): JSONObject = JSONObject().put("id", e.id).put("parentId", e.parentId).put("title", e.title)
+    .put("class", e.upnpClass).put("container", e.container).apply {
+        e.artist?.let { put("artist", it) }
+        e.album?.let { put("album", it) }
+        e.art?.let { put("art", it) }
+        e.track?.let { put("track", it) }
+        e.res?.let { r ->
+            put("res", JSONObject().put("url", r.url).put("protocolInfo", r.protocolInfo).apply {
+                r.duration?.let { put("duration", it) }
+                r.sampleRate?.let { put("sampleRate", it) }
+                r.bitsPerSample?.let { put("bitsPerSample", it) }
+                r.bitrate?.let { put("bitrate", it) }
+            })
+        }
+    }
 
 /** An entry as the streamer's index sends it (see mucstream_music.didl_entries). */
 fun entryFromJson(o: JSONObject): Entry {

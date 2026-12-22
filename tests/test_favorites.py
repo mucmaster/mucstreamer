@@ -1,0 +1,212 @@
+"""This streamer's favorites (mucstream_favorites): adding from a NAS, Qobuz and Dropbox, order, removal,
+the saved file, finding entries again after a NAS rebuild, and the web player's ops. No network."""
+import json
+import os
+import stat
+import sys
+import tempfile
+import unittest
+
+SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.path.insert(0, os.path.join(SRC, "src", "mucstream"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mucstream_admin as admin  # noqa: E402
+import mucstream_favorites as favorites  # noqa: E402
+import mucstream_music as music  # noqa: E402
+import mucstream_player as player  # noqa: E402
+from test_player import FakeIndex, FakeRenderer, track  # noqa: E402
+
+NAS = {"name": "nascent", "location": "http://nas:8200/rootDesc.xml", "udn": "uuid:nas", "local": False}
+QOBUZ = {"name": "Qobuz", "location": "http://172.16.20.70:49152/desc.xml", "udn": "uuid:qobuz", "local": True}
+
+
+def album(oid, title, artist):
+    return {"id": oid, "parentId": "1$7", "title": title, "artist": artist, "container": True,
+            "class": "object.container.album.musicAlbum"}
+
+
+SO_WHAT = track("So What", "Miles Davis", "Kind of Blue", 1, "http://nas:8200/MediaItems/1.flac")
+NAIMA = track("Naima", "John Coltrane", "Giant Steps", 6, "http://nas:8200/MediaItems/2.flac")
+KOB = album("1$7$1", "Kind of Blue", "Miles Davis")
+QTRACK = track("Roygbiv", "Boards of Canada", "Music Has the Right", 9,
+               "http://10.0.0.9:9090/qobuz/track/version/1/trackId/77")
+DTRACK = {"id": "dropbox:/Live/Set.flac", "parentId": "dropbox:/Live", "title": "Set", "container": False,
+          "class": "object.item.audioItem.musicTrack", "art": "https://dl.dropboxusercontent.com/cover",
+          "res": {"url": "https://uc1.dl.dropboxusercontent.com/x", "protocolInfo": "http-get:*:audio/flac:*"}}
+
+
+class Favorites(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.saved = music.music, dict(music.INDEXER.indexes), player.local, player.state, favorites.FILE
+        self.libs = [NAS, QOBUZ]
+        music.music = lambda fresh=False: {"renderer": None, "libraries": self.libs}
+        music.INDEXER.indexes.clear()
+        self.r = FakeRenderer()
+        player.local = lambda: self.r
+        player.state = lambda r=None: {"name": "quintet"}
+        favorites.FILE = os.path.join(self.dir.name, "favorites.json")
+        self.reload()
+
+    def tearDown(self):
+        music.music, indexes, player.local, player.state, favorites.FILE = self.saved
+        music.INDEXER.indexes.clear()
+        music.INDEXER.indexes.update(indexes)
+        self.reload()
+        self.dir.cleanup()
+
+    def reload(self):
+        favorites._items, favorites._view = None, (0.0, None)
+
+    def titles(self, kind="track"):
+        return [f["title"] for f in favorites.listing()["favorites"] if f["kind"] == kind]
+
+    def fav(self, title):
+        return next(f["fav"] for f in favorites.listing()["favorites"] if f["title"] == title)
+
+    # --- the list
+    def test_any_source_newest_first_and_saved(self):
+        favorites.add(KOB, "uuid:nas")
+        for t in (SO_WHAT, QTRACK, DTRACK):
+            favorites.add(t)
+        self.reload()   # as after a restart
+        self.assertEqual(self.titles(), ["Set", "Roygbiv", "So What"])
+        self.assertEqual(self.titles("album"), ["Kind of Blue"])
+        by = {f["title"]: f for f in favorites.listing()["favorites"]}
+        self.assertEqual({t: f["source"] for t, f in by.items()},
+                         {"Set": "dropbox", "Roygbiv": "qobuz", "So What": "library", "Kind of Blue": "library"})
+        self.assertEqual(by["So What"]["udn"], "uuid:nas")
+        self.assertEqual(stat.S_IMODE(os.stat(favorites.FILE).st_mode), 0o600)
+
+    def test_no_dropbox_link_is_kept(self):
+        favorites.add(DTRACK)
+        self.assertNotIn("dropboxusercontent", open(favorites.FILE).read())
+
+    def test_twice_is_once(self):
+        first = favorites.add(QTRACK)["added"]
+        moved = dict(QTRACK, res=dict(QTRACK["res"], url=QTRACK["res"]["url"].replace("10.0.0.9", "10.0.0.8")))
+        self.assertEqual(favorites.add(moved)["added"], first)
+        favorites.add(KOB, "uuid:nas")
+        favorites.add(dict(KOB, id="1$6$3$1"), "uuid:nas")   # the same album under its artist
+        self.assertEqual(len(favorites.listing()["favorites"]), 2)
+
+    def test_move_and_remove(self):
+        for t in (SO_WHAT, NAIMA, QTRACK):
+            favorites.add(t)
+        favorites.add(KOB, "uuid:nas")
+        self.assertEqual(self.titles(), ["Roygbiv", "Naima", "So What"])
+        favorites.move(self.fav("So What"), self.fav("Roygbiv"))
+        self.assertEqual(self.titles(), ["So What", "Roygbiv", "Naima"])
+        favorites.move(self.fav("So What"), None)
+        self.assertEqual(self.titles(), ["Roygbiv", "Naima", "So What"])
+        with self.assertRaises(player.PlayerError):
+            favorites.move(self.fav("So What"), self.fav("Kind of Blue"))
+        self.assertEqual(self.titles(), ["Roygbiv", "Naima", "So What"])
+        favorites.remove(self.fav("Naima"))
+        self.reload()
+        self.assertEqual(self.titles(), ["Roygbiv", "So What"])
+        with self.assertRaises(player.PlayerError) as c:
+            favorites.remove("gone")
+        self.assertEqual(c.exception.status, 404)
+
+    def test_refuses_what_it_cannot_play(self):
+        for bad in (None, {}, dict(SO_WHAT, title=""), dict(SO_WHAT, res={"url": "file:///etc/shadow"}), dict(KOB, id="")):
+            with self.assertRaises(player.PlayerError):
+                favorites.add(bad, "uuid:nas")
+        self.assertFalse(os.path.exists(favorites.FILE))
+
+    def test_unreadable_file_is_set_aside(self):
+        with open(favorites.FILE, "w") as f:
+            f.write("{oops")
+        self.assertEqual(favorites.listing()["favorites"], [])
+        self.assertTrue(os.path.exists(favorites.FILE + ".bad"))
+
+    # --- kept up to date
+    def test_qobuz_follows_this_streamer(self):
+        favorites.add(QTRACK)
+        f = favorites.listing()["favorites"][0]
+        self.assertEqual(f["res"]["url"], "http://172.16.20.70:9090/qobuz/track/version/1/trackId/77")
+        self.libs = [NAS]
+        self.reload()
+        self.assertFalse(favorites.listing()["favorites"][0]["available"])
+
+    def test_nas_rebuild_gives_new_ids(self):
+        favorites.add(SO_WHAT)
+        favorites.add(NAIMA)
+        favorites.add(KOB, "uuid:nas")
+        # New ids; the old ones now belong to other music, and Naima is gone.
+        moved = dict(SO_WHAT, id="n9", res=dict(SO_WHAT["res"], url="http://nas:8200/MediaItems/9.flac"))
+        other = track("Other", "X", "Y", 1, "http://nas:8200/MediaItems/1.flac")
+        music.INDEXER.indexes["uuid:nas"] = FakeIndex(
+            [other, moved], [album("1$7$1", "Other", "X"), album("1$7$5", "Kind of Blue", "Miles Davis")], [])
+        self.reload()
+        by = {f["title"]: f for f in favorites.listing()["favorites"]}
+        self.assertEqual(by["So What"]["res"]["url"], "http://nas:8200/MediaItems/9.flac")
+        self.assertEqual(by["Kind of Blue"]["id"], "1$7$5")
+        self.assertFalse(by["Naima"]["available"])
+        self.assertTrue(by["So What"]["available"])
+
+    def test_nas_off(self):
+        favorites.add(SO_WHAT)
+        self.libs = [QOBUZ]
+        self.reload()
+        self.assertFalse(favorites.listing()["favorites"][0]["available"])
+        with self.assertRaises(player.PlayerError):
+            favorites.play(self.fav("So What"))
+
+    # --- playing
+    def test_a_track_plays_the_favorites_from_it(self):
+        for t in (DTRACK, SO_WHAT, NAIMA, QTRACK):
+            favorites.add(t)
+        favorites.play(self.fav("Naima"))
+        self.assertEqual(self.r.titles(), ["Roygbiv", "Naima", "So What"])   # Dropbox plays from a phone
+        self.assertEqual(dict(self.r.queue)[self.r.current]["title"], "Naima")
+        favorites.play(self.fav("Naima"), "end")
+        self.assertEqual(self.r.titles()[-1], "Naima")
+        with self.assertRaises(player.PlayerError):
+            favorites.play(self.fav("Set"))
+
+    # --- the web player
+    def test_web_ops(self):
+        ops = admin.Ops(None)
+        row = player.view(SO_WHAT)
+        r = ops.op_favorites_add({"udn": "uuid:nas", "item": row})
+        saved = r["favorites"][0]
+        self.assertEqual((saved["title"], saved["res"]["url"], saved["res"]["sampleRate"], saved["res"]["protocolInfo"]),
+                         ("So What", SO_WHAT["res"]["url"], 44100, "http-get:*:audio/flac:*"))
+        self.assertEqual(favorites.mark("uuid:nas", [row, player.view(NAIMA)])[0]["fav"], r["added"])
+        self.assertNotIn("fav", favorites.mark("uuid:nas", [player.view(NAIMA)])[0])
+        for bad in (dict(row, uri="http://192.168.1.1/admin"), dict(row, kind="artist"), None):
+            with self.assertRaises(admin.Failure):
+                ops.op_favorites_add({"udn": "uuid:nas", "item": bad})
+        with self.assertRaises(admin.Failure):
+            ops.op_favorites_add({"udn": "uuid:elsewhere", "item": row})
+        self.assertEqual(ops.op_favorites_remove({"fav": r["added"]})["favorites"], [])
+
+    def test_the_playing_track(self):
+        self.r.queue, self.r.current = [(5, QTRACK), (6, DTRACK)], 5
+        ops = admin.Ops(None)
+        player.state = lambda r=None: {"track": player.plain(self.r.track(), uri=True)}
+        self.assertNotIn("fav", ops.op_player({}))
+        self.assertEqual(ops.op_favorites_add({"playing": True})["added"], ops.op_player({})["fav"])
+        self.r.current = 6
+        self.assertNotIn("fav", ops.op_player({}))
+        self.assertEqual(ops.op_favorites_add({"playing": True})["added"], ops.op_player({})["fav"])
+
+    def test_web_routes_exist(self):
+        import mucstream_web as web
+        for path in ("add", "remove", "move", "play"):
+            self.assertTrue(hasattr(admin.Ops, "op_" + web.API_OPS[("POST", "/api/favorites/" + path)].replace(".", "_")))
+        self.assertEqual(web.API_OPS[("GET", "/api/favorites")], "favorites")
+
+    def test_not_for_assistants(self):
+        import mucstream_control as control
+        self.assertFalse([r for r in control.ASSISTANT_ROUTES if r[1].startswith("/favorites")])
+
+    def test_file_is_plain_json(self):
+        favorites.add(SO_WHAT)
+        self.assertEqual(json.load(open(favorites.FILE))["format"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

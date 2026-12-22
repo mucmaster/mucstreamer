@@ -175,12 +175,13 @@ private fun FolderHeader(m: Music, db: Dropbox, folder: DbItem, art: String?, tr
             Pill("PLAY", filled = true) { m.playNow(tracks, 0, db::prepare) }
             Pill("NEXT") { m.playNext(tracks, db::prepare) }
             Pill("QUEUE") { m.addToQueue(tracks, db::prepare) }
+            Heart(m, DbParse.album(folder))
         }
     }
 }
 
 /** Every track under a folder, sub-folders included, in path order. */
-private suspend fun tracksUnder(db: Dropbox, folder: DbItem): List<Entry> =
+internal suspend fun tracksUnder(db: Dropbox, folder: DbItem): List<Entry> =
     db.list(folder.path, recursive = true)
         .filter { !it.folder && DbParse.isAudio(it.name) }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.path })
@@ -205,7 +206,8 @@ private fun FolderRow(m: Music, db: Dropbox, f: DbItem, onOpen: () -> Unit) {
         Actions(menu, { menu = false },
             play = { scope.launch { runCatching { m.playNow(tracksUnder(db, f), 0, db::prepare) } } },
             next = { scope.launch { runCatching { m.playNext(tracksUnder(db, f), db::prepare) } } },
-            queue = { scope.launch { runCatching { m.addToQueue(tracksUnder(db, f), db::prepare) } } })
+            queue = { scope.launch { runCatching { m.addToQueue(tracksUnder(db, f), db::prepare) } } },
+            favorite = m.favoriteAction(DbParse.album(f)))
     }
 }
 
@@ -229,7 +231,8 @@ private fun FileRow(m: Music, db: Dropbox, e: Entry, f: DbItem, where: String? =
             Text(DbParse.ext(f.name).uppercase(), style = Body.copy(fontFamily = Mono, color = Muted, fontSize = 11.sp))
         }
         Actions(menu, { menu = false }, play = onPlay,
-            next = { m.playNext(listOf(e), db::prepare) }, queue = { m.addToQueue(listOf(e), db::prepare) })
+            next = { m.playNext(listOf(e), db::prepare) }, queue = { m.addToQueue(listOf(e), db::prepare) },
+            favorite = m.favoriteAction(e))
     }
 }
 

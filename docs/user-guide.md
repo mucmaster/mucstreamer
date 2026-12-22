@@ -258,15 +258,30 @@ that isn't signed in is greyed out. Not offered while another app is playing on 
 
 <p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
 
-Media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
+**Favorites** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
 
 - Tap a folder to open it, a track to play it and the tracks after it.
 - An album has **PLAY**, **NEXT** (after the current track) and **QUEUE** (at the end).
-- Long-press a track or folder for **Play**, **Play next**, **Add to queue**.
+- Long-press a track or folder for **Play**, **Play next**, **Add to queue**; a track or album also has
+  **Add to favorites**.
 - Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS.
 
 A NAS on another network doesn't answer discovery; add it once in the web settings (**Library › Add**)
 or with `sudo mucstream-library add <address>` on the streamer.
+
+### Favorites
+
+Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS, Qobuz and Dropbox
+alike. Every phone and browser signed in to that streamer sees and edits the same lists.
+
+- Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
+  track or album › **Add to favorites**. The heart fills; tap it again to take it out. New ones go to the top.
+- Tap an album to open it, a track to play the favorite tracks from there on.
+- **EDIT**: drag the handle on the left to move one within its list; **×** takes it out. **DONE** when finished.
+- Grey: it can't play now. Its library is off the network or no longer has it, or it is in a Dropbox this
+  phone isn't signed in to. A Dropbox favorite keeps only the file's name and place, never a link or the
+  sign-in; its name shows to everyone who uses that streamer.
+- Up to 500 albums and 500 tracks. A factory reset deletes them.
 
 ### Qobuz (browse)
 
@@ -356,7 +371,10 @@ Click a queued track to play it, **×** to take it out, **Clear** (twice) to emp
 your libraries (the NAS, and Qobuz through the streamer); open folders down to an album. **Play**, **Next**
 and **Queue** at the top of an album play it now, after the current track, or at the end. Click a track to
 play the album from there, or **⋯** for Play next or Add to queue. The search box finds albums, artists and
-tracks on the NAS (not Qobuz yet). The streamer fetches lists and covers for the page, and plays from the NAS
+tracks on the NAS (not Qobuz yet). **Music › Favorites** has the streamer's favorites, the same list as in the
+app: the heart on Player, beside an album's buttons or under a track's **⋯** adds or removes; **Edit** shows a
+handle to drag each by and **×** to take it out. Dropbox favorites are grey here: they play from the app.
+The streamer fetches lists and covers for the page, and plays from the NAS
 itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
 and controls on a phone's lock screen.
 

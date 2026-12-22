@@ -11,6 +11,8 @@ const ICONS = {
   next: "M16 6h2v12h-2zM6 18l8.5-6L6 6z",
   more: "M5 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z",
   close: "M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z",
+  heart: "M12 20.3 10.7 19.1C6 14.9 3 12.2 3 8.8 3 6.1 5.1 4 7.8 4c1.6 0 3.1.7 4.2 1.9C13.1 4.7 14.6 4 16.2 4 18.9 4 21 6.1 21 8.8c0 3.4-3 6.1-7.7 10.3z",
+  drag: "M4 8h16v1.6H4zM4 14.4h16V16H4z",
   back: "M15.4 5 8.4 12l7 7 1.4-1.4L11.2 12l5.6-5.6z",
 };
 function icon(name) {
@@ -72,6 +74,31 @@ function cover(art, uri, cls) {
 /** Briefly marks a button as done. */
 function flash(b) { b.classList.add("done"); setTimeout(() => b.classList.remove("done"), 900); }
 
+/** A heart: filled once the album or track is in the streamer's favorites. [fav]: its id there, or null;
+ *  [add]: what to send to /api/favorites/add; [changed](fav) after a click has worked. */
+function heart(fav, add, e, changed) {
+  const b = iconButton("heart", "", null, "icon heart");
+  const show = (f) => {
+    fav = f || null;
+    b.classList.toggle("on", !!fav);
+    b.setAttribute("aria-pressed", String(!!fav));
+    const label = fav ? "Remove from favorites" : "Add to favorites";
+    b.setAttribute("aria-label", label);
+    b.title = label;
+  };
+  b.show = show;
+  b.addEventListener("click", busy(b, async () => {
+    e.textContent = "";
+    try {
+      const r = fav ? await api("/api/favorites/remove", {fav}) : await api("/api/favorites/add", add());
+      show(fav ? null : r.added);
+      if (changed) changed(fav);
+    } catch (x) { fail(e, x); }
+  }));
+  show(fav);
+  return b;
+}
+
 async function playItem(udn, id, mode, start, btn, box) {
   if (box) box.textContent = "";
   try {
@@ -95,6 +122,7 @@ pages.player = async () => {
     e.textContent = "";
     try { show(await api("/api/player", {action, ...extra})); } catch (x) { fail(e, x); }
   };
+  const like = heart(null, () => ({playing: true}), e);
   const transport = el("div", {class: "np-transport"},
     iconButton("previous", "Previous", control("previous")), toggle, iconButton("next", "Next", control("next")));
   toggle.addEventListener("click", () => control(state && state.state === "Playing" ? "pause" : "play")());
@@ -104,7 +132,7 @@ pages.player = async () => {
   const queueBox = el("div", {}, h2("Queue"), qhead, qlist);
 
   page("", el("div", {class: "np"}, art,
-    el("div", {class: "np-side"}, title, sub, qual,
+    el("div", {class: "np-side"}, el("div", {class: "np-head"}, title, like), sub, qual,
       el("div", {class: "np-progress"}, bar, el("div", {class: "np-times"}, at, len)), transport, e)), queueBox);
 
   let state = null, base = 0, baseAt = 0, dragging = false, artKey = null, trackKey = null, queueAt = 0;
@@ -129,6 +157,8 @@ pages.player = async () => {
     title.textContent = t.title || (other ? "Another app is playing" : s.queue ? "" : "Nothing playing");
     sub.textContent = [t.artist, t.album].filter(Boolean).join(" · ");
     qual.textContent = quality(t, s.state === "Playing" ? s.output : null);
+    like.hidden = !t.uri;
+    if (!like.disabled) like.show(s.fav);
     const key = (t.art || "") + "|" + (t.uri || "");
     if (key !== artKey) { artKey = key; art.replaceChildren(cover(t.art, t.uri, "np-art")); }
     bar.max = String(Math.max(1, s.duration || 0));
@@ -197,6 +227,7 @@ let musicSeq = 0;
 
 pages.music = async (params) => {
   const mine = ++musicSeq;
+  if (params.get("fav")) return favorites(mine);
   const udn = params.get("u");
   if (!udn) return libraries(mine);
   return folder(mine, udn, params.get("id") || "0");
@@ -226,9 +257,10 @@ async function libraries(mine) {
   search.focus({preventScroll: true});
   const libs = (await api("/api/libraries")).libraries.filter((l) => !l.offline && l.udn);
   if (mine !== musicSeq) return;
-  box.replaceChildren(...libs.map((l) => el("a", {class: "row link", href: musicLink(l.udn)},
+  const favs = el("a", {class: "row link", href: "#music?fav=1"}, el("span", {class: "v"}, "Favorites"), el("span", {class: "end muted"}, "›"));
+  box.replaceChildren(favs, ...libs.map((l) => el("a", {class: "row link", href: musicLink(l.udn)},
     el("span", {class: "v"}, l.name), el("span", {class: "end muted"}, "›"))));
-  if (!libs.length) box.replaceChildren(row("Libraries", "None found"));
+  if (!libs.length) box.replaceChildren(favs, row("Libraries", "None found"));
 }
 
 function found(r, e) {
@@ -265,10 +297,109 @@ function trackRow(udn, t, {album, numbered, e}) {
     b.addEventListener("click", busy(b, () => run(b)));
     actions.append(b);
   }
+  actions.append(heart(t.fav, () => ({udn, item: t}), e, (fav) => { t.fav = fav; }));
   const go = () => album ? play(tap) : (actions.hidden = !actions.hidden);
   tap.addEventListener("click", go);
   tap.addEventListener("keydown", (ev) => { if (ev.key === "Enter") go(); });
   return el("div", {class: "trackwrap"}, tap, actions);
+}
+
+const oneAlbum = (ts) => ts.every((t) => t.album === ts[0].album);
+
+// ------------------------------------------------------------------ favorites
+/** This streamer's favorite albums and tracks. Edit shows a handle to drag each by, and × to take it out. */
+async function favorites(mine) {
+  const e = err();
+  const box = el("div");
+  const edit = el("button", {}, "Edit");
+  let list = [], editing = false;
+  page("", el("a", {class: "crumb", href: "#music"}, icon("back"), el("span", {}, "Music")),
+    el("div", {class: "favhead"}, el("h1", {}, "Favorites"), edit), e, box);
+  const show = (r) => { list = r.favorites; draw(); };
+  const change = async (path, body) => {
+    e.textContent = "";
+    try { show(await api("/api/favorites/" + path, body)); } catch (x) {
+      fail(e, x);
+      try { show(await api("/api/favorites")); } catch { /* the first error says it */ }
+    }
+  };
+  edit.addEventListener("click", () => { editing = !editing; edit.textContent = editing ? "Done" : "Edit"; draw(); });
+
+  const play = (f, mode, b) => async () => {
+    e.textContent = "";
+    try { await api("/api/favorites/play", {fav: f.fav, mode}); if (b) flash(b); } catch (x) { fail(e, x); }
+  };
+  function entry(f) {
+    const album = f.kind === "album";
+    // Dropbox plays only from a phone signed in to it.
+    const usable = f.available && f.source !== "dropbox";
+    const sub = [f.artist, album ? null : f.album].filter(Boolean).join(" · ") || (f.source === "dropbox" ? "Dropbox" : "");
+    const text = el("span", {class: "v"}, el("div", {class: "t"}, f.title), sub ? el("div", {class: "muted s"}, sub) : null);
+    const cls = "row track" + (usable ? "" : " off");
+    if (editing) {
+      const grip = el("span", {class: "grip", "aria-hidden": "true"}, icon("drag"));
+      const r = el("div", {class: cls + " editing"}, grip, cover(f.art, null, "thumb"), text,
+        el("span", {class: "end"}, iconButton("close", "Remove", () => change("remove", {fav: f.fav}), "icon small")));
+      r.dataset.fav = f.fav;
+      grip.addEventListener("pointerdown", (ev) => drag(ev, r, grip));
+      return r;
+    }
+    if (!usable) return el("div", {class: cls}, cover(f.art, null, "thumb"), text);
+    if (album) return el("a", {class: "row link", href: musicLink(f.udn, f.id)}, cover(f.art, null, "thumb"), text,
+      el("span", {class: "end muted"}, "›"));
+    const actions = el("div", {class: "actions", hidden: true});
+    for (const [label, mode] of [["Play", "replace"], ["Play next", "next"], ["Add to queue", "end"]]) {
+      const b = el("button", {}, label);
+      b.addEventListener("click", busy(b, play(f, mode, b)));
+      actions.append(b);
+    }
+    const len = seconds((f.res || {}).duration);
+    const tap = el("div", {class: cls, role: "button", tabindex: 0}, cover(f.art, null, "thumb"), text,
+      el("span", {class: "end"}, el("span", {class: "mono muted"}, len ? clock(len) : ""),
+        iconButton("more", "More", (ev) => { ev.stopPropagation(); actions.hidden = !actions.hidden; }, "icon small")));
+    const go = play(f, "replace");
+    tap.addEventListener("click", go);
+    tap.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target === tap) go(); });
+    return el("div", {class: "trackwrap"}, tap, actions);
+  }
+  /** Moves a row with the pointer (mouse or finger) within its own list; saved when let go. */
+  function drag(ev, r, grip) {
+    if (ev.button) return;
+    ev.preventDefault();
+    const from = r.nextElementSibling;
+    grip.setPointerCapture(ev.pointerId);
+    r.classList.add("dragging");
+    const over = (m) => {
+      const prev = r.previousElementSibling, next = r.nextElementSibling;
+      if (prev && m.clientY < prev.getBoundingClientRect().top + prev.offsetHeight / 2) r.after(prev);
+      else if (next && m.clientY > next.getBoundingClientRect().top + next.offsetHeight / 2) r.before(next);
+      if (m.clientY < 60) window.scrollBy(0, -12);
+      else if (m.clientY > window.innerHeight - 60) window.scrollBy(0, 12);
+    };
+    const done = (u) => {
+      grip.removeEventListener("pointermove", over);
+      grip.removeEventListener("pointerup", done);
+      grip.removeEventListener("pointercancel", done);
+      r.classList.remove("dragging");
+      if (u.type === "pointercancel") return draw();
+      const next = r.nextElementSibling;
+      if (next !== from) change("move", {fav: r.dataset.fav, before: next ? next.dataset.fav : null});
+    };
+    grip.addEventListener("pointermove", over);
+    grip.addEventListener("pointerup", done);
+    grip.addEventListener("pointercancel", done);
+  }
+  function draw() {
+    edit.hidden = !list.length && !editing;
+    const part = (title, kind) => {
+      const of = list.filter((f) => f.kind === kind);
+      return of.length ? [h2(title), el("div", {class: "card"}, ...of.map(entry))] : [];
+    };
+    box.replaceChildren(...part("Albums", "album"), ...part("Tracks", "track"));
+    if (!list.length) box.append(el("div", {class: "muted pad"}, "No favorites"));
+  }
+  const r = await api("/api/favorites");
+  if (mine === musicSeq) show(r);
 }
 
 async function folder(mine, udn, id) {
@@ -284,7 +415,7 @@ async function folder(mine, udn, id) {
   const tracks = () => b.items.filter((i) => !i.container);
   const draw = () => {
     const ts = tracks();
-    const numbered = ts.length > 0 && ts.every((t) => t.album === ts[0].album);
+    const numbered = ts.length > 0 && oneAlbum(ts);
     list.hidden = !b.items.length;
     list.replaceChildren(...b.items.map((i) => i.container ? folderRow(udn, i)
       : trackRow(udn, i, {album: id, numbered, e})));
@@ -312,7 +443,9 @@ async function folder(mine, udn, id) {
       el("div", {class: "album-side"}, el("div", {class: "np-title"}, b.title),
         el("div", {class: "muted"}, ts.find((t) => t.artist)?.artist || ""),
         el("div", {class: "np-quality mono"}, quality(ts[0])),
-        el("div", {class: "pills"}, pill("Play", "replace", "primary"), pill("Next", "next"), pill("Queue", "end")))));
+        el("div", {class: "pills"}, pill("Play", "replace", "primary"), pill("Next", "next"), pill("Queue", "end"),
+          oneAlbum(ts) ? heart(b.fav, () => ({udn, item: {kind: "album", id, title: b.title, art: first.art,
+            artist: ts.find((t) => t.artist)?.artist}}), e) : null))));
   } else {
     head.replaceChildren(el("h1", {}, b.title));
   }

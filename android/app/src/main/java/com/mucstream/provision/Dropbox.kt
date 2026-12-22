@@ -66,6 +66,10 @@ object DbParse {
         res = Res("", "http-get:*:${mime(f.name)}:*", null, null, null, null),
     )
 
+    /** A folder as an album, for the favorites. */
+    fun album(f: DbItem) = Entry(id = ID + f.path, parentId = ID + parent(f.path), title = f.name,
+        upnpClass = "object.container.album.musicAlbum", container = true)
+
     fun pathOf(e: Entry?): String? = e?.id?.takeIf { it.startsWith(ID) }?.removePrefix(ID)
 }
 

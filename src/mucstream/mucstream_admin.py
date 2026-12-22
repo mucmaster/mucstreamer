@@ -26,6 +26,7 @@ import time
 import mucstream_art as art
 import mucstream_browsers as browsers
 import mucstream_ca as ca
+import mucstream_favorites as favorites
 import mucstream_music as music
 import mucstream_player as player
 import mucstream_reset as reset
@@ -303,7 +304,12 @@ class Ops:
             return v
 
     def op_player(self, a):
-        return self._player(player.state)
+        s = self._player(player.state)
+        if s.get("track"):
+            fav = self._player(favorites.playing, s["track"])
+            if fav:
+                s["fav"] = fav
+        return s
 
     def op_player_control(self, a):
         return self._player(player.control, str(a.get("action", "")), a.get("seconds"))
@@ -319,8 +325,14 @@ class Ops:
                             str(a.get("mode") or "replace"), str(a.get("start") or "") or None)
 
     def op_music_browse(self, a):
-        return self._player(player.browse, str(a.get("udn", "")), str(a.get("id") or "0"),
-                            self._int(a.get("start") or 0))
+        b = self._player(player.browse, str(a.get("udn", "")), str(a.get("id") or "0"),
+                         self._int(a.get("start") or 0))
+        b = dict(b, items=favorites.mark(b["udn"], b["items"]))
+        tracks = [i for i in b["items"] if i["kind"] == "track"]
+        if tracks:   # an album's page: is the album itself a favorite?
+            me = {"kind": "album", "id": b["id"], "title": b["title"], "artist": tracks[0].get("artist")}
+            b["fav"] = favorites.mark(b["udn"], [me])[0].get("fav")
+        return b
 
     def op_music_search(self, a):
         """Instant search of every indexed library (the NAS; Qobuz isn't indexed)."""
@@ -332,8 +344,27 @@ class Ops:
                 continue
             hits = idx.search(q)
             out.append({"udn": udn, "name": names[udn],
-                        **{k: [player.view(e) for e in hits[k]] for k in ("albums", "artists", "tracks")}})
+                        **{k: favorites.mark(udn, [player.view(e) for e in hits[k]])
+                           for k in ("albums", "artists", "tracks")}})
         return {"libraries": out}
+
+    # ---- favorites (mucstream_favorites.py)
+    def op_favorites(self, a):
+        return self._player(favorites.listing)
+
+    def op_favorites_add(self, a):
+        if a.get("playing") is True:
+            return self._player(favorites.add_playing)
+        return self._player(favorites.add_item, str(a.get("udn", "")), a.get("item"))
+
+    def op_favorites_remove(self, a):
+        return self._player(favorites.remove, a.get("fav"))
+
+    def op_favorites_move(self, a):
+        return self._player(favorites.move, a.get("fav"), a.get("before"))
+
+    def op_favorites_play(self, a):
+        return self._player(favorites.play, a.get("fav"), str(a.get("mode") or "replace"))
 
     def op_art(self, a):
         try:
