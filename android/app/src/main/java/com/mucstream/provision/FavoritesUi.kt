@@ -1,5 +1,6 @@
 package com.mucstream.provision
 
+import android.content.Context
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -24,11 +25,13 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -78,7 +83,7 @@ internal fun Heart(a: FavoriteAction) {
 internal fun Heart(m: Music, e: Entry, udn: String = "") { m.favoriteAction(e, udn)?.let { Heart(it) } }
 
 /**
- * This streamer's favorite albums, then tracks. EDIT shows a handle to drag each by within its list
+ * This streamer's favorite albums or tracks, a tab each; the phone remembers the last one shown. EDIT shows a handle to drag each by within its list
  * (or long-press the row and drag), and a cross to take it out. [onOpen] shows an album in its library (null: Dropbox).
  */
 @Composable
@@ -86,12 +91,15 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
     val favs = m.favorites
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
-    val list = rememberLazyListState()
-    val drag = remember(favs) { Reorder(favs, list) }
+    val prefs = LocalContext.current.let { c -> remember(c) { c.getSharedPreferences("player", Context.MODE_PRIVATE) } }
+    var albums by remember { mutableStateOf(prefs.getBoolean("favorite_albums", true)) }
+    val lists = listOf(rememberLazyListState(), rememberLazyListState())   // each tab keeps its place
+    val list = if (albums) lists[0] else lists[1]
+    val drag = remember(favs, list) { Reorder(favs, list) }
     LaunchedEffect(favs) { favs.load() }
     DisposableEffect(drag) { onDispose { drag.end() } }
     // While a row is held near the top or bottom edge, the list scrolls under it.
-    LaunchedEffect(drag.held != null) {
+    LaunchedEffect(drag, drag.held != null) {
         while (drag.held != null) { withFrameNanos { }; drag.edge().let { if (it != 0f) { list.scrollBy(it); drag.settle() } } }
     }
 
@@ -117,17 +125,27 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (favs.items.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.End) {
-            Text(if (editing) "DONE" else "EDIT", style = Caps.copy(color = if (editing) Brass else Muted),
+        val rows = favs.items.filter { it.album == albums }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+            listOf("ALBUMS" to true, "TRACKS" to false).forEach { (title, which) ->
+                val on = albums == which
+                Text(title, style = Caps.copy(color = if (on) Brass else Muted),
+                    modifier = Modifier.selectable(on, role = Role.Tab) {
+                        albums = which
+                        prefs.edit().putBoolean("favorite_albums", which).apply()
+                    }.padding(vertical = 10.dp))
+                Spacer(Modifier.width(20.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            if (rows.isNotEmpty()) Text(if (editing) "DONE" else "EDIT", style = Caps.copy(color = if (editing) Brass else Muted),
                 modifier = Modifier.clickable { editing = !editing }.padding(vertical = 10.dp))
         }
         if (favs.problem.isNotEmpty()) Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { Message(favs.problem) }
-        if (favs.items.isEmpty()) Box(Modifier.padding(24.dp)) { Text("No favorites", style = Body.copy(color = Muted)) }
-        val albums = favs.items.filter { it.album }
-        val tracks = favs.items.filter { !it.album }
-        LazyColumn(Modifier.fillMaxSize(), state = list) {
-            listOf("ALBUMS" to albums, "TRACKS" to tracks).forEach { (title, rows) ->
-                if (rows.isNotEmpty()) item(key = title) { Heading(title) }
+        if (rows.isEmpty()) Box(Modifier.padding(24.dp)) {
+            Text(if (albums) "No favorite albums" else "No favorite tracks", style = Body.copy(color = Muted))
+        }
+        key(albums) {
+            LazyColumn(Modifier.fillMaxSize(), state = list) {
                 items(rows, key = { it.fav }) { f ->
                     FavoriteRow(f, m, usable(f), if (editing) drag else null, { open(f) },
                         next = { tracksOf(f) { m.playNext(it, prepare) } },
