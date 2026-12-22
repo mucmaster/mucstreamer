@@ -333,7 +333,8 @@ private fun QualityBand(mpd: List<NetPoint>, main: List<NetPoint>, usable: Doubl
     Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Headroom", style = Body.copy(fontSize = 12.sp, color = Muted))
-            Text(now?.let { "%.0f×".format(it) } ?: "–", style = TextStyle(fontFamily = Mono, fontSize = 12.sp, color = Ink))
+            Text(now?.let { "%.0f×".format(it) } ?: "–", style = TextStyle(fontFamily = Mono, fontSize = 12.sp,
+                color = now?.let { Hints.colour(Hints.headroom(it)) } ?: Ink))
         }
         Canvas(Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = "Music quality" }) {
             val w = size.width; val h = size.height
@@ -410,8 +411,8 @@ private fun NetGraph(iface: String, pts: List<NetPoint>) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Odd drops are normal on Wi-Fi; only a burst is worth colouring.
             NetStrip("Drops", pts.map { it.drops.toFloat() }, floor = 1f,
-                color = { if (it >= 20f) LogoRed else if (it >= 5f) Brass else Muted },
-                value = "${last.drops}/s", valueColor = if (last.drops >= 20) LogoRed else Ink)
+                color = { v -> Hints.drops(v.toInt()).let { if (it == 0) Muted else Hints.colour(it) } },
+                value = "${last.drops}/s", valueColor = Hints.colour(Hints.drops(last.drops)))
         }
     }
 }
@@ -424,9 +425,9 @@ private fun WifiStatus(pts: List<NetPoint>?) {
     val signal = pts.lastOrNull { it.up }?.signal
     Column {
         Divider()
-        signal?.let { InfoRow("Signal", "$it dBm", warn = it < -80) }
+        signal?.let { InfoRow("Signal", "$it dBm", hint = Hints.signal(it)) }
         if (signal != null) Divider()
-        InfoRow("Disconnects", "$disconnects", warn = disconnects >= 3)
+        InfoRow("Disconnects", "$disconnects", hint = Hints.disconnects(disconnects))
     }
 }
 
@@ -1014,12 +1015,15 @@ private fun ControlScreen(p: Provisioner, name: String) {
                     if (st != null) {
                         val addr = st.optJSONObject("addresses")
                         addr?.keys()?.forEach { k -> Divider(); InfoRow(k, addr.optString(k), mono = true) }
-                        st.optDouble("temperature").takeIf { !it.isNaN() }?.let { Divider(); InfoRow("Temperature", "%.0f °C".format(it)) }
+                        st.optDouble("temperature").takeIf { !it.isNaN() }?.let { Divider(); InfoRow("Temperature", "%.0f °C".format(it), hint = Hints.temperature(it)) }
                         st.optJSONObject("power")?.let { pw ->
                             val low = pw.optBoolean("undervoltage_now") || pw.optBoolean("undervoltage_since_boot")
-                            Divider(); InfoRow("Power", if (low) "Undervoltage" else "OK", warn = low)
+                            Divider(); InfoRow("Power", if (low) "Undervoltage" else "OK", hint = Hints.power(low))
                         }
-                        st.optJSONObject("disk")?.let { d -> Divider(); InfoRow("Disk free", "%.1f GB".format(d.optInt("free_mb") / 1024.0)) }
+                        st.optJSONObject("disk")?.let { d ->
+                            val gb = d.optInt("free_mb") / 1024.0
+                            Divider(); InfoRow("Disk free", "%.1f GB".format(gb), hint = Hints.diskFree(gb))
+                        }
                         // The streamer's MucStream bundle (VERSION as installed), against this
                         // app's own version: one number for both, so an older streamer needs an upgrade.
                         val bundle = st.optString("version")
@@ -1377,7 +1381,8 @@ internal fun olderVersion(a: String, b: String): Boolean {
 }
 
 @Composable
-private fun InfoRow(label: String, value: String, dot: Color? = null, mono: Boolean = false, warn: Boolean = false, blink: Boolean = false) {
+private fun InfoRow(label: String, value: String, dot: Color? = null, mono: Boolean = false, warn: Boolean = false, blink: Boolean = false,
+    hint: Int? = null) {   // hint: how the figure stands (Hints)
     val fade = if (blink) rememberInfiniteTransition(label = "blink").animateFloat(1f, 0.15f,
         infiniteRepeatable(tween(600, easing = LinearEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "blink").value else 1f
     Row(
@@ -1390,7 +1395,7 @@ private fun InfoRow(label: String, value: String, dot: Color? = null, mono: Bool
                 color = if (dot != null) Ink else Muted))
         }
         Text(value, style = if (mono) TextStyle(fontFamily = Mono, fontSize = 13.sp, color = Ink)
-            else Body.copy(fontSize = 13.sp, color = if (warn) LogoRed else Ink),
+            else Body.copy(fontSize = 13.sp, color = if (warn) LogoRed else hint?.let(Hints::colour) ?: Ink),
             maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
