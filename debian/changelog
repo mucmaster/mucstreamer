@@ -1,3 +1,12 @@
+mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
+
+  * HDMI detailed screen: the logo's line moves more evenly. The figures are
+    read in a background thread (systemctl, vcgencmd, ip and iw used to run
+    between frames), changed rows are drawn one a frame, and the journal logs
+    the frame rate and longest gap every 5 minutes.
+
+ -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
+
 mucstreamer (1.35.0-1) trixie; urgency=medium
 
   * Web pages: a music player. Player (the page that opens first) shows what
