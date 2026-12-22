@@ -4,7 +4,10 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +26,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -37,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -73,8 +78,8 @@ internal fun Heart(a: FavoriteAction) {
 internal fun Heart(m: Music, e: Entry, udn: String = "") { m.favoriteAction(e, udn)?.let { Heart(it) } }
 
 /**
- * This streamer's favorite albums, then tracks. EDIT shows a handle to drag each by within its list,
- * and a cross to take it out. [onOpen] shows an album in its library (null: Dropbox).
+ * This streamer's favorite albums, then tracks. EDIT shows a handle to drag each by within its list
+ * (or long-press the row and drag), and a cross to take it out. [onOpen] shows an album in its library (null: Dropbox).
  */
 @Composable
 internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?) -> Unit) {
@@ -84,6 +89,7 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
     val list = rememberLazyListState()
     val drag = remember(favs) { Reorder(favs, list) }
     LaunchedEffect(favs) { favs.load() }
+    DisposableEffect(drag) { onDispose { drag.end() } }
     // While a row is held near the top or bottom edge, the list scrolls under it.
     LaunchedEffect(drag.held != null) {
         while (drag.held != null) { withFrameNanos { }; drag.edge().let { if (it != 0f) { list.scrollBy(it); drag.settle() } } }
@@ -153,15 +159,28 @@ private fun LazyItemScope.FavoriteRow(f: Favorite, m: Music, usable: Boolean, dr
             if (drag != null) {
                 Box(
                     Modifier.size(width = 36.dp, height = 44.dp).semantics { contentDescription = "Move" }.pointerInput(drag, f.fav) {
-                        detectDragGestures(onDragStart = { drag.start(f.fav) }, onDragEnd = { drag.end() }, onDragCancel = { drag.end() }) { change, by ->
-                            change.consume()
-                            drag.by(by.y)
+                        // The handle has no other use, so the row is held from the first touch.
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            down.consume()
+                            drag.start(f.fav)
+                            try {
+                                drag(down.id) { drag.by(it.positionChange().y); it.consume() }
+                            } finally { drag.end() }
                         }
                     },
                     contentAlignment = Alignment.CenterStart,
                 ) { IconCanvas(Icon.Drag, Muted, 18.dp) }
             }
-            Row(Modifier.weight(1f).alpha(if (usable) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.weight(1f).alpha(if (usable) 1f else 0.4f).then(if (drag == null) Modifier else Modifier.pointerInput(drag, f.fav) {
+                    detectDragGesturesAfterLongPress(onDragStart = { drag.start(f.fav) }, onDragEnd = { drag.end() }, onDragCancel = { drag.end() }) { change, by ->
+                        change.consume()
+                        drag.by(by.y)
+                    }
+                }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Art(e.art, Modifier.size(44.dp), Thumb, px = 160)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -208,21 +227,22 @@ private class Reorder(private val favs: Favorites, private val list: LazyListSta
 
     private fun row(key: Any?) = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
 
-    fun start(fav: String) { held = fav; offset = 0f; moved = false; expected = -1 }
+    fun start(fav: String) { end(); held = fav; offset = 0f; moved = false; expected = -1; favs.dragging = true }
 
     fun by(dy: Float) { offset += dy; settle() }
 
-    /** Trades places with the row whose middle the held one has passed. */
+    /** Takes the place of the furthest row whose middle the held one's edge has passed: half a row is enough. */
     fun settle() {
         val me = row(held) ?: return
         if (expected >= 0 && me.index != expected) return
+        expected = -1
         val from = favs.items.indexOfFirst { it.fav == held }
         if (from < 0) return
-        val middle = me.offset + offset + me.size / 2f
-        val other = list.layoutInfo.visibleItemsInfo.firstOrNull { r ->
-            r.key != held && (if (r.index > me.index) middle > r.offset + r.size / 2f else middle < r.offset + r.size / 2f) &&
-                favs.items.any { it.fav == r.key && it.album == favs.items[from].album }
-        } ?: return
+        val top = me.offset + offset
+        val kind = list.layoutInfo.visibleItemsInfo.filter { r -> favs.items.any { it.fav == r.key && it.album == favs.items[from].album } }
+        val other = kind.lastOrNull { it.index > me.index && top + me.size > it.offset + it.size / 2f }
+            ?: kind.firstOrNull { it.index < me.index && top < it.offset + it.size / 2f }
+            ?: return
         // The list keeps its first row in view by key: if that row moves, hold the scroll where it is.
         val first = list.firstVisibleItemIndex
         if (me.index == first || other.index == first) list.requestScrollToItem(first, list.firstVisibleItemScrollOffset)
@@ -246,8 +266,8 @@ private class Reorder(private val favs: Favorites, private val list: LazyListSta
     }
 
     fun end() {
-        val fav = held
+        val fav = held ?: return
         held = null; offset = 0f
-        if (moved && fav != null) favs.placed(fav)
+        favs.dropped(fav, moved)
     }
 }

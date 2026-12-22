@@ -261,7 +261,7 @@ that isn't signed in is greyed out. Not offered while another app is playing on 
 
 ### Library
 
-<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
+<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Favorites, your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
 
 **Favorites** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
 
@@ -277,13 +277,19 @@ or with `sudo mucstream-library add <address>` on the streamer.
 
 ### Favorites
 
-Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS, Qobuz and Dropbox
-alike. Every phone and browser signed in to that streamer sees and edits the same lists.
+<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites: albums, then tracks, from the NAS, Qobuz and Dropbox"></p>
+
+**Library › Favorites**. Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS,
+Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
 
 - Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
   track or album › **Add to favorites**. The heart fills; tap it again to take it out. New ones go to the top.
 - Tap an album to open it, a track to play the favorite tracks from there on.
-- **EDIT**: drag the handle on the left to move one within its list; **×** takes it out. **DONE** when finished.
+- Move: tap **EDIT**, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
+  drag. The others make way; let go to drop it there. Albums stay among albums, tracks among tracks. Hold it at the
+  top or bottom edge to scroll a long list.
+- Delete: tap **EDIT**, then **×**; or long-press it › **Remove from favorites**. The music itself is not touched.
+- **DONE** when finished. Each change is saved on the streamer as you make it.
 - Grey: it can't play now. Its library is off the network or no longer has it, or it is in a Dropbox this
   phone isn't signed in to. A Dropbox favorite keeps only the file's name and place, never a link or the
   sign-in; its name shows to everyone who uses that streamer.

@@ -61,7 +61,8 @@
       <img src="assets/app/06-connected.webp" alt="" loading="lazy">
       <img src="assets/app/07-my-streamers.webp" alt="" loading="lazy">
       <img src="assets/app/08-now.webp" alt="" loading="lazy">
-      <img src="assets/app/08b-library-sources.webp" alt="" loading="lazy">
+      <img src="assets/app/14-library-sources.webp" alt="" loading="lazy">
+      <img src="assets/app/19-favorites.webp" alt="" loading="lazy">
       <img src="assets/app/09-library.webp" alt="" loading="lazy">
       <img src="assets/app/10-queue.webp" alt="" loading="lazy">
       <img src="assets/app/11-status.webp" alt="" loading="lazy">
@@ -73,7 +74,7 @@
       <ol class="chapters">
         <li><button type="button" data-go="0">Set up</button></li>
         <li><button type="button" data-go="7">Play</button></li>
-        <li><button type="button" data-go="11">Watch</button></li>
+        <li><button type="button" data-go="12">Watch</button></li>
       </ol>
       <p class="walk-step" aria-live="polite"></p>
       <div class="walk-ctl">
@@ -97,7 +98,8 @@
       [0,"The streamer joins your network, and this phone is paired with it.",[50,92]],
       [0,"It is now one of My streamers. Its mark is red while it is online. Tap it to play.",[50,31.6]],
       [1,"Now: the art, the track, and the format the sound card is actually sent. Here, FLAC 44.1/16, untouched.",[48.3,10.6]],
-      [1,"Library: pick a source. Your NAS, Qobuz, or Dropbox.",[50,15.8]],
+      [1,"Library: your favorites, then each source: your NAS, Qobuz, or Dropbox.",[50,15.8]],
+      [1,"Favorites: albums and tracks from any source, in your order. Kept on the streamer, for every phone and browser.",null],
       [1,"Inside a source: search, then tap a track to play it and the ones after it.",[65.5,10.6]],
       [1,"Queue: it lives on the streamer, so the music keeps going when your phone sleeps. Tap the MUC button for status.",[92,10.6]],
       [2,"Status: online, network, temperature, power, disk and software, at a glance.",[50,75,"swipe"]],
@@ -287,11 +289,27 @@ MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, 
 <li>Tap a folder to open it, a track to play it and the tracks after it.</li>
 <li>An album has <strong>PLAY</strong>, <strong>NEXT</strong> (after the current track) and <strong>QUEUE</strong> (at the end).</li>
 <li>Long-press a track or folder for <strong>Play</strong>, <strong>Play next</strong>, <strong>Add to queue</strong>; a track or album also has <strong>Add to favorites</strong>.</li>
-<li><strong>Favorites</strong>: the streamer's own list of albums and tracks, from any source, the same in every phone and browser. The heart on Now or beside an album's buttons adds or removes. <strong>EDIT</strong> to drag them into order or take them out.</li>
 <li>Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS.</li>
 </ul>
 <p>A NAS on another network doesn't answer discovery; add it once in the web settings (<strong>Library › Add</strong>)
 or with <code>sudo mucstream-library add &lt;address&gt;</code> on the streamer.</p>
+<h4>Favorites</h4>
+<p><strong>Library › Favorites</strong>. Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS,
+Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.</p>
+<ul>
+<li>Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
+track or album › <strong>Add to favorites</strong>. The heart fills; tap it again to take it out. New ones go to the top.</li>
+<li>Tap an album to open it, a track to play the favorite tracks from there on.</li>
+<li>Move: tap <strong>EDIT</strong>, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
+drag. The others make way; let go to drop it there. Albums stay among albums, tracks among tracks. Hold it at the
+top or bottom edge to scroll a long list.</li>
+<li>Delete: tap <strong>EDIT</strong>, then <strong>×</strong>; or long-press it › <strong>Remove from favorites</strong>. The music itself is not touched.</li>
+<li><strong>DONE</strong> when finished. Each change is saved on the streamer as you make it.</li>
+<li>Grey: it can't play now. Its library is off the network or no longer has it, or it is in a Dropbox this
+phone isn't signed in to. A Dropbox favorite keeps only the file's name and place, never a link or the
+sign-in; its name shows to everyone who uses that streamer.</li>
+<li>Up to 500 albums and 500 tracks. A factory reset deletes them.</li>
+</ul>
 <h4>Qobuz (browse)</h4>
 <p><em>Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.</em></p>
 <p>Sign in once per streamer: status page › <strong>QOBUZ › SIGN IN</strong> opens Qobuz's own sign-in page, which hands

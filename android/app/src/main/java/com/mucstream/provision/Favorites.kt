@@ -31,6 +31,8 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
     /** One edit at a time, in order; only the last one's answer replaces what is shown. */
     private val lock = Mutex()
     private var edits = 0
+    /** A row is being dragged: an answer that arrives meanwhile must not put the list back under the finger. */
+    var dragging = false
 
     suspend fun load() {
         val at = edits
@@ -38,7 +40,14 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
         if (at == edits) show(j)
     }
 
+    /** Ends a drag: saves the place of [fav] if it [moved]; else shows what may have arrived meanwhile. */
+    fun dropped(fav: String, moved: Boolean) {
+        dragging = false
+        if (moved) placed(fav) else scope.launch { load() }
+    }
+
     private fun show(j: JSONObject) {
+        if (dragging) return
         val list = parse(j) ?: return
         if (list != items.toList()) { items.clear(); items.addAll(list) }
         known = true
@@ -66,7 +75,7 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
     }
 
     /** Saves the place [fav] has been dragged to in [items]: just above the next of its kind. */
-    fun placed(fav: String) {
+    private fun placed(fav: String) {
         val at = items.indexOfFirst { it.fav == fav }
         if (at < 0) return
         val next = items.drop(at + 1).firstOrNull { it.album == items[at].album }
