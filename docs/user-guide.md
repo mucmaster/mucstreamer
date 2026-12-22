@@ -175,7 +175,12 @@ Open it with the streamer button at the top right of the player.
 - **RENAME**: a new name (letters, digits, hyphens). The streamer renews its certificates for the new
   name; this phone follows it. Other phones find it under the new name in STREAMERS NEARBY.
 - **Online / Offline**, the network, its addresses, **Temperature**, **Power** (OK or Undervoltage),
-  **Disk free**.
+  **Disk free**. These figures, and Headroom, drops, signal and disconnects under MUSIC QUALITY, carry a
+  hint of colour, as on the HDMI screen: green is normal, then yellow, orange and red as they worsen:
+  - **Temperature**: 65, 75 and 80 °C (at 80 the Pi slows itself down). **Power**: red for undervoltage,
+    now or since start. **Disk free**: below 4, 2 and 1 GB.
+  - **Headroom**: 4×, 2× and 1.3×. **Drops**: 5, 10 and 20 in a second.
+  - **Signal**: below −67, −75 and −82 dBm. **Disconnects**: 1, 3 and 10 in 5 minutes.
 - **Software**: the streamer's version. Shown as a warning, with the app's version, when the streamer is
   older than the app; update the streamer.
 - **MUSIC QUALITY › SHOW**: the streamer measures only while this is shown.
