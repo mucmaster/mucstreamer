@@ -566,7 +566,10 @@ private fun ContainerList(m: Music, server: MediaServer, here: Entry?, onOpen: (
         (here.isAlbum || tracks.mapNotNull { it.album }.distinct().size <= 1)
     LazyColumn(Modifier.fillMaxSize(), state = list) {
         if (isAlbum) item { AlbumHeader(m, here!!, tracks) }
-        itemsIndexed(items, key = { i, e -> "$i:${e.id}" }) { i, e ->
+        // A Qobuz artist: upmpdcli lists its Similar Artists link above the albums, where it reads as their heading.
+        val artist = artistPage(items)
+        if (artist != null) item { Heading("ALBUMS") }
+        itemsIndexed(artist?.let { it.first + it.second } ?: items, key = { i, e -> "$i:${e.id}" }) { i, e ->
             if (e.container) ContainerRow(m, server, e, scope) { onOpen(e) }
             else TrackRow(m, e, numbered = isAlbum) { m.playNow(tracks, tracks.indexOf(e).coerceAtLeast(0)) }
         }
