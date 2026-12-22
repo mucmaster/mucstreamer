@@ -46,6 +46,7 @@ internal class DropboxNav {
     val stack = mutableStateListOf<DbItem>()
     var query by mutableStateOf("")
     var searched by mutableStateOf("")
+    val searching = Searching()
 
     fun back(): Boolean = when {
         searched.isNotEmpty() || query.isNotEmpty() -> { query = ""; searched = ""; true }
@@ -113,15 +114,16 @@ internal fun DropboxLibrary(m: Music, db: Dropbox, nav: DropboxNav) {
         return
     }
     Column(Modifier.fillMaxSize()) {
-        SearchField(nav.query, { nav.query = it; if (it.isEmpty()) nav.searched = "" }) { nav.searched = nav.query.trim() }
+        SearchField(nav.query, { nav.query = it; if (it.isEmpty()) nav.searched = "" },
+            working = nav.query.isNotEmpty() && nav.searching.on) { nav.searched = nav.query.trim() }
         LaunchedEffect(nav.query) {
             val q = nav.query.trim()
             if (q.length < 2) return@LaunchedEffect
-            delay(450)
+            nav.searching.during { delay(450) }
             nav.searched = q
         }
         if (nav.searched.isNotEmpty()) {
-            key(nav.searched) { Found(m, db, nav.searched) }
+            key(nav.searched) { Found(m, db, nav.searched, nav.searching) }
             return@Column
         }
         val here = nav.stack.lastOrNull()
@@ -238,16 +240,19 @@ private fun FileRow(m: Music, db: Dropbox, e: Entry, f: DbItem, where: String? =
 
 /** Search results: playable files by name, anywhere in the Dropbox. */
 @Composable
-private fun Found(m: Music, db: Dropbox, q: String) {
+private fun Found(m: Music, db: Dropbox, q: String, searching: Searching) {
     var found by remember { mutableStateOf<List<DbItem>?>(null) }
     var failed by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
-        runCatching { db.search(q) }.onSuccess { found = it }.onFailure { failed = it.message ?: "Couldn't search Dropbox" }
+        searching.during {
+            runCatching { db.search(q) }.onSuccess { found = it }.onFailure { failed = it.message ?: "Couldn't search Dropbox" }
+        }
     }
     val files = found ?: run {
         if (failed.isNotEmpty()) Box(Modifier.padding(24.dp)) { Message(failed) }
         return
     }
+    if (files.isEmpty()) { Box(Modifier.padding(24.dp)) { Message("Nothing for “$q”") }; return }
     val tracks = files.map { DbParse.entry(it) }
     LazyColumn(Modifier.fillMaxSize()) {
         itemsIndexed(files, key = { _, f -> f.path }) { i, f ->

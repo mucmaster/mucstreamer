@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -73,6 +75,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -408,6 +411,7 @@ private class LibraryNav {
     val stack = mutableStateListOf<Entry>()
     var query by mutableStateOf("")
     var searched by mutableStateOf("")
+    val searching = Searching()
     var picked = false
     var unreachable by mutableStateOf(false)
 
@@ -494,12 +498,15 @@ private fun Browser(m: Music, nav: LibraryNav) {
     val server = nav.server
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        SearchField(nav.query, { nav.query = it; if (it.isEmpty()) nav.searched = "" }) { nav.searched = nav.query.trim() }
+        // Working: from the pause in typing until the last results are in, or while the library is still being found.
+        val working = nav.query.isNotEmpty() &&
+            (nav.searching.on || (nav.searched.isNotEmpty() && server == null && !nav.unreachable))
+        SearchField(nav.query, { nav.query = it; if (it.isEmpty()) nav.searched = "" }, working) { nav.searched = nav.query.trim() }
         // Search as you type, once typing pauses.
         LaunchedEffect(nav.query) {
             val q = nav.query.trim()
             if (q.length < 2) return@LaunchedEffect
-            delay(450)
+            nav.searching.during { delay(450) }
             nav.searched = q
         }
         if (server == null) {
@@ -514,11 +521,13 @@ private fun Browser(m: Music, nav: LibraryNav) {
     }
 }
 
+/** The search box. While [working], a brass line runs along its bottom edge. */
 @Composable
-internal fun SearchField(query: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
+internal fun SearchField(query: String, onChange: (String) -> Unit, working: Boolean, onSearch: () -> Unit) {
     Row(
         Modifier.padding(horizontal = 24.dp, vertical = 8.dp).fillMaxWidth().height(44.dp)
-            .background(Surface, Shape).border(1.dp, Line, Shape).padding(horizontal = 12.dp),
+            .background(Surface, Shape).border(1.dp, Line, Shape).then(if (working) runningLine() else Modifier)
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconCanvas(Icon.Search, Muted, 16.dp)
@@ -528,13 +537,28 @@ internal fun SearchField(query: String, onChange: (String) -> Unit, onSearch: ()
             singleLine = true, textStyle = Body, cursorBrush = SolidColor(Brass),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch() }),
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Search" },
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Search"; if (working) stateDescription = "Searching" },
         )
         if (query.isNotEmpty()) {
             Box(Modifier.size(28.dp).clickable { onChange("") }, contentAlignment = Alignment.Center) {
                 IconCanvas(Icon.Close, Muted, 12.dp)
             }
         }
+    }
+}
+
+/** A bright stretch running left to right over a dim line, along the bottom edge. */
+@Composable
+private fun runningLine(): Modifier {
+    val at = rememberInfiniteTransition(label = "searching").animateFloat(0f, 1f,
+        infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "at")
+    return Modifier.clip(Shape).drawWithContent {
+        drawContent()
+        val thick = 2.dp.toPx(); val y = size.height - thick / 2
+        val long = size.width * 0.35f
+        val x = -long + (size.width + long) * at.value
+        drawLine(Brass.copy(alpha = 0.3f), Offset(0f, y), Offset(size.width, y), thick)
+        drawLine(Brass, Offset(x, y), Offset(x + long, y), thick)
     }
 }
 
@@ -754,12 +778,12 @@ private fun SearchResults(m: Music, server: MediaServer, nav: LibraryNav) {
     val tracks = remember(server, q) { mutableStateListOf<Entry>() }
     val scope = rememberCoroutineScope()
     var pending by remember(server, q) { mutableStateOf(3) }
-    LaunchedEffect(server, q) {
+    LaunchedEffect(server, q) { nav.searching.during search@{
         // The streamer's index answers at once; without it, ask the server itself.
         m.searchIndex(server, q)?.let {
             albums.addAll(it.albums); artists.addAll(it.artists); tracks.addAll(it.tracks)
             pending = 0
-            return@LaunchedEffect
+            return@search
         }
         // MiniDLNA serves one request at a time (about a second per search), so
         // one after another, albums first, each section showing as it arrives.
@@ -772,7 +796,7 @@ private fun SearchResults(m: Music, server: MediaServer, nav: LibraryNav) {
         run(MediaServer.albums(q), 30, albums)
         run(MediaServer.tracks(q), 40, tracks) { it.isAudio }
         run(MediaServer.artists(q), 20, artists)
-    }
+    } }
     val done = pending == 0
     val open = { e: Entry -> nav.searched = ""; nav.stack.add(e) }
     LazyColumn(Modifier.fillMaxSize()) {
