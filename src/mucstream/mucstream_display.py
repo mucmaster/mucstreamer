@@ -160,7 +160,7 @@ HEALTH_COLOURS = {"good": (127, 191, 142), "at risk": (232, 197, 71), "impacted"
 
 # A light hint of colour on a figure: mostly green, rarely yellow, orange when nearly alarming, red when it
 # needs attention. The share is how much of the colour is mixed into the ink (red stronger, as a call).
-HINTS = [((127, 191, 142), 0.30), ((232, 197, 71), 0.40), ((236, 136, 64), 0.50), ((214, 52, 64), 0.70)]
+HINTS = [((127, 191, 142), 0.45), ((232, 197, 71), 0.50), ((236, 136, 64), 0.55), ((214, 52, 64), 0.70)]
 # Where each figure turns yellow, orange and red (a higher value is worse). Thresholds are judgement
 # calls, except temperature: Raspberry Pi firmware starts throttling at 80 °C.
 HINT_STEPS = {"cpu": (60, 80, 95), "temp": (65, 75, 80), "mem": (70, 85, 95), "util": (50, 75, 90),
