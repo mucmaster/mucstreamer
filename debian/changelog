@@ -1,5 +1,23 @@
-mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
+mucstreamer (1.35.0-1) trixie; urgency=medium
 
+  * Web pages: a music player. Player (the page that opens first) shows what
+    is playing, with its cover, controls and queue; Music browses the NAS and
+    Qobuz and searches the NAS. The streamer asks the music servers itself;
+    the browser only talks to the streamer. Not included: Qobuz search,
+    moving playback and Dropbox.
+  * Browser first pairing, for people with no Android phone: chosen on the
+    "Prepare a card" page. The first browser within 3 minutes of power-on
+    signs in without a PIN, then sees the PINs that let others in. App first
+    pairing stays the default. The phones' power-on pairing window now also
+    stays shut once a browser is signed in.
+  * Locked out: an empty file named mucstreamer-signin on the SD card's boot
+    drive unpairs every phone and assistant and signs out every browser at
+    the next start.
+  * Web certificates: each new root and delegate has a unique name. After a
+    rebuild or reset, Firefox took the new root for the old one and refused
+    the page.
+  * First install: the red and green lights take turns while install.sh runs;
+    red flashes fast if it fails.
   * Software updates show on the Pi's lights: the red light flashes while
     a run checks and installs; when it has finished without trouble, green
     flashes for 10 seconds, then both go back to normal (before any
@@ -23,7 +41,8 @@ mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
   * HDMI screen, Now playing: under the art, as in the app, the song,
     "Artist · Album" and the format (FLAC 96/24); they move with the art.
     The lines are small and the song a soft white, so the cover dominates
-    (540 of 720 rows, was 600).
+    (540 of 720 rows, was 600). display.conf `title = off` hides the lines
+    (title was off by default).
   * HDMI screen: a track with no cover also shows its song, Artist · Album
     and format, above the live rows (the Friends row makes room).
   * HDMI screen: while music plays, the Link cell shows the music's rate over
@@ -31,14 +50,12 @@ mucstreamer (1.34.1-1) UNRELEASED; urgency=medium
   * HDMI screen: figures carry a light hint of colour: green normally, then
     yellow, orange and red as CPU, temperature, memory, Wi-Fi signal,
     utilization, music share of the link or disconnects worsen.
-  * HDMI screen: the green hint is a little stronger (45%, was 30%).
-    display.conf `title = off` hides the lines (title was off by default).
   * HDMI screen: on a 4K screen it draws at 1080p and the graphics chip
     scales it up (quintet at 4K used 34-35% of a core and 279 MB); the
     progress line runs at up to 20 frames a second (was 30); the plain black
     background is no longer sent to the chip every frame.
 
- -- MUCstreamer <faqenright@gmail.com>  Mon, 21 Dec 2026 09:00:00 -0800
+ -- MUCstreamer <faqenright@gmail.com>  Mon, 21 Dec 2026 17:20:00 -0800
 
 mucstreamer (1.34.0-1) trixie; urgency=medium
 
