@@ -269,7 +269,8 @@ that isn't signed in is greyed out. Not offered while another app is playing on 
 - An album has **PLAY**, **NEXT** (after the current track) and **QUEUE** (at the end).
 - Long-press a track or folder for **Play**, **Play next**, **Add to queue**; a track or album also has
   **Add to favorites**.
-- Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS.
+- Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS. A line runs along the
+  bottom of the box until the search is complete.
 
 A NAS on another network doesn't answer discovery; add it once in the web settings (**Library › Add**)
 or with `sudo mucstream-library add <address>` on the streamer.
