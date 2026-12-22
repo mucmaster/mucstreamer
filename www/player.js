@@ -407,7 +407,8 @@ async function folder(mine, udn, id) {
   const list = el("div", {class: "card"});
   const head = el("div");
   const back = el("a", {class: "crumb", href: "#music"}, icon("back"), el("span"));
-  page("", back, head, e, list);
+  const sub = el("div");
+  page("", back, head, e, sub, list);
   let b = await api("/api/music/browse?" + new URLSearchParams({udn, id}));
   if (mine !== musicSeq) return;
   back.lastChild.textContent = id === "0" ? "Music" : b.library;
@@ -417,7 +418,12 @@ async function folder(mine, udn, id) {
     const ts = tracks();
     const numbered = ts.length > 0 && oneAlbum(ts);
     list.hidden = !b.items.length;
-    list.replaceChildren(...b.items.map((i) => i.container ? folderRow(udn, i)
+    // A Qobuz artist: upmpdcli lists its Similar Artists link above the albums, where it reads as their heading.
+    const similar = b.items.filter((i) => i.container && /\/artist\/[^/]+\/similar$/.test(i.id));
+    const rest = b.items.filter((i) => !similar.includes(i));
+    const artist = similar.length > 0 && rest.length > 0;
+    sub.replaceChildren(...(artist ? [h2("Albums")] : []));
+    list.replaceChildren(...(artist ? rest.concat(similar) : b.items).map((i) => i.container ? folderRow(udn, i)
       : trackRow(udn, i, {album: id, numbered, e})));
     if (b.items.length < b.total) {
       const more = el("button", {}, "More");

@@ -123,4 +123,16 @@ class UpnpTest {
         assertEquals(100, MediaServer.total(0, 100, 0, 100))
         assertEquals(7, MediaServer.total(null, 0, 7, 100))
     }
+
+    @Test fun qobuzArtistListsAlbumsBeforeSimilarArtists() {
+        fun box(id: String, cls: String) = Entry(id, "0", id, cls, container = true)
+        val similar = box("0\$qobuz\$/artist/12345/similar", "object.container.storageFolder")
+        val albums = listOf(box("0\$qobuz\$/album/a1", "object.container.album.musicAlbum"),
+            box("0\$qobuz\$/album/a2", "object.container.album.musicAlbum"))
+        assertEquals(albums to listOf(similar), artistPage(listOf(similar) + albums))
+        // No albums, or not an artist's page: shown as the server lists it.
+        assertNull(artistPage(listOf(similar)))
+        assertNull(artistPage(albums))
+        assertNull(artistPage(emptyList()))
+    }
 }

@@ -179,6 +179,16 @@ data class Entry(
     val isAlbum: Boolean get() = container && upnpClass.startsWith("object.container.album")
     val isArtist: Boolean get() = container && upnpClass.startsWith("object.container.person")
     val seconds: Int? get() = res?.duration?.let { Didl.seconds(it) }
+    /** The "Similar Artists" link that upmpdcli's Qobuz plugin puts first on an artist's page. */
+    val isSimilarArtists: Boolean get() = container && SIMILAR.containsMatchIn(id)
+
+    private companion object { val SIMILAR = Regex("/artist/[^/]+/similar$") }
+}
+
+/** A Qobuz artist's page as shown: the albums, then the link to similar artists. Null for any other list. */
+internal fun artistPage(items: List<Entry>): Pair<List<Entry>, List<Entry>>? {
+    val (similar, albums) = items.partition { it.isSimilarArtists }
+    return if (similar.isEmpty() || albums.isEmpty()) null else albums to similar
 }
 
 object Didl {
