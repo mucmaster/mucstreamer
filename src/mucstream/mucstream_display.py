@@ -94,6 +94,10 @@ LOGO_ENV = (6, 25, 32, 38, 47, 61, 71, 90, 122, 128, 129, 129, 78, 77, 45, 30, 2
 LOGO_HALVES = (306, 326, 345, 366, 388, 412, 436, 463, 490, 520, 552, 586, 622, 658, 693, 726, 757, 786, 816,
                844, 871, 896, 920)
 LOGO_END = 1268
+# Where the bits meet the analogue part, the analogue line starts at the level of the bit going in
+# and eases back to its own ripple over its first LOGO_JOIN px; when the bit going in changes level,
+# that start swings to the new level in LOGO_SWING s.
+LOGO_JOIN, LOGO_SWING = 30, 0.06
 LOGO_WAVE_TOP, LOGO_WAVE_BOTTOM = 330, 610   # the PNG rows the line lives in
 LOGO_BRASS = (202, 165, 93)
 # The screens say MUCstreamer, not the PNG's large MUC: its letters (PNG rows above LOGO_LETTERING)
@@ -1699,14 +1703,20 @@ class Screen:
             pts += [(min(xr, b1), y), (xl, y)]
             j += 1
         pts.reverse()
-        digital = pts + [(b1, LOGO_MID)]
-        analog = [(b1, LOGO_MID)]
+        j0 = int(math.floor(sent))                  # the bit going in now, and the one before it
+        level = lambda b: -LOGO_BIT_AMP if b else LOGO_BIT_AMP
+        now, before = level(bits[j0 % n]), level(bits[(j0 - 1) % n])
+        u = min(1.0, (sent - j0) / BIT_RATE / LOGO_SWING)
+        start = before + (now - before) * u * u * (3 - 2 * u)    # eased swing to the new level
         ph = 2 * math.pi * CARRIER_HZ * t
+        digital = pts + [(b1, LOGO_MID + start)]
+        analog = [(b1, LOGO_MID + start)]
         for x in range(b1 + 2, LOGO_END + 1, 3):
             k = (x - b1) / 20
             i = min(int(k), len(LOGO_ENV) - 2)
             env = LOGO_ENV[i] + (LOGO_ENV[i + 1] - LOGO_ENV[i]) * min(1.0, k - i)
-            analog.append((x, LOGO_MID - env * math.sin(logo_phase(x) - ph)))
+            join = max(0.0, 1 - (x - b1) / LOGO_JOIN) ** 2
+            analog.append((x, LOGO_MID + start * join - env * math.sin(logo_phase(x) - ph)))
         return digital, analog
 
     def draw_logo_wave(self, centre, t, bits):

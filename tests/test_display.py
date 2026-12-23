@@ -279,7 +279,6 @@ class LogoLine(unittest.TestCase):
         sc = d.Screen.__new__(d.Screen)
         bits = d.phrase_bits("joy")
         digital, analog = d.Screen.logo_line(sc, bits, 0.0)
-        self.assertEqual(digital[-1], (d.LOGO_BITS[1], d.LOGO_MID))
         self.assertEqual(analog[0], digital[-1])   # one line: the bits run into the sound
         self.assertTrue(all(d.LOGO_BITS[0] <= x <= d.LOGO_BITS[1] for x, _ in digital))
         # The bit nearest the analogue part at t = 0 is the phrase's first; a bit later the next one.
@@ -288,8 +287,31 @@ class LogoLine(unittest.TestCase):
         self.assertEqual(later[-2][1] < d.LOGO_MID, bool(bits[1]))
         # The analogue part stays inside the logo's envelope and moves with time.
         self.assertTrue(all(abs(y - d.LOGO_MID) <= max(d.LOGO_ENV) + 1e-6 for _, y in analog))
+        far = [y for x, y in analog if x > d.LOGO_BITS[1] + d.LOGO_JOIN]
+        self.assertTrue(far)
         _, moved = d.Screen.logo_line(sc, bits, 0.2)
         self.assertNotEqual(analog, moved)
+
+
+    def test_analogue_starts_at_the_bit_going_in(self):
+        """The analogue line starts at the level of the bit going in, not the middle, and swings to
+        the new level quickly (within LOGO_SWING) when that bit changes."""
+        sc = d.Screen.__new__(d.Screen)
+        bits = [1, 0]
+        up, down = d.LOGO_MID - d.LOGO_BIT_AMP, d.LOGO_MID + d.LOGO_BIT_AMP
+        start = lambda t: d.Screen.logo_line(sc, bits, t)[1][0][1]
+        self.assertAlmostEqual(start(0.3 / d.BIT_RATE), up)
+        self.assertAlmostEqual(start(1.3 / d.BIT_RATE), down)
+        mid = start(1 / d.BIT_RATE + d.LOGO_SWING / 2)      # half way through the swing
+        self.assertLess(up + 5, mid)
+        self.assertLess(mid, down - 5)
+        self.assertAlmostEqual(start(1 / d.BIT_RATE + d.LOGO_SWING), down)
+        # It eases back to the ripple: past LOGO_JOIN the line is the logo's own.
+        _, a = d.Screen.logo_line(sc, bits, 0.3 / d.BIT_RATE)
+        _, b = d.Screen.logo_line(sc, [0, 1], 0.3 / d.BIT_RATE)
+        for (x, y1), (_, y2) in zip(a, b):
+            if x >= d.LOGO_BITS[1] + d.LOGO_JOIN:
+                self.assertAlmostEqual(y1, y2)
 
 
 class BurstDirection(unittest.TestCase):
