@@ -277,16 +277,17 @@ or with `sudo mucstream-library add <address>` on the streamer.
 
 ### Favorites
 
-<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites: albums, then tracks, from the NAS, Qobuz and Dropbox"></p>
+<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites, from the NAS, Qobuz and Dropbox"></p>
 
 **Library › Favorites**. Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS,
 Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
 
 - Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
   track or album › **Add to favorites**. The heart fills; tap it again to take it out. New ones go to the top.
+- **ALBUMS** and **TRACKS** at the top choose which list shows; the phone remembers the last one.
 - Tap an album to open it, a track to play the favorite tracks from there on.
 - Move: tap **EDIT**, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
-  drag. The others make way; let go to drop it there. Albums stay among albums, tracks among tracks. Hold it at the
+  drag. The others make way; let go to drop it there. Hold it at the
   top or bottom edge to scroll a long list.
 - Delete: tap **EDIT**, then **×**; or long-press it › **Remove from favorites**. The music itself is not touched.
 - **DONE** when finished. Each change is saved on the streamer as you make it.
