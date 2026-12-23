@@ -251,7 +251,7 @@ class Favorites(unittest.TestCase):
 
     def test_tab_names(self):
         favorites.tab_add("Mood music")
-        for bad in (None, "", "  ", "x" * 41, "mood MUSIC", "Albums", "favorites"):
+        for bad in (None, "", "  ", "x" * 41, "mood MUSIC", "Albums", "anthology"):
             with self.assertRaises(player.PlayerError):
                 favorites.tab_add(bad)
         for n in range(favorites.MAX_TABS - 1):
@@ -274,12 +274,12 @@ class Favorites(unittest.TestCase):
         later = ops.op_favorites_tabs_add({"name": "Later"})["added"]
         row = {"udn": "uuid:nas", "item": player.view(SO_WHAT)}
         lists = lambda what: [(l["name"], bool(l["fav"])) for l in ops.op_favorites_where(what)["lists"]]
-        self.assertEqual(lists(row), [("Favorites", False), ("Later", False)])
+        self.assertEqual(lists(row), [("Anthology", False), ("Later", False)])
         fav = ops.op_favorites_add(dict(row, tab=later))["added"]
-        self.assertEqual(lists(row), [("Favorites", False), ("Later", True)])
+        self.assertEqual(lists(row), [("Anthology", False), ("Later", True)])
         self.assertEqual(favorites.mark("uuid:nas", [row["item"]])[0]["fav"], fav)
         ops.op_favorites_add({"fav": fav})   # from the tab into the favorites
-        self.assertEqual(lists({"fav": fav}), [("Favorites", True), ("Later", True)])
+        self.assertEqual(lists({"fav": fav}), [("Anthology", True), ("Later", True)])
         self.assertEqual(self.titles(), ["So What"])
         dropped = favorites.add(DTRACK, tab=later)["added"]
         ops.op_favorites_add({"fav": dropped})
