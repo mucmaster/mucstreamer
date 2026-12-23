@@ -217,7 +217,7 @@ pages.device = async () => {
     row("Wi-Fi country", country),
     row("Time zone", tz),
     el("div", {class: "row"}, el("span", {class: "k"}, "Volume control"), el("span", {class: "end"}, volume)),
-    row("Digitized Karma Phrases", el("span", {class: "inline phrases"}, phrases, savePhrases)),
+    row("Bit Mantras", el("span", {class: "inline phrases"}, phrases, savePhrases)),
   ), e);
 };
 

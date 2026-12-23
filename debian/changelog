@@ -28,7 +28,7 @@ mucstreamer (1.36.0-1) trixie; urgency=medium
   * Qobuz artist page (app and web pages): the albums are headed "Albums",
     with Similar Artists below them.
   * Web settings, Device page: Phrases (what the HDMI screen's bits spell) is
-    now titled Digitized Karma Phrases.
+    now titled Bit Mantras.
   * App: holding LIBRARY opens it at its first page.
   * App search: a line runs along the box while a search is under way, and a
     Dropbox search with no matches says so.
