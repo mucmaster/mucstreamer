@@ -232,6 +232,19 @@ class Live(unittest.TestCase):
         live.sampler.join(2.5)
         self.assertFalse(live.sampler.is_alive())
 
+class PausedLine(unittest.TestCase):
+    def test_paused_line_keeps_moving_in_place(self):
+        """Paused: the playhead stays, the burst keeps sounding there and the bits keep streaming in."""
+        bits = d.phrase_bits("joy")
+        a = d.wire_points(bits, 60.0, 300.0, 10.0, 100, 1100, 500, crawl=60.0)
+        b = d.wire_points(bits, 60.0, 300.0, 10.4, 100, 1100, 500, crawl=60.4)
+        self.assertEqual(a[0][0][0], b[0][0][0])         # the bits start at the same playhead
+        self.assertNotEqual(a[0], b[0])                  # ... but have moved along
+        self.assertNotEqual(a[1], b[1])                  # the burst oscillates
+        xs = lambda segs: (min(x for s in segs for x, _ in s), max(x for s in segs for x, _ in s))
+        self.assertEqual(xs(a[1]), xs(b[1]))             # in place
+
+
 class LogoLine(unittest.TestCase):
     """The nothing-playing logo's line: the phrase's bits flow into the analogue part, which runs on."""
 

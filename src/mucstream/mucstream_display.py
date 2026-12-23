@@ -1133,20 +1133,23 @@ def progress_points(bits, frac, t, x0, x1, mid, amp=1.0, health="good", noise_se
     return played, segments, tail
 
 
-def wire_points(bits, el, dur, t, x0, x1, mid, amp=1.0, health="good", noise_seed=0):
+def wire_points(bits, el, dur, t, x0, x1, mid, amp=1.0, health="good", noise_seed=0, crawl=None):
     """The "wire" progress line: the phrase's bits come in at the right end of the bar and stream left,
     crossing it in CRAWL_SECONDS, into the music (the burst) at the playhead, which turns them into
     sound that decays behind it into a faint noisy line. Returns three polylines in screen units:
     bits (between the playhead and the right end), burst, noise (behind the playhead).
 
     The bits read left to right in phrase order: the train's front carries the phrase's first bit, so
-    the whole phrase lies on the bar exactly once when the front reaches the left end."""
+    the whole phrase lies on the bar exactly once when the front reaches the left end.
+
+    [crawl]: the seconds the bits have streamed (the track position unless paused: while paused they
+    keep streaming into the playhead, and the burst keeps sounding there, while the playhead stays)."""
     width = x1 - x0
     n = max(1, len(bits))
     bw = width / n
     frac = el / dur if dur else 0.0
     p = x0 + width * max(0.0, min(1.0, frac))
-    front = x1 - width * max(0.0, el) / CRAWL_SECONDS     # below x0 once the crawl is done
+    front = x1 - width * max(0.0, el if crawl is None else crawl) / CRAWL_SECONDS   # below x0 once crawled
     ahead = []
     start = max(p, front)
     if start < x1 - 1e-6:
@@ -1950,11 +1953,13 @@ class Screen:
         frac = el / dur if dur else 0.0
         self.colour = mix(self.colour, HEALTH_COLOURS[health], 0.15)
         if style == "classic":
-            bits, burst, faint = progress_points(self.bits(phrase), frac, t if playing else 0.0, BAR_X0, BAR_X1,
+            bits, burst, faint = progress_points(self.bits(phrase), frac, t, BAR_X0, BAR_X1,
                                                  BAR_Y, health=health)
         else:
-            bits, burst, faint = wire_points(self.bits(phrase), el, dur, t if playing else 0.0, BAR_X0, BAR_X1,
-                                             BAR_Y, health=health)
+            # Paused, the line keeps moving in place: the burst sounds on at the playhead and the bits keep
+            # streaming into it; only the playhead stays.
+            bits, burst, faint = wire_points(self.bits(phrase), el, dur, t, BAR_X0, BAR_X1,
+                                             BAR_Y, health=health, crawl=now.get("crawl"))
         self.lines(surf, mix(GROUND, BRASS, 0.85), bits, 1.4)
         for seg in burst:
             self.lines(surf, self.colour, seg, 1.6)
@@ -2031,6 +2036,7 @@ class App:
         key, phrase = None, self.phrases[0]
         kbps = 0
         track_t0 = 0.0
+        paused_for, last_t = 0.0, 0.0   # seconds paused this track (the bits keep streaming)
         bg, bg_key = None, None
         now = {"state": "stop"}
         polled = 0.0
@@ -2079,10 +2085,14 @@ class App:
                 if now["key"] != key:
                     key = now["key"]
                     track_t0 = t   # each track's art starts in the middle
+                    paused_for = 0.0
                     kbps = 0
                     self.phrase_i = (self.phrase_i + 1) % len(self.phrases)
                     phrase = self.phrases[self.phrase_i]
                     screen.set_art(now.get("art", ""), now.get("uri", ""))
+            if now["state"] == "pause":   # the bits keep streaming while paused (see wire_points)
+                paused_for += max(0.0, min(1.0, t - last_t))
+            last_t = t
             idle = time.monotonic() - idle_since
             # A track is on: playing, or paused for less than saver_minutes.
             on = playing or (now["state"] == "pause" and idle < self.settings["saver_minutes"] * 60)
@@ -2099,7 +2109,7 @@ class App:
                 # The graphics chip moves the art (and its lines) itself: the background is then plain black.
                 want = ("np", screen.art_for, None if screen.gpu else (pos, screen.caption))
                 el = self.elapsed(now, playing)
-                shown = dict(now, elapsed=el)
+                shown = dict(now, elapsed=el, crawl=el + paused_for)
                 whole = want != bg_key
                 if whole:
                     bg_key, bg = want, screen.now_playing_background(pos)
@@ -2112,7 +2122,7 @@ class App:
                     fps = frame_rate(work)
                 # With vsync, present() lines each frame up with the screen's refresh; ticking a little
                 # early leaves that wait to do the last bit, so frames come every 2 refreshes, not 2 or 3.
-                clock.tick(fps * (1.1 if screen.gpu else 1) if playing else 2)
+                clock.tick(fps * (1.1 if screen.gpu else 1))   # paused too: the line keeps moving
                 if time.monotonic() - fps_at >= 300:   # what the Pi manages, for tuning
                     log.info("strip: %.1f frames/s, %.1f ms a frame", frames / (time.monotonic() - fps_at),
                              work * 1000)
@@ -2128,7 +2138,8 @@ class App:
                                           self.last_format, song, redraw=1)
                 strip = None
                 if on:
-                    strip = (dict(now, elapsed=self.elapsed(now, playing)), phrase, self.health.state, playing,
+                    el = self.elapsed(now, playing)
+                    strip = (dict(now, elapsed=el, crawl=el + paused_for), phrase, self.health.state, playing,
                              self.settings["progress"])
                 # The logo's line moves every frame (it transmits the phrase); the logo sweeps across the
                 # screen and everything drifts a little (burn-in).
@@ -2136,7 +2147,7 @@ class App:
                 idle_work = 0.9 * idle_work + 0.1 * spent
                 if time.monotonic() - fps_set >= FPS_HOLD:
                     fps_set = time.monotonic()
-                    if strip and playing:   # the progress line wants the playing rate, as with art
+                    if strip:   # the progress line wants the playing rate (paused too), as with art
                         idle_fps = frame_rate(idle_work)
                     else:
                         idle_fps = min(IDLE_FPS_MAX, frame_rate(idle_work)) if screen.gpu else 2
