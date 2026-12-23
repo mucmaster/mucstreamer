@@ -183,7 +183,7 @@ pages.library = async () => {
 };
 
 pages.device = async () => {
-  const [{settings: s}, choices] = await Promise.all([api("/api/settings"), api("/api/choices")]);
+  const [{settings: s}, choices, vol] = await Promise.all([api("/api/settings"), api("/api/choices"), api("/api/volume")]);
   const e = err();
   const name = el("input", {value: s.name, maxlength: 63, autocapitalize: "off", spellcheck: "false"});
   const saveName = el("button", {class: "primary"}, "Save");
@@ -203,11 +203,20 @@ pages.device = async () => {
   savePhrases.addEventListener("click", busy(savePhrases, async () => {
     try { await setSetting({phrases: phrases.value.split("\n")}, e); render(); } catch {}
   }));
+  // Off: mpd has no volume stage at all. Switching restarts mpd (mucstream_volume.py).
+  const volume = toggle(vol.enabled, async (on, input) => {
+    e.textContent = "";
+    input.disabled = true;
+    try { input.checked = (await api("/api/volume", {enabled: on})).enabled; } catch (x) { input.checked = !on; fail(e, x); }
+    input.disabled = false;
+  });
+  volume.querySelector("input").setAttribute("aria-label", "Volume control");
   page("Device", card(
     row("Name", el("span", {class: "inline"}, name, saveName)),
     row("Address", el("span", {class: "mono"}, `${s.name}.local`)),
     row("Wi-Fi country", country),
     row("Time zone", tz),
+    el("div", {class: "row"}, el("span", {class: "k"}, "Volume control"), el("span", {class: "end"}, volume)),
     row("Phrases", el("span", {class: "inline phrases"}, phrases, savePhrases)),
   ), e);
 };

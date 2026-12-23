@@ -349,7 +349,7 @@ class Page(unittest.TestCase):
         import mucstream_web as web
         for route in (("GET", "/api/player"), ("POST", "/api/player"), ("GET", "/api/player/queue"),
                       ("POST", "/api/player/queue"), ("POST", "/api/player/play"), ("GET", "/api/music/browse"),
-                      ("GET", "/api/music/search")):
+                      ("GET", "/api/music/search"), ("GET", "/api/volume"), ("POST", "/api/volume")):
             op = web.API_OPS[route]
             self.assertTrue(hasattr(admin.Ops, "op_" + op.replace(".", "_")), op)
 

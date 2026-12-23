@@ -33,6 +33,7 @@ import mucstream_reset as reset
 import mucstream_settings as settings
 import mucstream_sshkeys as sshkeys
 import mucstream_update as update
+import mucstream_volume as volume
 import mucstream_webca as webca
 
 SOCKET = os.environ.get("MUCSTREAM_ADMIN_SOCKET", "/run/mucstream-admin/admin.sock")
@@ -141,6 +142,16 @@ class Ops:
             raise Failure(str(e))
         webca.ensure()   # a new name needs a new server certificate
         return {"settings": new}
+
+    # ---- the optional volume control (mucstream_volume.py)
+    def op_volume(self, a):
+        return volume.state()
+
+    def op_volume_set(self, a):
+        try:
+            return volume.change({k: a[k] for k in ("enabled", "level") if k in a})
+        except volume.VolumeError as e:
+            raise Failure(str(e))
 
     def op_updates(self, a):
         return update.status()
@@ -309,6 +320,7 @@ class Ops:
             fav = self._player(favorites.playing, s["track"])
             if fav:
                 s["fav"] = fav
+        s["volume"] = volume.state()["level"]   # None: the volume control is off, so the page shows none
         return s
 
     def op_player_control(self, a):

@@ -143,7 +143,7 @@
     </article>
     <article>
       <h3>Show its stream</h3>
-      <p>Now Playing shows the format the sound card is actually sent, such as FLAC 96/24. No resampling, no mixer, no volume processing.</p>
+      <p>Now Playing shows the format the sound card is actually sent, such as FLAC 96/24. No resampling, no mixer, no volume processing unless you turn on the volume control.</p>
     </article>
     <article>
       <h3>Watch MUCstreamer work</h3>
@@ -285,7 +285,7 @@ the browser within 2 minutes. <strong>DENY</strong> in the app ends the request.
 
 <h3>Player</h3>
 <p>Three tabs: <strong>NOW</strong>, <strong>LIBRARY</strong>, <strong>QUEUE</strong>. The queue lives on the streamer, so music keeps playing when
-the phone sleeps or leaves. There is no volume control: the amplifier sets the level.</p>
+the phone sleeps or leaves. The amplifier sets the level, unless you turn on the streamer's volume control (below, under Sound).</p>
 <h4>Now</h4>
 <p>Art, title, artist and album, then the format the sound card is actually being sent (e.g. <code>FLAC 96/24</code>;
 MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.</p>
@@ -394,6 +394,16 @@ key. After a factory reset, add your key here again.</p>
 <h3>Sound</h3>
 <p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
 its configuration. Now shows the format the sound card is sent.</p>
+<h4>Volume control</h4>
+<p>Off unless you turn it on, for each streamer: <strong>VOLUME CONTROL</strong> on the status page in the app, or
+<strong>Device › Volume control</strong> in the web settings. While it is on, a volume slider shows under the play buttons,
+on <strong>NOW</strong> in the app and on <strong>Player</strong> in the browser.</p>
+<ul>
+<li><strong>Off:</strong> the player has no volume stage, so nothing scales the music. The amplifier sets the level.</li>
+<li><strong>On:</strong> the streamer scales every sample to the level. 16-bit music is sent as 24-bit, even at 100.</li>
+<li>Switching restarts the player, which interrupts the music. If music is playing below 100 when you turn it off, it is
+paused first, because the next sound is at full level: turn the amplifier down, then press play.</li>
+</ul>
 </section>
 
 </main>

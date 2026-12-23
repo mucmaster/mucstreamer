@@ -52,6 +52,12 @@ class Music(private val remote: Remote, val streamer: String) {
     val movable: Boolean get() = playlistActive && currentId != 0L && queue.any { it.id == currentId }
     /** Whether the queue holds tracks from this streamer's Qobuz server (the receiver must be signed in). */
     val queueHasQobuz: Boolean get() = queue.any { Move.isQobuz(it.uri) }
+    /** The level (0-100) while the streamer's volume control is on; null when it is off: no slider then. */
+    var volume by mutableStateOf<Int?>(null); private set
+    private var volumeWant: Int? = null
+    private var volumeSending = false
+    /** Counts changes made here, so an answer read before one doesn't move the slider back. */
+    private var volumeSets = 0
     private var outputCheck = 0
     private var outputFor = -1L
     private var misses = 0
@@ -171,6 +177,9 @@ class Music(private val remote: Remote, val streamer: String) {
                 outputFor = currentId
                 val o = remote.output(streamer)
                 output = o?.let { j -> j.optInt("rate").takeIf { it > 0 }?.let { it to j.optInt("bits") } }
+                val sets = volumeSets
+                val v = remote.volume(streamer)
+                if (sets == volumeSets && !volumeSending) volume = v?.level
                 cardOwner = o?.optString("owner").orEmpty()
                 runCatching { withContext(Dispatchers.IO) { oh.playlistActive() } }.getOrNull()?.let { playlistActive = it }
             }
@@ -197,6 +206,23 @@ class Music(private val remote: Remote, val streamer: String) {
     fun next() = act { it.next() }
     fun previous() = act { it.previous() }
     fun seek(seconds: Int) { position = seconds; act { it.seekSeconds(seconds) } }
+
+    /** Follows the finger: one request at a time, always the newest level. */
+    fun setVolume(level: Int) {
+        volume = level; volumeWant = level; volumeSets++
+        if (volumeSending) return
+        volumeSending = true
+        scope.launch {
+            try {
+                while (true) {
+                    val l = volumeWant ?: break
+                    volumeWant = null
+                    remote.volume(streamer, l)
+                }
+            } finally { volumeSending = false; volumeSets++ }
+        }
+    }
+
     fun playQueued(id: Long) = act { it.seekId(id) }
     fun remove(id: Long) = act { it.deleteId(id) }
     fun clear() = act { it.deleteAll() }

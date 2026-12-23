@@ -84,6 +84,21 @@ class Mpd(unittest.TestCase):
     def test_old_in_place_edit(self):
         self.check(sc.render_mpd(OLD_EDITED_MPD, "/etc"))
 
+    def test_volume_control_changes_only_the_mixer(self):
+        off, on = sc.render_mpd(STOCK_MPD), sc.render_mpd(STOCK_MPD, volume=True)
+        self.assertIn('mixer_type  "software"', on)
+        self.assertNotIn('mixer_type  "none"', on)
+
+        def settings(text):
+            return [l for l in text.splitlines() if l.strip() and not l.startswith("#")]
+        self.assertEqual(settings(on.replace('"software"', '"none"')), settings(off))
+
+    def test_volume_control_is_off_unless_true(self):
+        self.assertFalse(sc.volume_control(sc.DEFAULTS))
+        for v in (None, 0, 1, "true", "false", []):
+            self.assertFalse(sc.volume_control({"volumeControl": v}))
+        self.assertTrue(sc.volume_control({"volumeControl": True}))
+
     def test_stable(self):
         self.assertEqual(sc.render_mpd(STOCK_MPD), sc.render_mpd(STOCK_MPD))
 

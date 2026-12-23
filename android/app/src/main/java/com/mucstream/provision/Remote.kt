@@ -89,6 +89,17 @@ data class ResetAsk(val pin: String, val browser: String, val address: String) {
     }
 }
 
+/** A streamer's optional volume control (GET /volume). [level] is 0-100, or null while it is off or mpd isn't answering. */
+data class VolumeState(val enabled: Boolean, val level: Int?) {
+    companion object {
+        fun parse(body: String): VolumeState? = runCatching {
+            val j = JSONObject(body)
+            val on = j.getBoolean("enabled")
+            VolumeState(on, if (on && !j.isNull("level")) j.optInt("level", -1).takeIf { it in 0..100 } else null)
+        }.getOrNull()
+    }
+}
+
 /** A media server the streamer was given by address (GET /libraries, "added"). */
 data class AddedLibrary(val name: String, val location: String, val offline: Boolean)
 
@@ -579,6 +590,45 @@ class Remote(context: Context, private val store: StreamerStore) {
 
     /** Update now: the streamer updates whatever the mode, window or schedule (it restarts if needed and allowed). */
     fun updateNow(name: String) = post(name, "/updates/run", JSONObject()) { loadUpdates(name, reset = false) }
+
+    /** The selected streamer's optional volume control, or null when it predates it (no row then). */
+    var volume by mutableStateOf<VolumeState?>(null); private set
+    /** True while the switch is being changed: the streamer restarts mpd for it. */
+    var volumeSwitching by mutableStateOf(false); private set
+
+    /** Silent: an older streamer answers 404 and gets no row. [reset] clears the row first (page opened). */
+    fun loadVolume(name: String, reset: Boolean = true) {
+        if (reset) volume = null
+        val o = online[name] ?: return
+        io.execute {
+            val (rc, body) = call(o, "GET", "/volume")
+            val v = if (rc == 200) VolumeState.parse(body) else null
+            main.post { if (selected == name && !volumeSwitching && (rc == 200 || rc == 404 || reset)) volume = v }
+        }
+    }
+
+    /** Puts mpd's volume stage in, or takes it out of the data path (music playing below 100 is paused first). */
+    fun setVolumeControl(name: String, on: Boolean) {
+        val o = online[name] ?: return
+        say(name, ""); busy = true; volumeSwitching = true
+        io.execute {
+            val (rc, body) = call(o, "POST", "/volume", JSONObject().put("enabled", on).toString())
+            main.post {
+                busy = false; volumeSwitching = false
+                if (rc == 200) { if (selected == name) volume = VolumeState.parse(body) } else failed(name, rc)
+            }
+        }
+    }
+
+    /** [name]'s volume control (GET /volume), or after setting its [level]; null if it couldn't be asked. */
+    suspend fun volume(name: String, level: Int? = null): VolumeState? {
+        val o = online[name] ?: return null
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val (rc, body) = if (level == null) call(o, "GET", "/volume")
+                else call(o, "POST", "/volume", JSONObject().put("level", level).toString())
+            if (rc == 200) VolumeState.parse(body) else null
+        }
+    }
 
     /** Forgets the streamer's Qobuz login; it restarts upmpdcli. */
     fun signOutQobuz(name: String) = post(name, "/qobuz", JSONObject().put("signOut", true)) {

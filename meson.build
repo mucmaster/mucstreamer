@@ -21,7 +21,7 @@ modules = files(
   'src/mucstream/mucstream_mdnsname.py', 'src/mucstream/mucstream_netmon.py', 'src/mucstream/mucstream_player.py',
   'src/mucstream/mucstream_reset.py',
   'src/mucstream/mucstream_settings.py', 'src/mucstream/mucstream_sshkeys.py', 'src/mucstream/mucstream_svcconf.py',
-  'src/mucstream/mucstream_update.py',
+  'src/mucstream/mucstream_update.py', 'src/mucstream/mucstream_volume.py',
   'src/mucstream/mucstream_web.py', 'src/mucstream/mucstream_webca.py',
   'src/mucstream/mucstream_wifiwatch.py')
 install_data(modules, install_dir : libdir)

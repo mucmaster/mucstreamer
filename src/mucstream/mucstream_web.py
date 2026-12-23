@@ -151,6 +151,8 @@ API_OPS = {   # (method, path) -> admin op; everything here needs a signed-in br
     ("POST", "/api/access/code"): "access.code",
     ("POST", "/api/certs/renew"): "certs.renew",
     ("POST", "/api/certs/switch"): "certs.switch",
+    ("GET", "/api/volume"): "volume",
+    ("POST", "/api/volume"): "volume.set",
     ("GET", "/api/updates"): "updates",
     ("POST", "/api/updates"): "updates.set",
     ("POST", "/api/updates/run"): "updates.run",
