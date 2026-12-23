@@ -221,7 +221,7 @@ paths:
   /favorites:
     get:
       tags: [player]
-      summary: This streamer's favorite albums and tracks, in order
+      summary: This streamer's favorite albums and tracks (shown as Selections), in order
       responses:
         "200": {$ref: "#/components/responses/Favorites"}
   /favorites/add:

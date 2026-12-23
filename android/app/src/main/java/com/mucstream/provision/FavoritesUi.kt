@@ -118,7 +118,7 @@ internal fun Heart(a: FavoriteAction) {
     var menu by remember { mutableStateOf(false) }
     Box(
         Modifier.size(36.dp).clickable { if (a.lists.size > 1) menu = true else a.lists[0].toggle() }
-            .semantics { contentDescription = if (a.on) "Remove from favorites" else "Add to favorites" },
+            .semantics { contentDescription = if (a.on) "Remove from Selections" else "Add to Selections" },
         contentAlignment = Alignment.Center,
     ) {
         IconCanvas(if (a.on) Icon.HeartFull else Icon.Heart, if (a.on) Brass else Muted, 20.dp)
@@ -226,7 +226,7 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
             }
             if (favs.problem.isNotEmpty()) Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { Message(favs.problem) }
             if (rows.isEmpty()) Box(Modifier.padding(24.dp)) {
-                Text(if (own != null) "Nothing here yet" else if (tab == ALBUMS) "No favorite albums" else "No favorite tracks", style = Body.copy(color = Muted))
+                Text(if (own != null) "Nothing here yet" else if (tab == ALBUMS) "No albums yet" else "No tracks yet", style = Body.copy(color = Muted))
             }
             key(tab) {
                 LazyColumn(Modifier.fillMaxSize(), state = list) {
@@ -262,7 +262,7 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
 private fun TabName(name: String, others: List<String>, dismiss: () -> Unit, save: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(name) }
     val now = text.trim()
-    val ok = now.isNotEmpty() && now != name && (others + listOf("Favorites", "Albums", "Tracks")).none { it.equals(now, ignoreCase = true) }
+    val ok = now.isNotEmpty() && now != name && (others + listOf("Selections", "Albums", "Tracks")).none { it.equals(now, ignoreCase = true) }
     AlertDialog(
         onDismissRequest = dismiss, containerColor = Surface, shape = Shape,
         title = { Text(if (name.isEmpty()) "New tab" else "Rename $name", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },

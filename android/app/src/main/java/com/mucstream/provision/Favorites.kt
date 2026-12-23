@@ -35,12 +35,12 @@ class Saved(val id: String, name: String) {
 }
 
 /**
- * The streamer's favorite albums and tracks, and the tabs its owner made, in their owner's order. The list lives on the streamer
+ * The streamer's favorite albums and tracks (shown as Selections), and the tabs its owner made, in their owner's order. The list lives on the streamer
  * (mucstream_favorites.py), so every phone and browser signed in to it sees the same one. Edits show
  * here at once and are then sent; the streamer's answer is the list as it now is.
  */
 class Favorites(private val remote: Remote, private val streamer: String, private val scope: CoroutineScope) {
-    private val main = Saved("", "Favorites")
+    private val main = Saved("", "Selections")
     val items get() = main.items
     val tabs = mutableStateListOf<Saved>()
     /** The favorites, then the tabs. */

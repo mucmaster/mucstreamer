@@ -85,7 +85,7 @@ function heart(on, what, e, changed) {
     on = !!now;
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", String(on));
-    const label = on ? "Remove from favorites" : "Add to favorites";
+    const label = on ? "Remove from Selections" : "Add to Selections";
     b.setAttribute("aria-label", label);
     b.title = label;
   };
@@ -308,7 +308,7 @@ async function libraries(mine) {
   search.focus({preventScroll: true});
   const libs = (await api("/api/libraries")).libraries.filter((l) => !l.offline && l.udn);
   if (mine !== musicSeq) return;
-  const favs = el("a", {class: "row link", href: "#music?fav=1"}, el("span", {class: "v"}, "Favorites"), el("span", {class: "end muted"}, "›"));
+  const favs = el("a", {class: "row link", href: "#music?fav=1"}, el("span", {class: "v"}, "Selections"), el("span", {class: "end muted"}, "›"));
   box.replaceChildren(favs, ...libs.map((l) => el("a", {class: "row link", href: musicLink(l.udn)},
     el("span", {class: "v"}, l.name), el("span", {class: "end muted"}, "›"))));
   if (!libs.length) box.replaceChildren(favs, row("Libraries", "None found"));
@@ -358,7 +358,7 @@ function trackRow(udn, t, {album, numbered, e}) {
 const oneAlbum = (ts) => ts.every((t) => t.album === ts[0].album);
 
 // ------------------------------------------------------------------ favorites
-/** This streamer's favorites: a tab of albums, one of tracks, and those its owner made (+). The browser
+/** This streamer's favorites, shown as Selections: a tab of albums, one of tracks, and those its owner made (+). The browser
  *  remembers the last one shown. Edit shows a handle to drag each by, × to take it out, and for a tab of
  *  the owner's its name and Delete. */
 async function favorites(mine) {
@@ -378,7 +378,7 @@ async function favorites(mine) {
     draw();
   };
   page("", el("a", {class: "crumb", href: "#music"}, icon("back"), el("span", {}, "Music")),
-    el("h1", {}, "Favorites"), el("div", {class: "favhead"}, tabs, edit), manage, e, box);
+    el("h1", {}, "Selections"), el("div", {class: "favhead"}, tabs, edit), manage, e, box);
   const show = (r) => { all = r; draw(); };
   const change = async (path, body) => {
     e.textContent = "";
@@ -564,7 +564,7 @@ async function favorites(mine) {
     if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = on.offsetLeft;
     edit.hidden = !list.length && !mine && !editing;
     box.replaceChildren(list.length ? el("div", {class: "card"}, ...list.map(entry))
-      : el("div", {class: "muted pad"}, mine ? "Nothing here yet" : tab === "album" ? "No favorite albums" : "No favorite tracks"));
+      : el("div", {class: "muted pad"}, mine ? "Nothing here yet" : tab === "album" ? "No albums yet" : "No tracks yet"));
     if (editing && mine) box.append(el("div", {class: "pills"},
       el("button", {onclick: () => nameForm(mine.name, "Rename", (name) => change("tabs/rename", {tab: mine.id, name}))}, "Rename tab"),
       confirmButton("Delete tab", () => change("tabs/remove", {tab: mine.id}))));

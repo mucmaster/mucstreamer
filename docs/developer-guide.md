@@ -78,7 +78,7 @@ don't have to: these endpoints do that work on the streamer and answer in plain 
 | `GET /player/streamers` | the other streamers' players on the network |
 | `POST /player/move {"to"}` | moves the whole queue, from the same second, to the streamer named `to`, as the app's swipe does; the receiver's queue is replaced and this streamer stops |
 
-The streamer's favorites, for a paired phone (not an assistant). Every answer is the whole list, in order:
+The streamer's favorites, which the app and the web pages show as **Selections**, for a paired phone (not an assistant). Every answer is the whole list, in order:
 `{"favorites": [{fav, kind, source, udn, available, ...}], "tabs": [{id, name, items: [...]}]}`, each entry with the
 fields of a `/search` entry. `tabs` are lists the owner made, with entries like the favorites.
 
