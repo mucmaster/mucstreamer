@@ -103,7 +103,7 @@ LOGO_BRASS = (202, 165, 93)
 WORDMARK, WORDMARK_FONT = "MUCstreamer", "archivo_black.ttf"
 WORDMARK_CAP, WORDMARK_TRACK, WORDMARK_BASE, LOGO_LETTERING = 64, 0.06, 167, 186
 WORDMARK_CENTRE = 610          # PNG px: over the dip between the line's two big pulses (x ~450, ~760)
-NOTE_X0, NOTE_SCALE = 1000, 0.7   # the model's note (and its sharp or flat): PNG px right of NOTE_X0, below
+NOTE_X0, NOTE_SCALE = 1000, 0.55  # the model's note (and its sharp or flat): PNG px right of NOTE_X0, below
                                  # the lettering; drawn at NOTE_SCALE, kept where it meets the line's end
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
@@ -2047,7 +2047,7 @@ class App:
         fps, fps_set = FPS_MAX, -1e9
         parts, idle_work = [], 0.0
         idle_at = frame_at = time.monotonic()
-        idle_frames, idle_gap = 0, 0.0
+        idle_frames, idle_gap, idle_time = 0, 0.0, 0.0
         idle_fps = IDLE_FPS_MAX if screen.gpu else 2
         identifying = False
         while True:
@@ -2154,11 +2154,13 @@ class App:
                 clock.tick(idle_fps * (1.1 if screen.gpu else 1))
                 frame_at, gap = time.monotonic(), time.monotonic() - frame_at
                 if gap < 5:   # not the first frame back from another screen
-                    idle_frames, idle_gap = idle_frames + 1, max(idle_gap, gap)
+                    idle_frames, idle_gap, idle_time = idle_frames + 1, max(idle_gap, gap), idle_time + gap
                 if frame_at - idle_at >= 300:   # how evenly the logo's line moves, for tuning
-                    log.info("detailed screen: %.1f frames/s, longest gap %.0f ms", idle_frames / (frame_at - idle_at),
-                             idle_gap * 1000)
-                    idle_at, idle_frames, idle_gap = frame_at, 0, 0.0
+                    if idle_time:   # counted only while this screen showed
+                        log.info("detailed screen: %.1f frames/s (aiming at %d), %.0f ms a frame, longest gap "
+                                 "%.0f ms, %s", idle_frames / idle_time, idle_fps, idle_work * 1000, idle_gap * 1000,
+                                 "graphics chip" if screen.gpu else "software")
+                    idle_at, idle_frames, idle_gap, idle_time = frame_at, 0, 0.0, 0.0
 
 
 def pretty_format(audio):

@@ -10,10 +10,13 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     fraction-of-a-pixel step.
   * HDMI screen: paused for a minute (was 5), the album art gives way to the
     detailed screen. display.conf saver_minutes still sets it.
-  * HDMI logo: the model's note (with its sharp or flat) is drawn at 70%,
+  * HDMI logo: the model's note (with its sharp or flat) is drawn at 55%,
     in proportion with the MUCstreamer wordmark; its head stays in place.
   * HDMI progress line, paused: it no longer freezes. The playhead stays, the
     burst keeps sounding in place and the bits keep streaming into it.
+  * HDMI: the note is smaller again (55%, was 70%). The detailed screen's
+    journal line counts only time on that screen and adds the target rate,
+    the drawing time per frame and the renderer.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 
