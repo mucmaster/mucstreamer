@@ -24,6 +24,13 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
   * HDMI logo flashing, found: paused past the saver time, the screen took
     the paused track for a new one every frame, so the logo's bits switched
     phrase every frame and flashed between two patterns. Fixed.
+  * A volume control, off by default, for each streamer: a switch on the
+    app's status page and the web settings' Device page, and a slider under
+    the play buttons only while it is on. Off, mpd has mixer_type "none" and
+    no volume stage, as before; on, its software mixer scales the samples.
+    Switching restarts mpd; turning it off pauses music playing below 100.
+    New: GET/POST /volume, "volumeControl" in settings.json. muc-check
+    accepts the software mixer only while that setting is on.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 

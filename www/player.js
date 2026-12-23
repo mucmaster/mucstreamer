@@ -154,13 +154,31 @@ pages.player = async () => {
     iconButton("previous", "Previous", control("previous")), toggle, iconButton("next", "Next", control("next")));
   toggle.addEventListener("click", () => control(state && state.state === "Playing" ? "pause" : "play")());
 
+  // Only on the page while the streamer's volume control is on (Device page).
+  const vol = el("input", {type: "range", min: 0, max: 100, step: 1, class: "np-bar", "aria-label": "Volume"});
+  const volAt = el("span", {class: "mono muted"});
+  const volume = el("div", {class: "np-volume", hidden: true}, el("span", {class: "caps"}, "Volume"), vol, volAt);
+  let volWant = null, volSending = false, volHeld = false, volSets = 0;
+  function showVolume(level) { volume.hidden = level === null; if (level !== null) { vol.value = String(level); volAt.textContent = String(level); } }
+  vol.addEventListener("input", async () => {   // follows the finger: one request at a time, always the newest level
+    volHeld = true;
+    volWant = +vol.value;
+    volAt.textContent = vol.value;
+    if (volSending) return;
+    volSending = true;
+    try {
+      while (volWant !== null) { const level = volWant; volWant = null; volSets++; await api("/api/volume", {level}); }
+    } catch (x) { volWant = null; fail(e, x); } finally { volSending = false; volSets++; }
+  });
+  vol.addEventListener("change", () => { volHeld = false; });
+
   const qhead = el("div", {class: "row qhead"});
   const qlist = el("div", {class: "card qlist"});
   const queueBox = el("div", {}, h2("Queue"), qhead, qlist);
 
   page("", el("div", {class: "np"}, art,
     el("div", {class: "np-side"}, el("div", {class: "np-head"}, title, like), sub, qual,
-      el("div", {class: "np-progress"}, bar, el("div", {class: "np-times"}, at, len)), transport, e)), queueBox);
+      el("div", {class: "np-progress"}, bar, el("div", {class: "np-times"}, at, len)), transport, volume, e)), queueBox);
 
   let state = null, base = 0, baseAt = 0, dragging = false, artKey = null, trackKey = null, queueAt = 0;
 
@@ -239,7 +257,13 @@ pages.player = async () => {
 
   async function poll() {
     if (document.hidden) return;
-    try { show(await api("/api/player")); e.textContent = ""; } catch (x) { fail(e, x); }
+    const sets = volSets;
+    try {
+      const s = await api("/api/player");
+      show(s);
+      if (sets === volSets && !volSending && !volHeld) showVolume(s.volume ?? null);   // not one read before a change
+      e.textContent = "";
+    } catch (x) { fail(e, x); }
   }
   await poll();
   const polling = setInterval(poll, 2000);

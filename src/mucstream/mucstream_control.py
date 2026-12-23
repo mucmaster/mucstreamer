@@ -45,6 +45,10 @@ Endpoints (JSON):
                        or {..., unchanged: true} if the phone has version V already
                        (404 if that library isn't indexed or has no such list)
     GET  /output    -> {rate, bits, format, owner}: what the sound card is being sent ({} if idle)
+    GET  /volume    -> {enabled, level}: the optional volume control (mucstream_volume.py), off by
+                       default; level is 0-100, or null while it is off or mpd isn't answering
+    POST /volume    {"enabled"?: bool, "level"?: 0-100} -> the same. Switching restarts mpd; turning
+                       it off pauses music playing below 100
     GET  /qobuz     -> {signedIn, link}: link is Qobuz's sign-in page, which hands upmpdcli a token
     POST /qobuz     {"signOut": true} -> forgets the token
                        and restarts upmpdcli
@@ -115,6 +119,7 @@ import mucstream_player as player
 import mucstream_reset
 import mucstream_settings
 import mucstream_update
+import mucstream_volume as volume
 
 PORT = 47120
 PAIR_FILE = "/run/mucstream/pair-code"   # "<code> <expiry unix time> [role]"
@@ -396,6 +401,13 @@ class Handler(BaseHTTPRequestHandler):
             return self.favorites(route, body)
         if route == ("GET", "/output"):
             return self.reply(200, mucstream_music.card_output())
+        if route == ("GET", "/volume"):
+            return self.reply(200, volume.state())
+        if route == ("POST", "/volume"):
+            try:
+                return self.reply(200, volume.change(body))
+            except volume.VolumeError as e:
+                return self.reply(e.status, {"error": str(e)})
         if route == ("GET", "/qobuz"):
             return self.reply(200, mucstream_music.qobuz_status(self.connection.getsockname()[0]))
         if route == ("POST", "/qobuz"):

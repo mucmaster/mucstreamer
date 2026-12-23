@@ -237,7 +237,8 @@ browser-first streamer, the top of the web settings shows it); type it in the br
 ## Player
 
 Three tabs: **NOW**, **LIBRARY**, **QUEUE**. The queue lives on the streamer, so music keeps playing when
-the phone sleeps or leaves. There is no volume control: the amplifier sets the level.
+the phone sleeps or leaves. The amplifier sets the level, unless you turn on the
+streamer's [volume control](#volume-control).
 
 ### Now
 
@@ -416,3 +417,14 @@ key. After a factory reset, add your key here again.
 
 The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
 its configuration. Now shows the format the sound card is sent.
+
+### Volume control
+
+Off unless you turn it on, for each streamer: **VOLUME CONTROL** on the status page in the app, or **Device ›
+Volume control** in the web settings. While it is on, a volume slider shows under the play buttons, on **NOW** in the
+app and on **Player** in the browser.
+
+- **Off:** the player has no volume stage, so nothing scales the music. The amplifier sets the level.
+- **On:** the streamer scales every sample to the level. 16-bit music is sent as 24-bit, even at 100.
+- Switching restarts the player, which interrupts the music. If music is playing below 100 when you turn it off, it
+  is paused first, because the next sound is at full level: turn the amplifier down, then press play.

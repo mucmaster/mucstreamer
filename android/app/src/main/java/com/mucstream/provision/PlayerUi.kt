@@ -191,6 +191,8 @@ internal class NowView(
     val position: Int, val duration: Int, val playing: Boolean, val problem: String,
     val toggle: () -> Unit, val next: () -> Unit, val previous: () -> Unit, val seek: (Int) -> Unit,
     val favorite: FavoriteAction? = null,
+    /** 0-100 while the streamer's volume control is on; null: no slider. */
+    val volume: Int? = null, val setVolume: (Int) -> Unit = {},
 )
 
 @Composable
@@ -198,7 +200,8 @@ private fun musicView(m: Music): NowView {
     val e = m.current
     return NowView(e?.art, e?.title, listOfNotNull(e?.artist, e?.album).joinToString(" · "),
         quality(e?.res, m.output.takeIf { m.playing }), m.position, m.duration, m.playing, m.problem,
-        { m.toggle() }, { m.next() }, { m.previous() }, { m.seek(it) }, e?.let { m.favoriteAction(it) })
+        { m.toggle() }, { m.next() }, { m.previous() }, { m.seek(it) }, e?.let { m.favoriteAction(it) },
+        m.volume, { m.setVolume(it) })
 }
 
 internal class MoveTarget(val name: String, val kind: MarkKind, val enabled: Boolean)
@@ -235,6 +238,7 @@ private fun NowPlaying(m: NowView, name: String, move: MoveView? = null, arrived
             ) { IconCanvas(if (m.playing) Icon.Pause else Icon.Play, Ground, 26.dp) }
             Glyph(Icon.Next, "Next") { m.next() }
         }
+        m.volume?.let { Volume(it, m.setVolume) }
         if (m.problem.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Message(m.problem)
@@ -352,6 +356,24 @@ private fun Progress(m: NowView) {
         val shown = dragging?.let { (it * dur).toInt() } ?: m.position
         Text(clock(shown), style = Body.copy(fontFamily = Mono, color = Muted, fontSize = 11.sp))
         Text(if (m.duration > 0) clock(m.duration) else "", style = Body.copy(fontFamily = Mono, color = Muted, fontSize = 11.sp))
+    }
+}
+
+/** Shown only while the streamer's volume control is on (status page). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Volume(level: Int, set: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("VOLUME", style = Caps)
+        Slider(
+            value = level.toFloat(), valueRange = 0f..100f,
+            onValueChange = { v -> v.roundToInt().let { if (it != level) set(it) } },
+            colors = SliderDefaults.colors(thumbColor = Brass, activeTrackColor = Brass, inactiveTrackColor = Line),
+            modifier = Modifier.weight(1f).height(28.dp).semantics { contentDescription = "Volume" },
+        )
+        Text("$level", style = Body.copy(fontFamily = Mono, color = Muted, fontSize = 11.sp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(24.dp))
     }
 }
 

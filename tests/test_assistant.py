@@ -152,7 +152,7 @@ class Assistant(unittest.TestCase):
                       ("GET", "/phones"), ("GET", "/net"), ("POST", "/service/restart"),
                       ("POST", "/factory-reset"), ("POST", "/factory-reset/deny"), ("POST", "/name"),
                       ("POST", "/identify"), ("GET", "/libraries"), ("POST", "/libraries/add"),
-                      ("POST", "/libraries/remove")):
+                      ("POST", "/libraries/remove"), ("GET", "/volume"), ("POST", "/volume")):
             self.assertNotIn(route, control.ASSISTANT_ROUTES)
 
     def test_the_published_spec_matches(self):

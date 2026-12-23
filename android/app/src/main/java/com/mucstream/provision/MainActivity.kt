@@ -58,6 +58,8 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -937,7 +939,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
     BackHandler { close() }
 
     androidx.compose.runtime.LaunchedEffect(name, o?.paired) {
-        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadUpdates(name); r.loadLibraries(name) }
+        if (o?.paired == true) { r.refresh(name); r.loadPhones(name); r.loadQobuz(name); r.loadUpdates(name); r.loadLibraries(name); r.loadVolume(name) }
     }
     // Keep the status live while this page is open (e.g. services coming
     // back after a restart).
@@ -948,7 +950,7 @@ private fun ControlScreen(p: Provisioner, name: String) {
             if (r.online[name]?.paired == true) {
                 r.refresh(name)
                 // The sign-in can change elsewhere (web settings): keep the rows current.
-                r.loadQobuz(name); r.loadUpdates(name, reset = false)
+                r.loadQobuz(name); r.loadUpdates(name, reset = false); r.loadVolume(name, reset = false)
             }
         }
     }
@@ -1077,6 +1079,21 @@ private fun ControlScreen(p: Provisioner, name: String) {
                                 }
                             }
                         }
+                    }
+                }
+
+                // The optional volume control: off, mpd has no volume stage. Its slider is on the player's Now page.
+                r.volume?.let { v ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("VOLUME CONTROL", style = Caps)
+                        Switch(
+                            checked = v.enabled, onCheckedChange = { r.setVolumeControl(name, it) }, enabled = !r.busy,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Ground, checkedTrackColor = Brass, checkedBorderColor = Brass,
+                                uncheckedThumbColor = Muted, uncheckedTrackColor = Surface, uncheckedBorderColor = LineStrong,
+                            ),
+                            modifier = Modifier.semantics { contentDescription = "Volume control" },
+                        )
                     }
                 }
 

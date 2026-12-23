@@ -4,12 +4,13 @@
 Checks that the services that must run are active, that setup is enabled for the next boot, that the
 control service (HTTPS, port 47120) and the web settings (HTTPS, port 443) answer, that mpd and upmpdcli
 read MUCstreamer's own files in /etc/mucstream, that raspotify (no longer used) isn't running, and that mpd's has no mixer, ReplayGain or
-normalisation. An HTTP answer of any
+normalisation (a software mixer is right only when the person turned the volume control on). An HTTP answer of any
 status counts: /status needs a paired phone's certificate, so without one the control service answers 401.
 Prints one line per check; exit 0 = healthy, 1 = something failed.
 Installed as /usr/lib/mucstreamer/muc-check.
 """
 import http.client
+import json
 import os
 import ssl
 import subprocess
@@ -26,7 +27,7 @@ READS = [("mpd.service", "ExecStart", "/etc/mucstream/mpd.conf"),
          ("upmpdcli.service", "ExecStart", "/etc/mucstream/upmpdcli.conf")]
 # No longer part of MUCstreamer; postinst stops and disables it (stock settings would process the sound).
 INACTIVE = ["raspotify.service"]
-MPD_MUST = ['mixer_type  "none"', 'replaygain              "off"', 'volume_normalization    "no"']
+MPD_MUST = ['replaygain              "off"', 'volume_normalization    "no"']
 
 
 def systemctl(verb, unit):
@@ -59,8 +60,16 @@ def mpd_unprocessed():
             text = f.read()
     except OSError as e:
         return False, str(e)
-    missing = [m.split()[0] for m in MPD_MUST if m not in text]
-    return not missing, "missing " + ", ".join(missing) if missing else "no mixer, ReplayGain or normalisation"
+    try:   # the person's volume control switch (mucstream_volume.py): off unless it says true
+        with open("/etc/mucstream/settings.json", encoding="utf-8") as f:
+            volume = json.load(f).get("volumeControl") is True
+    except (OSError, ValueError, AttributeError):
+        volume = False
+    mixer = 'mixer_type  "software"' if volume else 'mixer_type  "none"'
+    missing = [m for m in [mixer] + MPD_MUST if m not in text]
+    if missing:
+        return False, "missing " + ", ".join(" ".join(m.split()) for m in missing)
+    return True, ("volume control on, " if volume else "no mixer, ") + "no ReplayGain or normalisation"
 
 
 def main():

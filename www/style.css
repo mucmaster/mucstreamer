@@ -113,6 +113,8 @@ button.done { border-color: var(--live); color: var(--live); }
 .np-bar { width: 100%; padding: 0; border: 0; background: transparent; accent-color: var(--brass); height: 24px; }
 .np-times { display: flex; justify-content: space-between; font-size: 11px; }
 .np-transport { display: flex; align-items: center; justify-content: space-evenly; margin-top: 10px; }
+.np-volume { display: grid; grid-template-columns: auto 1fr 3ch; gap: 14px; align-items: center; margin-top: 18px; }
+.np-volume .mono { text-align: right; }
 .np-play { width: 72px; height: 72px; border-radius: 50%; border: 0; padding: 0; background: var(--brass); color: var(--ground);
            display: grid; place-items: center; }
 .np-play svg { width: 28px; height: 28px; fill: currentColor; }

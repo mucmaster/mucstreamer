@@ -111,8 +111,9 @@ answer) or 503 (the player isn't running, or the library isn't indexed yet).
 
 ### What it can't do
 
-- **Volume.** There is none, on purpose: the streamer sends music to the DAC without a mixer or any
-  processing, so loudness is set on the amplifier.
+- **Volume.** Off by default, on purpose: the streamer then sends music to the DAC without a mixer or any
+  processing, and loudness is set on the amplifier. The owner can turn a volume control on for a streamer; a
+  phone sets it with `/volume`, an assistant can't.
 - **Search Qobuz.** `/player/play` searches the streamer's index of its music libraries (the NAS).
   Qobuz albums can still be played from the app.
 - **Play on several streamers in sync.** A move is a hand-over, not a copy.

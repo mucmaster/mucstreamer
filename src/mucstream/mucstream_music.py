@@ -442,9 +442,8 @@ def configure_board():
 
 
 # HiFiBerry DAC boards (PCM512x: DAC+, DAC+ Pro, DAC2 Pro...): the DAC chip's own
-# volume and filters. mpd has no mixer, so these are the only level controls:
-# keep them at 0 dB, and de-emphasis (a treble cut meant for pre-emphasised CDs)
-# off. The Digi boards have none of these controls, so this does nothing there.
+# volume and filters. Always at 0 dB, whether or not mpd's own volume control is on
+# (mucstream_volume), and de-emphasis (a treble cut meant for pre-emphasised CDs) off. The Digi boards have none of these controls, so this does nothing there.
 DAC_LEVELS = [
     ("Digital Playback Volume", "207"),          # 0 dB (-103.5 dB + 207 x 0.5 dB)
     ("Digital Playback Switch", "on"),
@@ -485,8 +484,9 @@ def write_service_configs(host=None, wait=True):
     host = host or socket.gethostname()
     qobuz = os.path.isdir(QOBUZ_PLUGIN)
     changed = svcconf.write_all(host, qobuz, os.path.exists("/proc/asound/sndrpihifiberry"))
+    mixer = "software volume" if svcconf.volume_control(svcconf.load_settings()) else "no mixer"
     for unit in changed:
-        print(f"{unit}: reads /etc/mucstream (named {host}; no mixer, resampling, ReplayGain, "
+        print(f"{unit}: reads /etc/mucstream (named {host}; {mixer}, no resampling, ReplayGain, "
               "normalisation or dither)")
         subprocess.run(["systemctl", "restart", unit] + ([] if wait else ["--no-block"]), timeout=60)
     return changed
