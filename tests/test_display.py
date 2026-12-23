@@ -751,6 +751,24 @@ class Render(unittest.TestCase):
         sc.show_idle(parts, 3.0, (0, 0), sc.bits("joy"), d.logo_x(0), None)
         self.save("hint-levels")
 
+    def test_note_drawn_smaller_in_place(self):
+        """The model's note shrinks to NOTE_SCALE, its head (bottom left) staying where it was."""
+        def box(img):
+            area = pygame.Rect(d.NOTE_X0, d.LOGO_LETTERING, img.get_width() - d.NOTE_X0,
+                               img.get_height() - d.LOGO_LETTERING)
+            rs = pygame.mask.from_surface(img.subsurface(area), 8).get_bounding_rects()
+            return rs[0].unionall(rs[1:]).move(area.topleft)
+        for name in d.LOGOS.values():
+            img = pygame.image.load(os.path.join(d.WWW, name))
+            brass = pygame.mask.from_threshold(img, d.LOGO_BRASS + (128,), (60, 60, 60, 255))
+            brass.to_surface(surface=img, setcolor=(0, 0, 0, 0), unsetcolor=None)
+            before = box(img)
+            d.shrink_note(pygame, img)
+            after = box(img)
+            self.assertAlmostEqual(after.h / before.h, d.NOTE_SCALE, delta=0.03, msg=name)
+            self.assertLessEqual(abs(after.left - before.left), 2, name)
+            self.assertLessEqual(abs(after.bottom - before.bottom), 2, name)
+
     def test_changed_rows_drawn_one_a_frame(self):
         """With redraw=1 only one changed part is drawn per call; the rest catch up on later calls."""
         sc = self.screen

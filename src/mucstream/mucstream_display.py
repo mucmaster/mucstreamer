@@ -103,6 +103,8 @@ LOGO_BRASS = (202, 165, 93)
 WORDMARK, WORDMARK_FONT = "MUCstreamer", "archivo_black.ttf"
 WORDMARK_CAP, WORDMARK_TRACK, WORDMARK_BASE, LOGO_LETTERING = 64, 0.06, 167, 186
 WORDMARK_CENTRE = 610          # PNG px: over the dip between the line's two big pulses (x ~450, ~760)
+NOTE_X0, NOTE_SCALE = 1000, 0.7   # the model's note (and its sharp or flat): PNG px right of NOTE_X0, below
+                                 # the lettering; drawn at NOTE_SCALE, kept where it meets the line's end
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
 # Now and then a glint sweeps across the logo.
@@ -1222,6 +1224,23 @@ def set_wordmark(pg, img, cap=WORDMARK_CAP, fonts=None):
         x += g.get_width() + gap
 
 
+def shrink_note(pg, img, scale=NOTE_SCALE):
+    """Draws the logo PNG's note (and its sharp or flat) at [scale], keeping its bottom left corner (the
+    note head) where it was, so it sits by the line's end as before but in proportion with the smaller
+    wordmark.
+    Call after the brass line is taken out, so only the red note is left there."""
+    iw, ih = img.get_size()
+    area = pg.Rect(NOTE_X0, LOGO_LETTERING, iw - NOTE_X0, ih - LOGO_LETTERING)
+    box = pg.mask.from_surface(img.subsurface(area), 8).get_bounding_rects()
+    if not box or scale == 1:
+        return
+    box = box[0].unionall(box[1:]).move(area.topleft)
+    note = img.subsurface(box).copy()
+    img.fill((0, 0, 0, 0), box)
+    small = pg.transform.smoothscale(note, (max(1, round(box.w * scale)), max(1, round(box.h * scale))))
+    img.blit(small, small.get_rect(bottomleft=box.bottomleft))
+
+
 def logo_x(t, speed=LOGO_SWEEP_SPEED):
     """Where the logo's centre is across the screen at [t] seconds (design px): it starts in the middle
     and sweeps evenly between LOGO_SWEEP's ends (a lap of 2 x 800 px takes about 11 minutes), so each
@@ -1442,6 +1461,7 @@ class Screen:
             brass = self.pg.mask.from_threshold(img, LOGO_BRASS + (128,), (60, 60, 60, 255))
             brass.to_surface(surface=img, setcolor=(0, 0, 0, 0), unsetcolor=None)
             set_wordmark(self.pg, img)
+            shrink_note(self.pg, img)
             w, h = int(self.s(LOGO_BOX[0])), int(self.s(LOGO_BOX[1]))
             iw, ih = img.get_size()
             f = min(w / iw, h / ih)

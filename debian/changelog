@@ -10,6 +10,8 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     fraction-of-a-pixel step.
   * HDMI screen: paused for a minute (was 5), the album art gives way to the
     detailed screen. display.conf saver_minutes still sets it.
+  * HDMI logo: the model's note (with its sharp or flat) is drawn at 70%,
+    in proportion with the MUCstreamer wordmark; its head stays in place.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 
