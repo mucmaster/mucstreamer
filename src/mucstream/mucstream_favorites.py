@@ -10,6 +10,11 @@ Beside the favorites the owner can make tabs, lists with a name ("Mood music"): 
 A tab's albums and tracks are entries like the favorites, in one order. An entry's id ("fav") is
 unique across them all, so it can be taken out, moved or played without saying where it is.
 
+Played Today is a third kind of list: every track that has played here since 3:30 this morning, the latest
+first, filled in by the streamer itself (mucstream_played.py). Its entries can be moved or copied to the
+favorites and the tabs, never the other way; it starts again empty at 3:30, in the streamer's time zone, so
+that a late evening stays in one list.
+
 An entry is what the library said about it (mucstream_music.didl_entries), so it can be shown and
 played without asking the library again, plus:
     fav        its id
@@ -25,9 +30,10 @@ Reading the list brings entries up to date, without writing anything:
 - Dropbox: only the file's or folder's path and name are kept, never a link or a sign-in. It plays
   from a phone signed in to that Dropbox; the streamer can't fetch it by itself.
 
-File: /var/lib/mucstream/favorites.json (root only, written only when the list changes). A factory
-reset empties that directory.
+Files: /var/lib/mucstream/favorites.json and, for Played Today, played.json beside it (root only, written
+only when a list changes). A factory reset empties that directory.
 """
+import datetime
 import json
 import logging
 import os
@@ -51,8 +57,12 @@ DROPBOX = "dropbox:"      # the app's ids for Dropbox files (Dropbox.kt)
 QOBUZ = "0$qobuz$"        # upmpdcli's ids for its Qobuz plugin
 VIEW_SECONDS = 30         # how long a brought-up-to-date list is reused (the web player asks every 2 s)
 
+PLAYED = "Played Today"
+DAY_STARTS = datetime.timedelta(hours=3, minutes=30)
+
 _lock = threading.RLock()
 _items = None             # what is saved, {favorites, tabs}; None until read
+_played = None            # {day: "2026-12-23", items}: what played that day; None until read
 _view = (0.0, None)       # (monotonic time, the same as shown)
 
 
@@ -99,18 +109,82 @@ def _tab(data, tab):
     return t
 
 
-def _save(items):
+def _write(path, data):
     """Temp file, fsync, rename: a power cut leaves the last good list."""
-    global _items, _view
-    os.makedirs(os.path.dirname(FILE), exist_ok=True)
-    tmp = FILE + ".tmp"
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"format": FORMAT, **items}, f, separators=(",", ":"))
+        json.dump({"format": FORMAT, **data}, f, separators=(",", ":"))
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp, FILE)
+    os.replace(tmp, path)
+
+
+def _save(items):
+    global _items, _view
+    _write(FILE, items)
     _items, _view = items, (0.0, None)
+
+
+# ------------------------------------------------------------- Played Today
+
+def _played_file():
+    return os.path.join(os.path.dirname(FILE), "played.json")
+
+
+def today(ahead=0):
+    """The day it is for Played Today (until DAY_STARTS, still yesterday's date), or [ahead] days from it."""
+    time.tzset()   # the time zone may have been changed in the settings since this service started
+    return (datetime.datetime.now() - DAY_STARTS + datetime.timedelta(days=ahead)).date().isoformat()
+
+
+def _todays():
+    """The entries of Played Today: none once the day is over."""
+    global _played, _view
+    if _played is None:
+        try:
+            with open(_played_file()) as f:
+                saved = json.load(f)
+            _played = {"day": str(saved["day"]), "items": [e for e in saved["items"] if e.get("kind") == "track" and e.get("fav")]}
+        except FileNotFoundError:
+            _played = {"day": today(), "items": []}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+            log.warning("what played today is unreadable (%s): starting again", e)
+            _played = {"day": today(), "items": []}
+    # A Pi without a clock can start a little in the past, until it has the time from the network:
+    # a list dated tomorrow is then today's.
+    if _played["day"] not in (today(), today(1)):
+        _played, _view = {"day": today(), "items": []}, (0.0, None)
+    return _played["items"]
+
+
+def _save_played(items):
+    global _played, _view
+    new = dict(_played, items=items)
+    _write(_played_file(), new)
+    _played, _view = new, (0.0, None)
+
+
+def day_left():
+    """Seconds until Played Today starts again."""
+    time.tzset()
+    at = datetime.datetime.now() - DAY_STARTS
+    return (datetime.datetime.combine(at.date() + datetime.timedelta(days=1), datetime.time()) - at).total_seconds()
+
+
+def played(entry):
+    """Puts a track that has started to play at the top of Played Today; one already there moves up."""
+    new = clean(entry)
+    if new["kind"] != "track":
+        return
+    with _lock:
+        items = _todays()
+        same = set(keys(new))
+        old = next((f for f in items if same & set(keys(f))), None)
+        if old and old is items[0]:
+            return
+        _save_played([dict(new, fav=old["fav"] if old else secrets.token_hex(6))] + [f for f in items if f is not old][:MAX - 1])
 
 
 # ------------------------------------------------------------- entries
@@ -259,17 +333,22 @@ def _current(f, libs, catalogues):
 
 
 def listing():
-    """{favorites: [...], tabs: [{id, name, items: [...]}]}, in order: what GET /favorites returns."""
+    """{favorites: [...], tabs: [{id, name, items: [...]}], played: [...]}, in order: what GET /favorites
+    returns. An entry of played has "saved": whether it is in the favorites or a tab too."""
     global _view
     with _lock:
+        played_now = _todays()   # first: a new day drops the view
         at, view = _view
         if view is None or time.monotonic() - at > VIEW_SECONDS:
             saved = _load()
-            libs = music.music()["libraries"] if any(f["source"] != "dropbox" for l in _lists(saved) for f in l) else []
+            libs = music.music()["libraries"] \
+                if any(f["source"] != "dropbox" for l in _lists(saved) + [played_now] for f in l) else []
             catalogues = {}
             def now(items):
                 return [_current(f, libs, catalogues) for f in items]
             view = {"favorites": now(saved["favorites"]), "tabs": [dict(t, items=now(t["items"])) for t in saved["tabs"]]}
+            known = {k for l in _lists(view) for f in l for k in keys(f)}
+            view["played"] = [dict(f, saved=any(k in known for k in keys(f))) for f in now(played_now)]
             _view = (time.monotonic(), view)
         return dict(view)
 
@@ -393,13 +472,16 @@ def _index(items, fav):
 
 
 def _find(data, fav):
-    """(the list that [fav] is in, its entry)."""
-    items = next((l for l in _lists(data) if any(f["fav"] == fav for f in l)), [])
+    """(the list that [fav] is in, its entry). Played Today counts where [data] has it."""
+    items = next((l for l in _lists(data) + [data.get("played", [])] if any(f["fav"] == fav for f in l)), [])
     return items, items[_index(items, fav)]
 
 
 def remove(fav):
     with _lock:
+        if any(f["fav"] == fav for f in _todays()):
+            _save_played([f for f in _todays() if f["fav"] != fav])
+            return listing()
         data = _copy()
         items, f = _find(data, fav)
         items.remove(f)
@@ -409,9 +491,9 @@ def remove(fav):
 
 def send(fav, tab=None, copy=False):
     """Moves an entry, or with [copy] copies it, to the top of another list: a tab, or the favorites.
-    One already there stays where it is."""
+    One already there stays where it is. Nothing can be sent to Played Today."""
     with _lock:
-        data = _copy()
+        data = dict(_copy(), played=_todays())
         items, f = _find(data, fav)
         to = _tab(data, tab)["items"] if tab else data["favorites"]
         if to is items:
@@ -448,7 +530,7 @@ def _name(data, name, but=None):
     name = " ".join(name.split()) if isinstance(name, str) else ""
     if not name or len(name) > MAX_NAME:
         raise player.PlayerError(f"a tab's name is 1 to {MAX_NAME} characters", 400)
-    if name.lower() in ["anthology", "albums", "tracks"] + [t["name"].lower() for t in data["tabs"] if t["id"] != but]:
+    if name.lower() in ["anthology", "albums", "tracks", PLAYED.lower()] + [t["name"].lower() for t in data["tabs"] if t["id"] != but]:
         raise player.PlayerError(f"there is already a tab called {name}", 400)
     return name
 

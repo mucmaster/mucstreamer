@@ -257,12 +257,44 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
     }
 }
 
+/**
+ * What has played on this streamer since 3:30 this morning, the latest first. A held row can be dragged to the Anthology or
+ * a tab of its owner's; tapped twice and held, it is copied. Nothing can be put here.
+ */
+@Composable
+internal fun PlayedPage(m: Music, db: Dropbox) {
+    val favs = m.favorites
+    val sending = remember(favs) { Sending() }
+    val prepare = { e: Entry -> if (Favorites.isDropbox(e)) db.prepare(e) else e }
+    fun usable(f: Favorite) = if (f.dropbox) db.signedIn else f.available
+    Box(Modifier.fillMaxSize().onGloballyPositioned { sending.page = it.boundsInRoot() }) {
+        Column(Modifier.fillMaxSize()) {
+            val rows = favs.played.items.toList()
+            Text(Favorites.PLAYED.uppercase(), style = Caps.copy(color = Brass), modifier = Modifier.padding(horizontal = 24.dp, vertical = 10.dp))
+            if (favs.problem.isNotEmpty()) Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { Message(favs.problem) }
+            if (rows.isEmpty()) Box(Modifier.padding(24.dp)) { Text("Nothing yet", style = Body.copy(color = Muted)) }
+            LazyColumn(Modifier.fillMaxSize()) {
+                items(rows, key = { it.fav }) { f ->
+                    val play = { rows.filter(::usable).let { m.playNow(it.map { t -> t.entry }, it.indexOf(f).coerceAtLeast(0), prepare) } }
+                    FavoriteRow(f, m, usable(f), null, sending, play, play = play,
+                        next = { m.playNext(listOf(f.entry), prepare) }, queue = { m.addToQueue(listOf(f.entry), prepare) })
+                }
+            }
+        }
+        SendTargets(sending, favs.lists, "Anthology") { f, to, copy -> favs.send(f, to, copy) }
+    }
+}
+
+/** Whether [f] is the track that is playing. */
+private fun isNow(m: Music, f: Favorite) =
+    !f.album && m.current?.let { c -> Favorites.keys(c, "").first() == Favorites.keys(f.entry, "").first() } == true
+
 /** Asks for a tab's name: a new one ([name] empty), or another for one there is. */
 @Composable
 private fun TabName(name: String, others: List<String>, dismiss: () -> Unit, save: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(name) }
     val now = text.trim()
-    val ok = now.isNotEmpty() && now != name && (others + listOf("Anthology", "Albums", "Tracks")).none { it.equals(now, ignoreCase = true) }
+    val ok = now.isNotEmpty() && now != name && (others + listOf("Anthology", "Albums", "Tracks", Favorites.PLAYED)).none { it.equals(now, ignoreCase = true) }
     AlertDialog(
         onDismissRequest = dismiss, containerColor = Surface, shape = Shape,
         title = { Text(if (name.isEmpty()) "New tab" else "Rename $name", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },
@@ -331,10 +363,11 @@ private class Sending {
     }
 }
 
-/** While a row is held and moved: the tabs it can go to, and its title under the finger. */
+/** While a row is held and moved: the tabs it can go to, and its title under the finger. [main]: what to call the favorites;
+ *  on their own page they show as two tabs, and the row goes to the one of its kind. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BoxScope.SendTargets(s: Sending, to: List<Saved>, drop: (Favorite, Saved, Boolean) -> Unit) {
+private fun BoxScope.SendTargets(s: Sending, to: List<Saved>, main: String? = null, drop: (Favorite, Saved, Boolean) -> Unit) {
     SideEffect { s.drop = drop }
     val f = s.held ?: return
     if (!s.moved) return
@@ -351,8 +384,7 @@ private fun BoxScope.SendTargets(s: Sending, to: List<Saved>, drop: (Favorite, S
                 Box(Modifier.onGloballyPositioned { s.places[t] = it.boundsInRoot() }
                     .background(if (over) Brass else Surface, Shape).border(1.dp, if (over) Brass else LineStrong, Shape)
                     .padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    // The favorites show as two tabs: this goes to the one of its kind.
-                    Text(if (t.id.isEmpty()) (if (f.album) "Albums" else "Tracks") else t.name,
+                    Text(if (t.id.isEmpty()) main ?: (if (f.album) "Albums" else "Tracks") else t.name,
                         style = Body.copy(color = if (over) Ground else Ink, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
@@ -418,7 +450,7 @@ private fun LazyItemScope.FavoriteRow(f: Favorite, m: Music, usable: Boolean, dr
     var menu by remember { mutableStateOf(false) }
     val e = f.entry
     val held = drag?.held == f.fav
-    val now = !f.album && m.current?.let { c -> Favorites.keys(c, "").first() == Favorites.keys(e, "").first() } == true
+    val now = isNow(m, f)
     val touch = LocalHapticFeedback.current
     val tap by rememberUpdatedState { if (usable) onOpen() }
     var place by remember { mutableStateOf<LayoutCoordinates?>(null) }

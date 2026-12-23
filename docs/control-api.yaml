@@ -593,6 +593,13 @@ components:
                     id: {type: string}
                     name: {type: string}
                     items: {type: array, items: {$ref: "#/components/schemas/Favorite"}}
+              played:
+                type: array
+                description: "Played Today: the tracks played since 3:30 in the morning (streamer time), the latest first; filled in by the streamer"
+                items:
+                  allOf:
+                    - {$ref: "#/components/schemas/Favorite"}
+                    - {type: object, properties: {saved: {type: boolean, description: whether it is in the favorites or a tab too}}}
   schemas:
     Favorite:
       type: object

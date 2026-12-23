@@ -59,4 +59,12 @@ class FavoritesTest {
         assertEquals("c3", tab.of(track("http://nas:8200/MediaItems/1.flac"), "uuid:nas")?.fav)
         assertEquals(null, tab.of(track("http://nas:8200/MediaItems/2.flac"), "uuid:nas"))
     }
+
+    @Test fun playedTodayFromTheStreamer() {
+        assertEquals(null, Favorites.parse(JSONObject("""{"favorites": []}"""), "played"))   // an older streamer
+        val f = Favorites.parse(JSONObject("""{"favorites": [], "tabs": [], "played": [
+            {"fav": "d4", "kind": "track", "container": false, "id": "x", "title": "So What", "udn": "uuid:nas", "available": true, "saved": false,
+             "res": {"url": "http://nas:8200/MediaItems/1.flac", "protocolInfo": "http-get:*:audio/flac:*"}}]}"""), "played")!!.single()
+        assertEquals("d4" to "So What", f.fav to f.entry.title)
+    }
 }

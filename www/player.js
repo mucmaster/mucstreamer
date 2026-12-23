@@ -279,6 +279,7 @@ let musicSeq = 0;
 pages.music = async (params) => {
   const mine = ++musicSeq;
   if (params.get("fav")) return favorites(mine);
+  if (params.get("played")) return favorites(mine, true);
   const udn = params.get("u");
   if (!udn) return libraries(mine);
   return folder(mine, udn, params.get("id") || "0");
@@ -309,9 +310,9 @@ async function libraries(mine) {
   const libs = (await api("/api/libraries")).libraries.filter((l) => !l.offline && l.udn);
   if (mine !== musicSeq) return;
   const favs = el("a", {class: "row link", href: "#music?fav=1"}, el("span", {class: "v"}, "Anthology"), el("span", {class: "end muted"}, "›"));
-  box.replaceChildren(favs, ...libs.map((l) => el("a", {class: "row link", href: musicLink(l.udn)},
-    el("span", {class: "v"}, l.name), el("span", {class: "end muted"}, "›"))));
-  if (!libs.length) box.replaceChildren(favs, row("Libraries", "None found"));
+  const played = el("a", {class: "row link", href: "#music?played=1"}, el("span", {class: "v"}, "Played Today"), el("span", {class: "end muted"}, "›"));
+  box.replaceChildren(favs, ...(libs.length ? libs.map((l) => el("a", {class: "row link", href: musicLink(l.udn)},
+    el("span", {class: "v"}, l.name), el("span", {class: "end muted"}, "›"))) : [row("Libraries", "None found")]), played);
 }
 
 function found(r, e) {
@@ -360,14 +361,16 @@ const oneAlbum = (ts) => ts.every((t) => t.album === ts[0].album);
 // ------------------------------------------------------------------ favorites
 /** This streamer's favorites, shown as the Anthology: a tab of albums, one of tracks, and those its owner made (+). The browser
  *  remembers the last one shown. Edit shows a handle to drag each by, × to take it out, and for a tab of
- *  the owner's its name and Delete. */
-async function favorites(mine) {
+ *  the owner's its name and Delete.
+ *  [played]: Played Today instead, what has played on the streamer since 3:30 this morning. Its rows can be taken to
+ *  those lists; nothing can be put in it. */
+async function favorites(mine, played = false) {
   const e = err();
   const box = el("div");
   const edit = el("button", {}, "Edit");
   const tabs = el("div", {class: "tabs", role: "tablist"});
   const manage = el("div", {class: "tabedit"});
-  let all = {favorites: [], tabs: []}, list = [], editing = false;
+  let all = {favorites: [], tabs: [], played: []}, list = [], editing = false;
   let tab = "album";
   try { tab = localStorage.getItem("favorites-tab") || tab; } catch { /* no storage: albums */ }
   const own = () => all.tabs.find((t) => t.id === tab);
@@ -378,7 +381,7 @@ async function favorites(mine) {
     draw();
   };
   page("", el("a", {class: "crumb", href: "#music"}, icon("back"), el("span", {}, "Music")),
-    el("h1", {}, "Anthology"), el("div", {class: "favhead"}, tabs, edit), manage, e, box);
+    el("h1", {}, played ? "Played Today" : "Anthology"), played ? null : el("div", {class: "favhead"}, tabs, edit), manage, e, box);
   const show = (r) => { all = r; draw(); };
   const change = async (path, body) => {
     e.textContent = "";
@@ -436,7 +439,7 @@ async function favorites(mine) {
       b.addEventListener("click", busy(b, play(f, mode, b)));
       actions.append(b);
     }
-    actions.append(heart(true, () => ({fav: f.fav}), e, (on, r) => show(r)));
+    actions.append(heart(!played || f.saved, () => ({fav: f.fav}), e, (on, r) => show(r)));
     const len = seconds((f.res || {}).duration);
     const tap = el("div", {class: cls, role: "button", tabindex: 0}, cover(f.art, null, "thumb"), text,
       el("span", {class: "end"}, el("span", {class: "mono muted"}, len ? clock(len) : ""),
@@ -451,8 +454,9 @@ async function favorites(mine) {
    *  second time copies it. The tabs it can go to show while it is held. A click waits a moment to see
    *  whether a second press follows. */
   function sendable(r, f) {
-    const targets = [...(own() ? [{id: null, name: f.kind === "album" ? "Albums" : "Tracks"}] : []), ...all.tabs.filter((t) => t.id !== tab)];
-    if (!all.tabs.length || !targets.length) return r;
+    const targets = played ? [{id: null, name: "Anthology"}, ...all.tabs]
+      : !all.tabs.length ? [] : [...(own() ? [{id: null, name: f.kind === "album" ? "Albums" : "Tracks"}] : []), ...all.tabs.filter((t) => t.id !== tab)];
+    if (!targets.length) return r;
     r.classList.add("sendable");
     r.draggable = false;
     let released = 0, clicking = null, passing = false, skip = false, end = null;
@@ -554,6 +558,10 @@ async function favorites(mine) {
     grip.addEventListener("pointercancel", done);
   }
   function draw() {
+    if (played) {
+      list = all.played;
+      return box.replaceChildren(list.length ? el("div", {class: "card"}, ...list.map(entry)) : el("div", {class: "muted pad"}, "Nothing yet"));
+    }
     if (tab !== "track" && !own()) tab = "album";   // also when another browser or a phone deleted it
     const mine = own();
     list = mine ? mine.items : all.favorites.filter((f) => f.kind === tab);
@@ -570,7 +578,22 @@ async function favorites(mine) {
       confirmButton("Delete tab", () => change("tabs/remove", {tab: mine.id}))));
   }
   const r = await api("/api/favorites");
-  if (mine === musicSeq) show(r);
+  if (mine !== musicSeq || current !== "music") return;
+  show(r);
+  if (!played) return;
+  // Tracks arrive as they play. Not while a row is held or its actions are open.
+  const shown = () => all.played.map((f) => f.fav + f.available + f.saved).join();
+  const again = setInterval(async () => {
+    const idle = () => mine === musicSeq && !document.hidden && !box.querySelector(".sending, .actions:not([hidden])");
+    if (!idle()) return;
+    try {
+      const now = await api("/api/favorites"), before = shown();
+      if (!idle()) return;
+      all = now;
+      if (shown() !== before) draw();
+    } catch { /* next time */ }
+  }, 5000);
+  leave = () => clearInterval(again);
 }
 
 async function folder(mine, udn, id) {
