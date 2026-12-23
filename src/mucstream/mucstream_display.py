@@ -107,7 +107,8 @@ NOTE_X0, NOTE_SCALE = 1000, 0.65  # the model's note (and its sharp or flat): PN
                                  # the lettering; drawn at NOTE_SCALE
 NOTE_LEFT = 1150               # PNG px where the note's head starts: the head sits just right of the middle
                                # of the line's flat end (x 1046..1268, middle 1157), unless that would take
-NOTE_INSET = 20                # the note past the line's end: it ends NOTE_INSET px before LOGO_END
+NOTE_INSET = 20                # the note past the line's end: it ends NOTE_INSET px before LOGO_END;
+NOTE_SHIFT = 44                # then it moves left a little under its head's width (~52 px at NOTE_SCALE)
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
 # Now and then a glint sweeps across the logo.
@@ -1243,7 +1244,7 @@ def shrink_note(pg, img, scale=NOTE_SCALE):
     note = img.subsurface(box).copy()
     img.fill((0, 0, 0, 0), box)
     small = pg.transform.smoothscale(note, (max(1, round(box.w * scale)), max(1, round(box.h * scale))))
-    left = min(NOTE_LEFT, LOGO_END - NOTE_INSET - small.get_width())   # never past the line's end
+    left = min(NOTE_LEFT, LOGO_END - NOTE_INSET - small.get_width()) - NOTE_SHIFT   # never past the line's end
     img.blit(small, small.get_rect(bottomleft=(left, box.bottom)))
 
 
