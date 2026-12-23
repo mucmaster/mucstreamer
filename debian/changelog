@@ -41,6 +41,9 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     moved or copied to the Anthology and its tabs, never the other way.
     New: "played" in GET /favorites; /var/lib/mucstream/played.json.
   * App: holding LIBRARY opens it at its first page.
+  * Web pages: Qobuz albums and tracks play and queue. upmpdcli has no metadata
+    for a Qobuz album or folder, and the web player gave up there. A Qobuz
+    album's page also has its own title, and Back goes to the list it is in.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 

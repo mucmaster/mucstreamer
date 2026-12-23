@@ -412,6 +412,7 @@ BROWSE_PAGE = 200
 BROWSE_CACHE_SECONDS = 120   # upmpdcli's Qobuz Favourites take ~10 s a request: going back is instant
 _cd_urls = {}
 _browse_cache = {}
+_folders = {}   # (udn, id) -> (title, parent id) of folders seen in a listing, for libraries that don't say
 _browse_lock = threading.Lock()
 
 
@@ -494,7 +495,8 @@ def browse(udn, oid="0", start=0):
             return hit[1]
     url = cd_url(lib["location"])
     items, total = _browse(url, oid, "BrowseDirectChildren", start, BROWSE_PAGE)
-    title, parent = lib["name"], ""
+    with _browse_lock:
+        title, parent = _folders.get((udn, oid), (lib["name"], ""))
     if oid != "0":
         try:
             meta, _ = _browse(url, oid, "BrowseMetadata", 0, 1)
@@ -509,17 +511,22 @@ def browse(udn, oid="0", start=0):
         if len(_browse_cache) > 200:
             _browse_cache.clear()
         _browse_cache[key] = (now, out)
+        if len(_folders) > 5000:
+            _folders.clear()
+        _folders.update({(udn, e["id"]): (e["title"], oid) for e in items if e.get("container")})
     return out
 
 
 def item_tracks(url, oid):
     """The playable tracks of a library entry, in order: a track itself, or a folder's tracks (an
-    artist's folder holds albums: one level further down)."""
+    artist's folder holds albums: one level further down).
+
+    upmpdcli's Qobuz plugin has BrowseMetadata for tracks only: for an album or a folder it answers an
+    empty list, and a track comes back with another id. So only a playable track settles it; anything
+    else is asked for its children."""
     meta, _ = _browse(url, oid, "BrowseMetadata", 0, 1)
-    if not meta:
-        raise PlayerError("that isn't in the library any more", 404)
-    if not meta[0]["container"]:
-        return [meta[0]]
+    if meta and not meta[0]["container"] and (meta[0].get("res") or {}).get("url"):
+        return [dict(meta[0], id=oid)]
     out, subs, at = [], [], 0
     while len(out) < MAX_INSERT:
         page, total = _browse(url, oid, "BrowseDirectChildren", at, 500)
@@ -534,7 +541,21 @@ def item_tracks(url, oid):
                 break
             page, _ = _browse(url, sub["id"], "BrowseDirectChildren", 0, MAX_INSERT - len(out))
             out += [e for e in page if not e["container"]]
+    if not any((e.get("res") or {}).get("url") for e in out) and "$" in oid:
+        # A Qobuz track Qobuz wouldn't describe on its own: the list it is in has it.
+        out = listed_track(url, oid)
     return out[:MAX_INSERT]
+
+
+def listed_track(url, oid):
+    """[the track [oid]] as its parent's listing has it, or []. The parent's id is the part before the last $."""
+    at = 0
+    while True:
+        page, total = _browse(url, oid.rpartition("$")[0], "BrowseDirectChildren", at, 500)
+        found = [e for e in page if e["id"] == oid and not e["container"]]
+        at += len(page)
+        if found or not page or at >= total:
+            return found
 
 
 def play_item(udn, oid, mode="replace", start_id=None, r=None):
