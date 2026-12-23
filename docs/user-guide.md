@@ -277,7 +277,7 @@ or with `sudo mucstream-library add <address>` on the streamer.
 
 ### Favorites
 
-<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites, from the NAS, Qobuz and Dropbox"></p>
+<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites: the ALBUMS tab"> <img src="assets/app/20-favorites-tracks.webp" width="240" alt="Favorites: the TRACKS tab"></p>
 
 **Library › Favorites**. Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS,
 Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
