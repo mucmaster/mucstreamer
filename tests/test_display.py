@@ -235,6 +235,27 @@ class Live(unittest.TestCase):
 class LogoLine(unittest.TestCase):
     """The nothing-playing logo's line: the phrase's bits flow into the analogue part, which runs on."""
 
+    def test_bits_do_not_flash_as_they_move(self):
+        """A run of the bits line moved by a fraction of a pixel keeps the same ink, pixel for pixel
+        shifted: its edge pixels get their exact share, so it can't flash."""
+        if pygame is None:
+            self.skipTest("pygame not installed")
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+        pygame.init()
+        sc = d.Screen.__new__(d.Screen)
+        sc.pg = pygame
+        inks, widths = [], []
+        for i in range(8):
+            surf = pygame.Surface((60, 40))
+            surf.fill((0, 0, 0))
+            dx = i / 8
+            sc.square_lines(surf, (200, 200, 200), [(10 + dx, 30), (25 + dx, 30), (25 + dx, 10), (40 + dx, 10)], 5.3)
+            a = pygame.surfarray.array3d(surf)[:, :, 0]
+            inks.append(int(a.sum()))
+            widths.append(int(a[:, 20].sum()))   # across the upright run
+        self.assertLess(max(inks) - min(inks), 0.01 * max(inks))
+        self.assertLess(max(widths) - min(widths), 0.02 * max(widths))
+
     def test_phase_keeps_the_logos_crests(self):
         for i, x in enumerate(d.LOGO_HALVES):
             self.assertAlmostEqual(d.logo_phase(x), i * 3.141592653589793)
@@ -326,7 +347,7 @@ class Helpers(unittest.TestCase):
     def test_settings(self):
         with tempfile.TemporaryDirectory() as t:
             p = os.path.join(t, "display.conf")
-            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 5, "progress": "wire",
+            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 1, "progress": "wire",
                                                    "art_speed": 2.4, "render": "native"})
             with open(p, "w") as f:
                 f.write("title = off\nsaver_minutes = 10\nprogress = classic\nart_speed = 5\nrender = scaled\n# x = y\n")
@@ -729,6 +750,24 @@ class Render(unittest.TestCase):
         parts = sc.idle_parts(v, "1.34.1", "24 / 96")
         sc.show_idle(parts, 3.0, (0, 0), sc.bits("joy"), d.logo_x(0), None)
         self.save("hint-levels")
+
+    def test_note_drawn_smaller_in_place(self):
+        """The model's note shrinks to NOTE_SCALE, its head (bottom left) staying where it was."""
+        def box(img):
+            area = pygame.Rect(d.NOTE_X0, d.LOGO_LETTERING, img.get_width() - d.NOTE_X0,
+                               img.get_height() - d.LOGO_LETTERING)
+            rs = pygame.mask.from_surface(img.subsurface(area), 8).get_bounding_rects()
+            return rs[0].unionall(rs[1:]).move(area.topleft)
+        for name in d.LOGOS.values():
+            img = pygame.image.load(os.path.join(d.WWW, name))
+            brass = pygame.mask.from_threshold(img, d.LOGO_BRASS + (128,), (60, 60, 60, 255))
+            brass.to_surface(surface=img, setcolor=(0, 0, 0, 0), unsetcolor=None)
+            before = box(img)
+            d.shrink_note(pygame, img)
+            after = box(img)
+            self.assertAlmostEqual(after.h / before.h, d.NOTE_SCALE, delta=0.03, msg=name)
+            self.assertLessEqual(abs(after.left - before.left), 2, name)
+            self.assertLessEqual(abs(after.bottom - before.bottom), 2, name)
 
     def test_changed_rows_drawn_one_a_frame(self):
         """With redraw=1 only one changed part is drawn per call; the rest catch up on later calls."""

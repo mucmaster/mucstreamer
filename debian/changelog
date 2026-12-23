@@ -4,6 +4,14 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     read in a background thread (systemctl, vcgencmd, ip and iw used to run
     between frames), changed rows are drawn one a frame, and the journal logs
     the frame rate and longest gap every 5 minutes.
+  * HDMI logo: the moving bits no longer flash. Their level and upright runs
+    are drawn as rectangles whose edge pixels get exactly their share of the
+    colour, instead of antialiased lines whose ink shifted with each
+    fraction-of-a-pixel step.
+  * HDMI screen: paused for a minute (was 5), the album art gives way to the
+    detailed screen. display.conf saver_minutes still sets it.
+  * HDMI logo: the model's note (with its sharp or flat) is drawn at 70%,
+    in proportion with the MUCstreamer wordmark; its head stays in place.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 
