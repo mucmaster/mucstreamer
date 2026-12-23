@@ -347,7 +347,7 @@ class Helpers(unittest.TestCase):
     def test_settings(self):
         with tempfile.TemporaryDirectory() as t:
             p = os.path.join(t, "display.conf")
-            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 5, "progress": "wire",
+            self.assertEqual(d.read_settings(p), {"title": True, "saver_minutes": 1, "progress": "wire",
                                                    "art_speed": 2.4, "render": "native"})
             with open(p, "w") as f:
                 f.write("title = off\nsaver_minutes = 10\nprogress = classic\nart_speed = 5\nrender = scaled\n# x = y\n")

@@ -42,7 +42,7 @@ Where the track comes from:
 
 Settings, all optional:
 - /etc/mucstream/display.conf, `key = value` lines: title = off (no song, artist and format
-  lines under the art), saver_minutes = 5 (paused this long, the art gives way to the detailed screen), progress = wire | classic, art_speed = 2.4 (px a second; 0 holds it still),
+  lines under the art), saver_minutes = 1 (paused this long, the art gives way to the detailed screen), progress = wire | classic, art_speed = 2.4 (px a second; 0 holds it still),
   render = native | scaled (scaled: draw at 1280 x 720 and let SDL smooth it up, less work).
 - /etc/mucstream/phrases, one phrase per line (else the package's /usr/share/mucstream/phrases):
   the phrases the bits spell, one per track in turn.
@@ -112,7 +112,7 @@ IDLE_FPS_MAX = 20
 PHRASE_FILES = ["/etc/mucstream/phrases", os.path.join(SHARE, "phrases")]
 SETTINGS_FILE = "/etc/mucstream/display.conf"
 DRM = "/sys/class/drm"
-SAVER_MINUTES = 5
+SAVER_MINUTES = 1
 CHECK_SCREEN = 5               # seconds between looks for a screen
 # Burn-in: the art drifts to the right and wraps round: when it is half off the right edge it starts
 # coming in from the left (a second copy, so for a while both halves show). Up and down it bounces
