@@ -277,7 +277,7 @@ or with `sudo mucstream-library add <address>` on the streamer.
 
 ### Favorites
 
-<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites: the ALBUMS tab"> <img src="assets/app/20-favorites-tracks.webp" width="240" alt="Favorites: the TRACKS tab"></p>
+<p><img src="assets/app/19-favorites.webp" width="240" alt="Favorites: the ALBUMS tab"> <img src="assets/app/20-favorites-tracks.webp" width="240" alt="Favorites: the TRACKS tab"> <img src="assets/app/21-favorites-own-tab.webp" width="240" alt="Favorites: a tab of your own"> <img src="assets/app/22-favorites-move.webp" width="240" alt="Favorites: moving a track to another tab"></p>
 
 **Library › Favorites**. Each streamer keeps one list of favorite albums and one of favorite tracks, from the NAS,
 Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
@@ -289,8 +289,9 @@ Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees
   tracks together, and shows in the app and the browser alike. Slide the names sideways when they don't all fit.
 - Once you have tabs of your own, the heart asks where to save: **Favorites** or any of them, with a filled heart beside
   those it is already in. In a long-press menu this is **Save to…**. Something can be in several.
-- Move to another tab: hold a row until it lights up, then drag. The other tabs appear; let go on one. Let go anywhere
-  else and nothing changes. To copy instead, tap the row twice and hold the second time, then drag.
+- Move to another tab: hold a row until it lights up, then drag. The other tabs appear along the edge of the
+  screen; let go there and it goes to the lit one. Let go anywhere else and nothing changes. To copy instead, tap the
+  row twice and hold the second time, then drag. The panel says **MOVE TO** or **COPY TO**.
 - To rename or delete a tab, open it, then **EDIT › RENAME** or **DELETE**. Deleting takes its list with it, not the music.
 - Tap an album to open it, a track to play the tracks of that tab from there on.
 - Change the order: tap **EDIT**, then drag a row by the handle on its left, or hold a finger on the row until it lights up and

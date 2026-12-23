@@ -439,7 +439,7 @@ async function favorites(mine) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       clearTimeout(clicking);
-      clicking = setTimeout(() => { passing = true; try { r.click(); } finally { passing = false; } }, 300);
+      clicking = setTimeout(() => { passing = true; try { r.click(); } finally { passing = false; } }, 400);
     }, true);
     r.addEventListener("dragstart", (ev) => ev.preventDefault());
     r.addEventListener("contextmenu", (ev) => { if (end) ev.preventDefault(); });   // a held finger
@@ -447,12 +447,18 @@ async function favorites(mine) {
     r.addEventListener("pointerdown", (ev) => {
       if (ev.button || !ev.isPrimary || ev.target.closest("button")) return;
       skip = false;
-      const copy = ev.timeStamp - released < 350;
-      if (copy) clearTimeout(clicking);
       const from = [ev.clientX, ev.clientY], mouse = ev.pointerType === "mouse";
+      // A finger's second tap may come late, after the first has played the row: it still copies, never moves.
+      const copy = ev.timeStamp - released < (mouse ? 450 : 1000);
+      if (copy) clearTimeout(clicking);
       let panel = null, over = null;
       const at = (m) => {
-        const hit = document.elementsFromPoint(m.clientX, m.clientY).find((x) => x.classList.contains("sendto"));
+        // Anywhere on the panel, or past it to the edge of the page, counts as the tab nearest to the pointer.
+        const p = panel.getBoundingClientRect();
+        const on = panel.classList.contains("low") ? m.clientY >= p.top : m.clientY <= p.bottom;
+        const far = (x) => { const b = x.getBoundingClientRect();
+          return Math.hypot(Math.max(b.left - m.clientX, 0, m.clientX - b.right), Math.max(b.top - m.clientY, 0, m.clientY - b.bottom)); };
+        const hit = on ? [...panel.querySelectorAll(".sendto")].reduce((a, b) => far(b) < far(a) ? b : a) : null;
         if (hit !== over) { if (over) over.classList.remove("over"); over = hit; if (over) over.classList.add("over"); }
       };
       const lift = (m) => {
@@ -472,7 +478,7 @@ async function favorites(mine) {
         if (mouse) { clearTimeout(hold); lift(m); } else end();   // a finger that moves first scrolls
       };
       const up = (u) => {
-        released = u.timeStamp;
+        released = panel ? 0 : u.timeStamp;
         const to = over && over.target;
         skip = !!panel;
         end();
