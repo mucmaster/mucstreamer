@@ -1,29 +1,19 @@
-mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
+mucstreamer (1.36.0-1) trixie; urgency=medium
 
-  * HDMI detailed screen: the logo's line moves more evenly. The figures are
-    read in a background thread (systemctl, vcgencmd, ip and iw used to run
-    between frames), changed rows are drawn one a frame, and the journal logs
-    the frame rate and longest gap every 5 minutes.
-  * HDMI logo: the moving bits no longer flash. Their level and upright runs
-    are drawn as rectangles whose edge pixels get exactly their share of the
-    colour, instead of antialiased lines whose ink shifted with each
-    fraction-of-a-pixel step.
-  * HDMI screen: paused for a minute (was 5), the album art gives way to the
-    detailed screen. display.conf saver_minutes still sets it.
-  * HDMI logo: the model's note (with its sharp or flat) is drawn at 55%,
-    in proportion with the MUCstreamer wordmark; its head stays in place.
-  * HDMI progress line, paused: it no longer freezes. The playhead stays, the
-    burst keeps sounding in place and the bits keep streaming into it.
-  * HDMI logo: the analogue part now starts at the level of the bit going
-    into it, not the middle, and swings up or down quickly when that bit
-    changes, easing into the ripple over its first 30 px.
-  * HDMI: the note is drawn at 65% (was 70%), around the middle of
-    the line's flat end and ending before the line does.
-  * HDMI: the detailed screen's journal line counts only time on that screen
-    and adds the target rate, the drawing time per frame and the renderer.
-  * HDMI logo flashing, found: paused past the saver time, the screen took
-    the paused track for a new one every frame, so the logo's bits switched
-    phrase every frame and flashed between two patterns. Fixed.
+  * Anthology: each streamer keeps its own lists of albums and tracks, from
+    the NAS, Qobuz and Dropbox alike, shared by every phone and browser
+    signed in to it. It opens the Library (app) and Music (web pages), with
+    ALBUMS and TRACKS tabs and up to 20 named tabs of your own. A heart and
+    the menus add and remove; Edit drags entries into order; holding a row
+    and dragging it moves it to another tab, a tap first copies it. Dropbox
+    entries keep only the file's name and path, and play from a phone signed
+    in to that Dropbox. New: /var/lib/mucstream/favorites.json and the
+    /favorites API.
+  * Played Today, last in the Library (app and web pages): every track that has
+    played on the streamer since 3:30 in the morning, filled in by the streamer
+    (mucstream_played.py waits on mpd's "idle", no polling). Its tracks can be
+    moved or copied to the Anthology and its tabs, never the other way.
+    New: "played" in GET /favorites; /var/lib/mucstream/played.json.
   * A volume control, off by default, for each streamer: a switch on the
     app's status page and the web settings' Device page, and a slider under
     the play buttons only while it is on. Off, mpd has mixer_type "none" and
@@ -31,22 +21,38 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     Switching restarts mpd; turning it off pauses music playing below 100.
     New: GET/POST /volume, "volumeControl" in settings.json. muc-check
     accepts the software mixer only while that setting is on.
-  * The favorites are now called the Anthology in the app, the web pages and the
-    guides. Lists already saved stay as they are: the file
-    (/var/lib/mucstream/favorites.json) and the /favorites API keep their
-    names.
-  * Played Today, last in the Library (app and web pages): every track that has
-    played on the streamer since 3:30 in the morning, filled in by the streamer
-    (mucstream_played.py waits on mpd's "idle", no polling). Its tracks can be
-    moved or copied to the Anthology and its tabs, never the other way.
-    New: "played" in GET /favorites; /var/lib/mucstream/played.json.
-  * App: holding LIBRARY opens it at its first page.
   * Web pages: Qobuz albums and tracks play and queue. upmpdcli answers
     HTTP 500 when asked to describe a Qobuz album or folder, and the web player
     gave up there. Qobuz lists over 200 entries offer More. A Qobuz
     album's page also has its own title, and Back goes to the list it is in.
+  * Qobuz artist page (app and web pages): the albums are headed "Albums",
+    with Similar Artists below them.
+  * App: holding LIBRARY opens it at its first page.
+  * App search: a line runs along the box while a search is under way, and a
+    Dropbox search with no matches says so.
+  * App status page: temperature, power, signal, disconnects, headroom, disk
+    free and drops are tinted by how good they are, as on the HDMI screen.
+  * App: a file missing from Dropbox no longer stops the rest of a list from
+    being queued.
+  * HDMI logo flashing, found: paused past the saver time, the screen took
+    the paused track for a new one every frame, so the logo's bits flashed
+    between two patterns. Fixed. The moving bits are also drawn as
+    rectangles whose edge pixels get exactly their share of the colour, so
+    they no longer shimmer.
+  * HDMI detailed screen: the logo's line moves more evenly. The figures are
+    read in a background thread (systemctl, vcgencmd, ip and iw used to run
+    between frames) and changed rows are drawn one a frame. Every 5 minutes
+    the journal logs the frame rate and target, the longest gap, the drawing
+    time per frame and the renderer, for time on that screen only.
+  * HDMI screen: paused for a minute (was 5), the album art gives way to the
+    detailed screen. display.conf saver_minutes still sets it.
+  * HDMI progress line, paused: it no longer freezes. The playhead stays, the
+    burst keeps sounding in place and the bits keep streaming into it.
+  * HDMI logo: the analogue part starts at the level of the bit going into
+    it and swings quickly when that bit changes. The model's note (with its
+    sharp or flat) is drawn at 65%, around the middle of the line's flat end.
 
- -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
+ -- MUCstreamer <faqenright@gmail.com>  Wed, 23 Dec 2026 14:35:00 -0800
 
 mucstreamer (1.35.0-1) trixie; urgency=medium
 
