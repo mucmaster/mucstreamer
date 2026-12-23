@@ -23,6 +23,7 @@ import logging
 import struct
 import threading
 import time
+import urllib.error
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -448,6 +449,12 @@ def _browse(url, oid, flag, start, count):
     return music.didl_entries(r.get("Result", "")), int(r.get("TotalMatches") or 0)
 
 
+def last_page(page, at, total, asked):
+    """Whether a listing ends here, [at] entries in. A total of 0 means unknown when there are entries:
+    upmpdcli says so whenever it returns as many as were [asked] for."""
+    return not page or (at >= total if total else len(page) < asked)
+
+
 def view(e, art=None):
     """A library entry as the web player shows it."""
     out = {"id": e.get("id", ""), "container": bool(e.get("container"))} | (plain(e, uri=True) or {})
@@ -495,6 +502,8 @@ def browse(udn, oid="0", start=0):
             return hit[1]
     url = cd_url(lib["location"])
     items, total = _browse(url, oid, "BrowseDirectChildren", start, BROWSE_PAGE)
+    end = start + len(items)
+    total = max(total, end) if last_page(items, end, total, BROWSE_PAGE) or total else end + 1   # + 1: there may be more
     with _browse_lock:
         title, parent = _folders.get((udn, oid), (lib["name"], ""))
     if oid != "0":
@@ -506,7 +515,7 @@ def browse(udn, oid="0", start=0):
             pass
     art = album_art(udn) if any(e.get("container") for e in items) else {}
     out = {"udn": udn, "id": oid, "title": title, "parent": parent, "library": lib["name"], "local": lib["local"],
-           "total": max(total, start + len(items)), "start": start, "items": [view(e, art) for e in items]}
+           "total": total, "start": start, "items": [view(e, art) for e in items]}
     with _browse_lock:
         if len(_browse_cache) > 200:
             _browse_cache.clear()
@@ -521,10 +530,14 @@ def item_tracks(url, oid):
     """The playable tracks of a library entry, in order: a track itself, or a folder's tracks (an
     artist's folder holds albums: one level further down).
 
-    upmpdcli's Qobuz plugin has BrowseMetadata for tracks only: for an album or a folder it answers an
-    empty list, and a track comes back with another id. So only a playable track settles it; anything
-    else is asked for its children."""
-    meta, _ = _browse(url, oid, "BrowseMetadata", 0, 1)
+    upmpdcli's Qobuz plugin has BrowseMetadata for tracks only: for an album or a folder it answers
+    HTTP 500 (seen with 1.10.2), and a track comes back with another id. So only a playable track
+    settles it; anything else is asked for its children."""
+    try:
+        meta, _ = _browse(url, oid, "BrowseMetadata", 0, 1)
+    except urllib.error.HTTPError as e:
+        log.info("player: no metadata for %s (%s): asking for its contents", oid, e)
+        meta = []
     if meta and not meta[0]["container"] and (meta[0].get("res") or {}).get("url"):
         return [dict(meta[0], id=oid)]
     out, subs, at = [], [], 0
@@ -533,7 +546,7 @@ def item_tracks(url, oid):
         out += [e for e in page if not e["container"]]
         subs += [e for e in page if e["container"]]
         at += len(page)
-        if not page or at >= total:
+        if last_page(page, at, total, 500):
             break
     if not out:   # no tracks of its own: its folders' tracks, in order
         for sub in subs:
@@ -554,7 +567,7 @@ def listed_track(url, oid):
         page, total = _browse(url, oid.rpartition("$")[0], "BrowseDirectChildren", at, 500)
         found = [e for e in page if e["id"] == oid and not e["container"]]
         at += len(page)
-        if found or not page or at >= total:
+        if found or last_page(page, at, total, 500):
             return found
 
 
