@@ -14,6 +14,9 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     in proportion with the MUCstreamer wordmark; its head stays in place.
   * HDMI progress line, paused: it no longer freezes. The playhead stays, the
     burst keeps sounding in place and the bits keep streaming into it.
+  * HDMI logo: the analogue part now starts at the level of the bit going
+    into it, not the middle, and swings up or down quickly when that bit
+    changes, easing into the ripple over its first 30 px.
   * HDMI: the note is drawn at 65% (was 70%), around the middle of
     the line's flat end and ending before the line does.
   * HDMI: the detailed screen's journal line counts only time on that screen
