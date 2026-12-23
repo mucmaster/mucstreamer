@@ -195,9 +195,95 @@ class Favorites(unittest.TestCase):
 
     def test_web_routes_exist(self):
         import mucstream_web as web
-        for path in ("add", "remove", "move", "play"):
+        for path in ("add", "remove", "move", "play", "send", "where", "tabs/add", "tabs/rename", "tabs/remove"):
             self.assertTrue(hasattr(admin.Ops, "op_" + web.API_OPS[("POST", "/api/favorites/" + path)].replace(".", "_")))
         self.assertEqual(web.API_OPS[("GET", "/api/favorites")], "favorites")
+
+    # --- tabs
+    def tab(self, name):
+        return next(t for t in favorites.listing()["tabs"] if t["name"] == name)
+
+    def test_tabs_hold_their_own_lists(self):
+        mood = favorites.tab_add(" Mood  music ")["added"]
+        later = favorites.tab_add("Save for later")["added"]
+        favorites.add(SO_WHAT)
+        first = favorites.add(SO_WHAT, tab=mood)["added"]
+        self.assertEqual(favorites.add(SO_WHAT, tab=mood)["added"], first)
+        favorites.add(KOB, "uuid:nas", mood)
+        favorites.add(NAIMA, tab=mood)
+        self.reload()
+        names = lambda: [f["title"] for f in self.tab("Mood music")["items"]]
+        self.assertEqual(names(), ["Naima", "Kind of Blue", "So What"])
+        self.assertEqual(self.titles(), ["So What"])
+        favorites.move(first, self.tab("Mood music")["items"][1]["fav"])   # a track above an album
+        self.assertEqual(names(), ["Naima", "So What", "Kind of Blue"])
+        with self.assertRaises(player.PlayerError):
+            favorites.move(first, self.fav("So What"))   # another list
+        favorites.play(first)
+        self.assertEqual(self.r.titles(), ["Naima", "So What"])
+        favorites.remove(first)
+        self.assertEqual((names(), self.titles()), (["Naima", "Kind of Blue"], ["So What"]))
+        favorites.tab_rename(mood, "Evening")
+        favorites.tab_rename(mood, "evening")   # its own name, in other letters
+        favorites.tab_remove(later)
+        self.assertEqual([t["name"] for t in favorites.listing()["tabs"]], ["evening"])
+        with self.assertRaises(player.PlayerError) as c:
+            favorites.add(SO_WHAT, tab=later)
+        self.assertEqual(c.exception.status, 404)
+
+    def test_sent_to_another_tab(self):
+        a, b = (favorites.tab_add(n)["added"] for n in ("A", "B"))
+        favorites.add(NAIMA, tab=a)
+        favorites.add(SO_WHAT)
+        shown = lambda: [self.titles()] + [[f["title"] for f in t["items"]] for t in favorites.listing()["tabs"]]
+        favorites.send(self.fav("So What"), a, copy=True)
+        self.assertEqual(shown(), [["So What"], ["So What", "Naima"], []])
+        favorites.send(self.fav("So What"), b)
+        self.assertEqual(shown(), [[], ["So What", "Naima"], ["So What"]])
+        favorites.send(self.tab("B")["items"][0]["fav"], a)   # already there: no second one
+        self.assertEqual(shown(), [[], ["So What", "Naima"], []])
+        favorites.send(self.tab("A")["items"][1]["fav"], a)   # where it is
+        favorites.send(self.tab("A")["items"][1]["fav"])
+        self.assertEqual(shown(), [["Naima"], ["So What"], []])
+        with self.assertRaises(player.PlayerError):
+            favorites.send(self.fav("Naima"), "gone")
+        self.assertEqual(self.titles(), ["Naima"])
+
+    def test_tab_names(self):
+        favorites.tab_add("Mood music")
+        for bad in (None, "", "  ", "x" * 41, "mood MUSIC", "Albums", "favorites"):
+            with self.assertRaises(player.PlayerError):
+                favorites.tab_add(bad)
+        for n in range(favorites.MAX_TABS - 1):
+            favorites.tab_add(f"Tab {n}")
+        with self.assertRaises(player.PlayerError):
+            favorites.tab_add("One more")
+
+    def test_a_list_saved_before_there_were_tabs(self):
+        favorites.add(SO_WHAT)
+        with open(favorites.FILE) as f:
+            old = json.load(f)
+        del old["tabs"]
+        with open(favorites.FILE, "w") as f:
+            json.dump(old, f)
+        self.reload()
+        self.assertEqual((self.titles(), favorites.listing()["tabs"]), (["So What"], []))
+
+    def test_where_the_heart_saves(self):
+        ops = admin.Ops(None)
+        later = ops.op_favorites_tabs_add({"name": "Later"})["added"]
+        row = {"udn": "uuid:nas", "item": player.view(SO_WHAT)}
+        lists = lambda what: [(l["name"], bool(l["fav"])) for l in ops.op_favorites_where(what)["lists"]]
+        self.assertEqual(lists(row), [("Favorites", False), ("Later", False)])
+        fav = ops.op_favorites_add(dict(row, tab=later))["added"]
+        self.assertEqual(lists(row), [("Favorites", False), ("Later", True)])
+        self.assertEqual(favorites.mark("uuid:nas", [row["item"]])[0]["fav"], fav)
+        ops.op_favorites_add({"fav": fav})   # from the tab into the favorites
+        self.assertEqual(lists({"fav": fav}), [("Favorites", True), ("Later", True)])
+        self.assertEqual(self.titles(), ["So What"])
+        dropped = favorites.add(DTRACK, tab=later)["added"]
+        ops.op_favorites_add({"fav": dropped})
+        self.assertEqual(self.titles(), ["Set", "So What"])
 
     def test_not_for_assistants(self):
         import mucstream_control as control

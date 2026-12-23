@@ -761,10 +761,15 @@ private fun TrackRow(m: Music, e: Entry, numbered: Boolean, onPlay: () -> Unit) 
 @Composable
 internal fun Actions(open: Boolean, dismiss: () -> Unit, play: () -> Unit, next: () -> Unit, queue: () -> Unit,
                      favorite: FavoriteAction? = null) {
+    var saving by remember { mutableStateOf(false) }
+    if (favorite != null) SaveMenu(saving, { saving = false }, favorite)
     DropdownMenu(expanded = open, onDismissRequest = dismiss, containerColor = MenuGround, shape = Shape,
         border = androidx.compose.foundation.BorderStroke(1.dp, Brass), shadowElevation = 12.dp) {
         listOfNotNull("Play" to play, "Play next" to next, "Add to queue" to queue,
-            favorite?.let { (if (it.on) "Remove from favorites" else "Add to favorites") to it.toggle }).forEach { (label, action) ->
+            favorite?.let {
+                if (it.lists.size > 1) "Save to…" to { saving = true }   // which list: the favorites or a tab
+                else (if (it.on) "Remove from favorites" else "Add to favorites") to it.lists[0].toggle
+            }).forEach { (label, action) ->
             DropdownMenuItem(text = { Text(label, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) }, onClick = { dismiss(); action() })
         }
     }

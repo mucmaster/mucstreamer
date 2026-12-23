@@ -48,4 +48,15 @@ class FavoritesTest {
         assertTrue(list[0].album && !list[0].available && !list[0].dropbox)
         assertTrue(!list[1].album && list[1].dropbox)
     }
+
+    @Test fun tabsFromTheStreamer() {
+        assertTrue(Favorites.parseTabs(JSONObject("""{"favorites": []}""")).isEmpty())   // an older streamer
+        val (id, name, items) = Favorites.parseTabs(JSONObject("""{"favorites": [], "tabs": [{"id": "t1", "name": "Mood music", "items": [
+            {"fav": "c3", "kind": "track", "container": false, "id": "x", "title": "So What", "udn": "uuid:nas", "available": true,
+             "res": {"url": "http://nas:8200/MediaItems/1.flac", "protocolInfo": "http-get:*:audio/flac:*"}}]}]}""")).single()
+        assertEquals("t1" to "Mood music", id to name)
+        val tab = Saved(id, name).apply { this.items.addAll(items) }
+        assertEquals("c3", tab.of(track("http://nas:8200/MediaItems/1.flac"), "uuid:nas")?.fav)
+        assertEquals(null, tab.of(track("http://nas:8200/MediaItems/2.flac"), "uuid:nas"))
+    }
 }

@@ -4,9 +4,13 @@ One list per streamer, shared by every phone and browser signed in to it, in the
 put it. The app reads and edits it at /favorites on the control service, the web player through
 the admin socket.
 
+Beside the favorites the owner can make tabs, lists with a name ("Mood music"): {id, name, items}.
+A tab's albums and tracks are entries like the favorites, in one order. An entry's id ("fav") is
+unique across them all, so it can be taken out, moved or played without saying where it is.
+
 An entry is what the library said about it (mucstream_music.didl_entries), so it can be shown and
 played without asking the library again, plus:
-    fav        its id in this list
+    fav        its id
     kind       "album" or "track"
     source     "library" (a media server), "qobuz" or "dropbox"
     udn        the library it is in ("" for Dropbox)
@@ -38,14 +42,16 @@ log = logging.getLogger("mucstream-control")
 FILE = os.path.join(os.environ.get("MUCSTREAM_STATE_DIR", "/var/lib/mucstream"), "favorites.json")
 FORMAT = 1
 MAX = player.MAX_INSERT   # of each kind, so the whole list of tracks fits in the queue
+MAX_TABS = 20
+MAX_NAME = 40
 KINDS = ("album", "track")
 DROPBOX = "dropbox:"      # the app's ids for Dropbox files (Dropbox.kt)
 QOBUZ = "0$qobuz$"        # upmpdcli's ids for its Qobuz plugin
 VIEW_SECONDS = 30         # how long a brought-up-to-date list is reused (the web player asks every 2 s)
 
 _lock = threading.RLock()
-_items = None             # the list as saved; None until read
-_view = (0.0, None)       # (monotonic time, list as shown)
+_items = None             # what is saved, {favorites, tabs}; None until read
+_view = (0.0, None)       # (monotonic time, the same as shown)
 
 
 # ------------------------------------------------------------- the file
@@ -53,20 +59,42 @@ _view = (0.0, None)       # (monotonic time, list as shown)
 def _load():
     global _items
     if _items is None:
+        def entries(items):
+            return [e for e in items if e.get("kind") in KINDS and e.get("fav")]
         try:
             with open(FILE) as f:
                 saved = json.load(f)
-            _items = [e for e in saved["favorites"] if e.get("kind") in KINDS and e.get("fav")]
+            _items = {"favorites": entries(saved["favorites"]),
+                      "tabs": [{"id": t["id"], "name": t["name"], "items": entries(t["items"])}
+                               for t in saved.get("tabs", [])]}
         except FileNotFoundError:
-            _items = []
+            _items = {"favorites": [], "tabs": []}
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             log.warning("favorites unreadable (%s): kept as %s.bad", e, FILE)
             try:
                 os.replace(FILE, FILE + ".bad")
             except OSError:
                 pass
-            _items = []
+            _items = {"favorites": [], "tabs": []}
     return _items
+
+
+def _copy():
+    """What is saved, to edit and hand to _save."""
+    saved = _load()
+    return {"favorites": list(saved["favorites"]), "tabs": [dict(t, items=list(t["items"])) for t in saved["tabs"]]}
+
+
+def _lists(data):
+    """Every list in [data]: the favorites, then each tab."""
+    return [data["favorites"]] + [t["items"] for t in data["tabs"]]
+
+
+def _tab(data, tab):
+    t = next((t for t in data["tabs"] if t["id"] == tab), None)
+    if t is None:
+        raise player.PlayerError("that tab isn't there any more", 404)
+    return t
 
 
 def _save(items):
@@ -76,7 +104,7 @@ def _save(items):
     tmp = FILE + ".tmp"
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w") as f:
-        json.dump({"format": FORMAT, "favorites": items}, f, separators=(",", ":"))
+        json.dump({"format": FORMAT, **items}, f, separators=(",", ":"))
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, FILE)
@@ -229,26 +257,37 @@ def _current(f, libs, catalogues):
 
 
 def listing():
-    """{favorites: [...]}, in order: what GET /favorites returns."""
+    """{favorites: [...], tabs: [{id, name, items: [...]}]}, in order: what GET /favorites returns."""
     global _view
     with _lock:
         at, view = _view
         if view is None or time.monotonic() - at > VIEW_SECONDS:
-            items = _load()
-            libs = music.music()["libraries"] if any(f["source"] != "dropbox" for f in items) else []
+            saved = _load()
+            libs = music.music()["libraries"] if any(f["source"] != "dropbox" for l in _lists(saved) for f in l) else []
             catalogues = {}
-            view = [_current(f, libs, catalogues) for f in items]
+            def now(items):
+                return [_current(f, libs, catalogues) for f in items]
+            view = {"favorites": now(saved["favorites"]), "tabs": [dict(t, items=now(t["items"])) for t in saved["tabs"]]}
             _view = (time.monotonic(), view)
-        return {"favorites": view}
+        return dict(view)
 
 
 def _known(items):
     return {k: f["fav"] for f in items for k in keys(f)}
 
 
+def _anywhere():
+    """As _known, for the favorites and every tab: what a heart shows."""
+    known = {}
+    for items in reversed(_lists(listing())):
+        known.update(_known(items))
+    return known
+
+
 def mark(udn, items):
-    """The web player's library rows (mucstream_player.view), each favorite with its id as "fav"."""
-    known = _known(listing()["favorites"])
+    """The web player's library rows (mucstream_player.view), each one that is in the
+    favorites or a tab with its id there as "fav"."""
+    known = _anywhere()
     if not known:
         return items
     out = []
@@ -265,11 +304,11 @@ def mark(udn, items):
 
 
 def playing(track):
-    """The id in this list of the track that is playing (mucstream_player.state's), or None."""
+    """The id, in the favorites or a tab, of the track that is playing (mucstream_player.state's), or None."""
     uri = (track or {}).get("uri", "")
     if not uri:
         return None
-    known = _known(listing()["favorites"])
+    known = _anywhere()
     if (urllib.parse.urlsplit(uri).hostname or "").endswith(".dropboxusercontent.com"):
         entry = player.local().track() or {}   # its link is temporary: go by the path in its id
         return known.get(("dropbox", entry.get("id", "").lower()))
@@ -278,29 +317,23 @@ def playing(track):
 
 # ------------------------------------------------------------- editing
 
-def add(entry, udn=""):
-    """Puts an album or track at the top of its kind; one already there stays where it is. Returns the
-    list with its id as "added"."""
+def add(entry, udn="", tab=None):
+    """Puts an album or track at the top of the favorites, or of a tab; one already there stays where it
+    is. Returns the lists with its id as "added"."""
     new = clean(entry, udn)
     with _lock:
-        items = _load()
+        data = _copy()
+        items = _tab(data, tab)["items"] if tab else data["favorites"]
         now = listing()
-        known = _known(items) | _known(now["favorites"])
+        known = _known(items) | _known(_tab(now, tab)["items"] if tab else now["favorites"])
         if any(k in known for k in keys(new)):
             return dict(now, added=next(known[k] for k in keys(new) if k in known))
         if sum(f["kind"] == new["kind"] for f in items) >= MAX:
             raise player.PlayerError(f"the list is full ({MAX} {new['kind']}s)")
         fav = secrets.token_hex(6)
-        _save([dict(new, fav=fav)] + items)
+        items.insert(0, dict(new, fav=fav))
+        _save(data)
         return dict(listing(), added=fav)
-
-
-def add_playing(r=None):
-    """Adds the track that is playing now."""
-    entry = (r or player.local()).track()
-    if not entry:
-        raise player.PlayerError("nothing is playing")
-    return add(entry)
 
 
 def _from_view(item):
@@ -311,61 +344,152 @@ def _from_view(item):
         **{k: item[k] for k in ("id", "title", "artist", "album", "art", "track") if k in item}}
 
 
-def add_item(udn, item):
-    """Adds a row of the web player. Its link must lead to the library it says it is in: a browser
+def _asked(a):
+    """(entry, library) for what the web player's heart is on: {playing: true}, {fav} an entry of one of
+    these lists, or {udn, item} a row of a library. A row's link must lead to the library it says it is in: a browser
     can't make the streamer fetch from anywhere else on the network (as mucstream_player.library)."""
+    if a.get("playing") is True:
+        entry = player.local().track()
+        if not entry:
+            raise player.PlayerError("nothing is playing")
+        return entry, ""
+    if a.get("fav"):
+        f = _find(listing(), a["fav"])[1]
+        return f, f["udn"]
+    udn, item = str(a.get("udn", "")), a.get("item")
     if not isinstance(item, dict) or item.get("kind") not in KINDS:
         raise player.PlayerError("only albums and tracks can be favorites", 400)
     lib = player.library(udn)
     url = _http(item.get("uri"))
     if item["kind"] == "track" and not (player.is_qobuz(url) if lib["local"] else _netloc(url) == _netloc(lib["location"])):
         raise player.PlayerError("that track isn't in that library", 400)
-    return add(_from_view(item), udn)
+    return _from_view(item), udn
+
+
+def add_asked(a):
+    """Adds what the web player's heart is on (_asked) to the favorites, or to the tab {tab}."""
+    entry, udn = _asked(a)
+    return add(entry, udn, a.get("tab"))
+
+
+def where(a):
+    """What the web player's heart offers: {lists: [{tab: null or a tab's id, name, fav: its id there or null}]}."""
+    want = keys(clean(*_asked(a)))
+    now = listing()
+    def fav(items):
+        known = _known(items)
+        return next((known[k] for k in want if k in known), None)
+    return {"lists": [{"tab": None, "name": "Favorites", "fav": fav(now["favorites"])}]
+            + [{"tab": t["id"], "name": t["name"], "fav": fav(t["items"])} for t in now["tabs"]]}
 
 
 def _index(items, fav):
     at = next((n for n, f in enumerate(items) if f["fav"] == fav), None)
     if at is None:
-        raise player.PlayerError("that isn't in the favorites any more", 404)
+        raise player.PlayerError("that isn't in the list any more", 404)
     return at
+
+
+def _find(data, fav):
+    """(the list that [fav] is in, its entry)."""
+    items = next((l for l in _lists(data) if any(f["fav"] == fav for f in l)), [])
+    return items, items[_index(items, fav)]
 
 
 def remove(fav):
     with _lock:
-        items = list(_load())
-        del items[_index(items, fav)]
-        _save(items)
+        data = _copy()
+        items, f = _find(data, fav)
+        items.remove(f)
+        _save(data)
         return listing()
 
 
-def move(fav, before=None):
-    """Moves an entry to just above [before] (an entry of the same kind), or to the end."""
+def send(fav, tab=None, copy=False):
+    """Moves an entry, or with [copy] copies it, to the top of another list: a tab, or the favorites.
+    One already there stays where it is."""
     with _lock:
-        items = list(_load())
-        f = items.pop(_index(items, fav))
+        data = _copy()
+        items, f = _find(data, fav)
+        to = _tab(data, tab)["items"] if tab else data["favorites"]
+        if to is items:
+            return listing()
+        add(f, f["udn"], tab)
+        return listing() if copy else remove(fav)
+
+
+def move(fav, before=None):
+    """Moves an entry to just above [before], or to the end. [before] is in the same list; among the
+    favorites, whose albums and tracks are shown apart, of the same kind too."""
+    with _lock:
+        data = _copy()
+        items, f = _find(data, fav)
         if before == fav:
             return listing()
+        items.remove(f)
         if before:
             at = _index(items, before)
-            if items[at]["kind"] != f["kind"]:
+            if items is data["favorites"] and items[at]["kind"] != f["kind"]:
                 raise player.PlayerError("albums and tracks are separate lists", 400)
             items.insert(at, f)
         else:
             items.append(f)
-        if items != _load():
-            _save(items)
+        if data != _load():
+            _save(data)
+        return listing()
+
+
+# ------------------------------------------------------------- tabs
+
+def _name(data, name, but=None):
+    """[name] as a tab's name. Raises PlayerError if it can't be one."""
+    name = " ".join(name.split()) if isinstance(name, str) else ""
+    if not name or len(name) > MAX_NAME:
+        raise player.PlayerError(f"a tab's name is 1 to {MAX_NAME} characters", 400)
+    if name.lower() in ["favorites", "albums", "tracks"] + [t["name"].lower() for t in data["tabs"] if t["id"] != but]:
+        raise player.PlayerError(f"there is already a tab called {name}", 400)
+    return name
+
+
+def tab_add(name):
+    """Makes an empty tab, after the others. Returns the lists with its id as "added"."""
+    with _lock:
+        data = _copy()
+        name = _name(data, name)
+        if len(data["tabs"]) >= MAX_TABS:
+            raise player.PlayerError(f"there can be {MAX_TABS} tabs")
+        tab = secrets.token_hex(6)
+        data["tabs"].append({"id": tab, "name": name, "items": []})
+        _save(data)
+        return dict(listing(), added=tab)
+
+
+def tab_rename(tab, name):
+    with _lock:
+        data = _copy()
+        t = _tab(data, tab)
+        t["name"] = _name(data, name, but=tab)
+        _save(data)
+        return listing()
+
+
+def tab_remove(tab):
+    """Deletes a tab and what is listed in it."""
+    with _lock:
+        data = _copy()
+        data["tabs"].remove(_tab(data, tab))
+        _save(data)
         return listing()
 
 
 # ------------------------------------------------------------- playing (the web player)
 
 def play(fav, mode="replace", r=None):
-    """Plays a favorite. A track with mode "replace" plays the favorite tracks from that one on, as a
+    """Plays a favorite. A track with mode "replace" plays its list's tracks from that one on, as a
     tap in the app does; else just it. Returns {queued, player}."""
     if mode not in player.MODES:
         raise player.PlayerError(f"mode must be one of {', '.join(player.MODES)}", 400)
-    items = listing()["favorites"]
-    f = items[_index(items, fav)]
+    items, f = _find(listing(), fav)
     if f["source"] == "dropbox":
         raise player.PlayerError("Dropbox favorites play from the app")
     if not f["available"]:

@@ -353,9 +353,22 @@ class Ops:
         return self._player(favorites.listing)
 
     def op_favorites_add(self, a):
-        if a.get("playing") is True:
-            return self._player(favorites.add_playing)
-        return self._player(favorites.add_item, str(a.get("udn", "")), a.get("item"))
+        return self._player(favorites.add_asked, a)
+
+    def op_favorites_send(self, a):
+        return self._player(favorites.send, a.get("fav"), a.get("tab"), a.get("copy") is True)
+
+    def op_favorites_where(self, a):
+        return self._player(favorites.where, a)
+
+    def op_favorites_tabs_add(self, a):
+        return self._player(favorites.tab_add, a.get("name"))
+
+    def op_favorites_tabs_rename(self, a):
+        return self._player(favorites.tab_rename, a.get("tab"), a.get("name"))
+
+    def op_favorites_tabs_remove(self, a):
+        return self._player(favorites.tab_remove, a.get("tab"))
 
     def op_favorites_remove(self, a):
         return self._player(favorites.remove, a.get("fav"))

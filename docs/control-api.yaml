@@ -238,6 +238,7 @@ paths:
               properties:
                 entry: {type: object, description: the album or track as /search returns it}
                 udn: {type: string, description: its library; needed for an album}
+                tab: {type: string, description: the id of a tab to add it to, in place of the favorites}
       responses:
         "200": {$ref: "#/components/responses/Favorites"}
         "400": {$ref: "#/components/responses/Error"}
@@ -263,6 +264,57 @@ paths:
         content:
           application/json:
             schema: {type: object, required: [fav], properties: {fav: {type: string}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+  /favorites/send:
+    post:
+      tags: [player]
+      summary: Move an entry to another list, or copy it there
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fav], properties: {fav: {type: string}, tab: {type: string, description: "a tab's id; without it, the favorites"}, copy: {type: boolean}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites/tabs/add:
+    post:
+      tags: [player]
+      summary: Make a tab, a list with a name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, maxLength: 40}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites/tabs/rename:
+    post:
+      tags: [player]
+      summary: Rename a tab
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [tab, name], properties: {tab: {type: string}, name: {type: string, maxLength: 40}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /favorites/tabs/remove:
+    post:
+      tags: [player]
+      summary: Delete a tab and its list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [tab], properties: {tab: {type: string}}}
       responses:
         "200": {$ref: "#/components/responses/Favorites"}
         "404": {$ref: "#/components/responses/Error"}
@@ -494,10 +546,18 @@ components:
           schema:
             type: object
             properties:
-              added: {type: string, description: "/favorites/add only: the id it has in the list"}
+              added: {type: string, description: "/favorites/add: the id it has in the list; /favorites/tabs/add: the tab's"}
               favorites:
                 type: array
                 items: {$ref: "#/components/schemas/Favorite"}
+              tabs:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string}
+                    name: {type: string}
+                    items: {type: array, items: {$ref: "#/components/schemas/Favorite"}}
   schemas:
     Favorite:
       type: object
