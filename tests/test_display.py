@@ -821,7 +821,8 @@ class Render(unittest.TestCase):
             d.shrink_note(pygame, img)
             after = box(img)
             self.assertAlmostEqual(after.h / before.h, d.NOTE_SCALE, delta=0.03, msg=name)
-            self.assertLessEqual(abs(after.left - d.NOTE_LEFT), 2, name)
+            self.assertLessEqual(after.left, d.NOTE_LEFT + 2, name)
+            self.assertLessEqual(after.right, d.LOGO_END - d.NOTE_INSET + 2, name)   # ends before the line does
             self.assertLessEqual(abs(after.bottom - before.bottom), 2, name)
 
     def test_changed_rows_drawn_one_a_frame(self):

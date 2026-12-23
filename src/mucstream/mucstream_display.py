@@ -103,10 +103,11 @@ LOGO_BRASS = (202, 165, 93)
 WORDMARK, WORDMARK_FONT = "MUCstreamer", "archivo_black.ttf"
 WORDMARK_CAP, WORDMARK_TRACK, WORDMARK_BASE, LOGO_LETTERING = 64, 0.06, 167, 186
 WORDMARK_CENTRE = 610          # PNG px: over the dip between the line's two big pulses (x ~450, ~760)
-NOTE_X0, NOTE_SCALE = 1000, 0.55  # the model's note (and its sharp or flat): PNG px right of NOTE_X0, below
+NOTE_X0, NOTE_SCALE = 1000, 0.65  # the model's note (and its sharp or flat): PNG px right of NOTE_X0, below
                                  # the lettering; drawn at NOTE_SCALE
 NOTE_LEFT = 1150               # PNG px where the note's head starts: the head sits just right of the middle
-                               # of the line's flat end (x 1046..1268, middle 1157)
+                               # of the line's flat end (x 1046..1268, middle 1157), unless that would take
+NOTE_INSET = 20                # the note past the line's end: it ends NOTE_INSET px before LOGO_END
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
 # Now and then a glint sweeps across the logo.
@@ -1242,7 +1243,8 @@ def shrink_note(pg, img, scale=NOTE_SCALE):
     note = img.subsurface(box).copy()
     img.fill((0, 0, 0, 0), box)
     small = pg.transform.smoothscale(note, (max(1, round(box.w * scale)), max(1, round(box.h * scale))))
-    img.blit(small, small.get_rect(bottomleft=(min(NOTE_LEFT, iw - small.get_width()), box.bottom)))
+    left = min(NOTE_LEFT, LOGO_END - NOTE_INSET - small.get_width())   # never past the line's end
+    img.blit(small, small.get_rect(bottomleft=(left, box.bottom)))
 
 
 def logo_x(t, speed=LOGO_SWEEP_SPEED):
