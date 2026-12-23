@@ -238,6 +238,8 @@ class LogoLine(unittest.TestCase):
     def test_bits_do_not_flash_as_they_move(self):
         """A run of the bits line moved by a fraction of a pixel keeps the same ink, pixel for pixel
         shifted: its edge pixels get their exact share, so it can't flash."""
+        if pygame is None:
+            self.skipTest("pygame not installed")
         os.environ["SDL_VIDEODRIVER"] = "dummy"
         pygame.init()
         sc = d.Screen.__new__(d.Screen)
