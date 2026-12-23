@@ -118,7 +118,7 @@ internal fun Heart(a: FavoriteAction) {
     var menu by remember { mutableStateOf(false) }
     Box(
         Modifier.size(36.dp).clickable { if (a.lists.size > 1) menu = true else a.lists[0].toggle() }
-            .semantics { contentDescription = if (a.on) "Remove from Selections" else "Add to Selections" },
+            .semantics { contentDescription = if (a.on) "Remove from Anthology" else "Add to Anthology" },
         contentAlignment = Alignment.Center,
     ) {
         IconCanvas(if (a.on) Icon.HeartFull else Icon.Heart, if (a.on) Brass else Muted, 20.dp)
@@ -262,7 +262,7 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
 private fun TabName(name: String, others: List<String>, dismiss: () -> Unit, save: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf(name) }
     val now = text.trim()
-    val ok = now.isNotEmpty() && now != name && (others + listOf("Selections", "Albums", "Tracks")).none { it.equals(now, ignoreCase = true) }
+    val ok = now.isNotEmpty() && now != name && (others + listOf("Anthology", "Albums", "Tracks")).none { it.equals(now, ignoreCase = true) }
     AlertDialog(
         onDismissRequest = dismiss, containerColor = Surface, shape = Shape,
         title = { Text(if (name.isEmpty()) "New tab" else "Rename $name", style = Body.copy(fontSize = 18.sp, fontWeight = FontWeight.SemiBold)) },

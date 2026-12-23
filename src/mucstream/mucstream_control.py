@@ -569,7 +569,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(e.status, {"error": str(e)})
         except OSError as e:
             log.warning("favorites: %s", e)
-            return self.reply(500, {"error": "couldn't save Selections"})
+            return self.reply(500, {"error": "couldn't save the Anthology"})
         return self.reply(404)
 
     def player(self, route, body):

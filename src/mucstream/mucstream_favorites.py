@@ -4,7 +4,7 @@ One list per streamer, shared by every phone and browser signed in to it, in the
 put it. The app reads and edits it at /favorites on the control service, the web player through
 the admin socket.
 
-The app and the web pages call them Selections; the file and the API keep the first name, favorites.
+The app and the web pages call it the Anthology; the file and the API keep the first name, favorites.
 
 Beside the favorites the owner can make tabs, lists with a name ("Mood music"): {id, name, items}.
 A tab's albums and tracks are entries like the favorites, in one order. An entry's id ("fav") is
@@ -360,7 +360,7 @@ def _asked(a):
         return f, f["udn"]
     udn, item = str(a.get("udn", "")), a.get("item")
     if not isinstance(item, dict) or item.get("kind") not in KINDS:
-        raise player.PlayerError("only albums and tracks can be in Selections", 400)
+        raise player.PlayerError("only albums and tracks can be in the Anthology", 400)
     lib = player.library(udn)
     url = _http(item.get("uri"))
     if item["kind"] == "track" and not (player.is_qobuz(url) if lib["local"] else _netloc(url) == _netloc(lib["location"])):
@@ -381,7 +381,7 @@ def where(a):
     def fav(items):
         known = _known(items)
         return next((known[k] for k in want if k in known), None)
-    return {"lists": [{"tab": None, "name": "Selections", "fav": fav(now["favorites"])}]
+    return {"lists": [{"tab": None, "name": "Anthology", "fav": fav(now["favorites"])}]
             + [{"tab": t["id"], "name": t["name"], "fav": fav(t["items"])} for t in now["tabs"]]}
 
 
@@ -448,7 +448,7 @@ def _name(data, name, but=None):
     name = " ".join(name.split()) if isinstance(name, str) else ""
     if not name or len(name) > MAX_NAME:
         raise player.PlayerError(f"a tab's name is 1 to {MAX_NAME} characters", 400)
-    if name.lower() in ["selections", "albums", "tracks"] + [t["name"].lower() for t in data["tabs"] if t["id"] != but]:
+    if name.lower() in ["anthology", "albums", "tracks"] + [t["name"].lower() for t in data["tabs"] if t["id"] != but]:
         raise player.PlayerError(f"there is already a tab called {name}", 400)
     return name
 
@@ -493,7 +493,7 @@ def play(fav, mode="replace", r=None):
         raise player.PlayerError(f"mode must be one of {', '.join(player.MODES)}", 400)
     items, f = _find(listing(), fav)
     if f["source"] == "dropbox":
-        raise player.PlayerError("Dropbox selections play from the app")
+        raise player.PlayerError("Dropbox music plays from the app")
     if not f["available"]:
         raise player.PlayerError("its library isn't on the network, or no longer has it", 404)
     if f["kind"] == "album":

@@ -262,33 +262,33 @@ that isn't signed in is greyed out. Not offered while another app is playing on 
 
 ### Library
 
-<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Selections, your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
+<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Anthology, your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
 
-**Selections** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
+**Anthology** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
 
 - Tap a folder to open it, a track to play it and the tracks after it.
 - An album has **PLAY**, **NEXT** (after the current track) and **QUEUE** (at the end).
 - Long-press a track or folder for **Play**, **Play next**, **Add to queue**; a track or album also has
-  **Add to Selections**.
+  **Add to Anthology**.
 - Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS. A line runs along the
   bottom of the box until the search is complete.
 
 A NAS on another network doesn't answer discovery; add it once in the web settings (**Library › Add**)
 or with `sudo mucstream-library add <address>` on the streamer.
 
-### Selections
+### Anthology
 
-<p><img src="assets/app/19-favorites.webp" width="240" alt="Selections: the ALBUMS tab"> <img src="assets/app/20-favorites-tracks.webp" width="240" alt="Selections: the TRACKS tab"> <img src="assets/app/21-favorites-own-tab.webp" width="240" alt="Selections: a tab of your own"> <img src="assets/app/22-favorites-move.webp" width="240" alt="Selections: moving a track to another tab"></p>
+<p><img src="assets/app/19-favorites.webp" width="240" alt="Anthology: the ALBUMS tab"> <img src="assets/app/20-favorites-tracks.webp" width="240" alt="Anthology: the TRACKS tab"> <img src="assets/app/21-favorites-own-tab.webp" width="240" alt="Anthology: a tab of your own"> <img src="assets/app/22-favorites-move.webp" width="240" alt="Anthology: moving a track to another tab"></p>
 
-**Library › Selections**. Your own choice of music: each streamer keeps one list of albums and one of tracks, from the NAS,
+**Library › Anthology**. Your own collection, chosen by you: each streamer keeps one list of albums and one of tracks, from the NAS,
 Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
 
 - Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
-  track or album › **Add to Selections**. The heart fills; tap it again to take it out. New ones go to the top.
+  track or album › **Add to Anthology**. The heart fills; tap it again to take it out. New ones go to the top.
 - **ALBUMS** and **TRACKS** at the top choose which list shows; the phone remembers the last one.
 - Your own tabs: tap **+** beside them and type a name, such as Mood music or Save for later. A tab holds albums and
   tracks together, and shows in the app and the browser alike. Slide the names sideways when they don't all fit.
-- Once you have tabs of your own, the heart asks where to save: **Selections** or any of them, with a filled heart beside
+- Once you have tabs of your own, the heart asks where to save: **Anthology** or any of them, with a filled heart beside
   those it is already in. In a long-press menu this is **Save to…**. Something can be in several.
 - Move to another tab: hold a row until it lights up, then drag. The other tabs appear along the edge of the
   screen; let go there and it goes to the lit one. Let go anywhere else and nothing changes. To copy instead, tap the
@@ -297,7 +297,7 @@ Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees
 - Tap an album to open it, a track to play the tracks of that tab from there on.
 - Change the order: tap **EDIT**, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
   drag. The others make way; let go to drop it there. Hold it at the top or bottom edge to scroll a long list.
-- Take out: tap **EDIT**, then **×**; or hold it, let go, and choose **Remove from Selections** (with your own tabs:
+- Take out: tap **EDIT**, then **×**; or hold it, let go, and choose **Remove from Anthology** (with your own tabs:
   **Save to…** and the list it is in). The music itself is not touched.
 - **DONE** when finished. Each change is saved on the streamer as you make it.
 - Grey: it can't play now. Its library is off the network or no longer has it, or it is in a Dropbox this
@@ -393,12 +393,12 @@ Click a queued track to play it, **×** to take it out, **Clear** (twice) to emp
 your libraries (the NAS, and Qobuz through the streamer); open folders down to an album. **Play**, **Next**
 and **Queue** at the top of an album play it now, after the current track, or at the end. Click a track to
 play the album from there, or **⋯** for Play next or Add to queue. The search box finds albums, artists and
-tracks on the NAS (not Qobuz yet). **Music › Selections** has the streamer's selections, the same lists as in the
+tracks on the NAS (not Qobuz yet). **Music › Anthology** has the streamer's Anthology, the same lists as in the
 app, with the same tabs: **Albums**, **Tracks**, your own, and **+** for a new one. The heart on Player, beside an
 album's buttons or under a track's **⋯** adds or removes; once you have tabs of your own, it asks which. Drag a row and
 let go on a tab to move it there; to copy it, click twice and hold the second time, then drag. On a touch screen, hold the row
 first, as in the app. **Edit** shows a handle to drag each by, **×** to take it out, and **Rename tab** and **Delete tab**
-for your own. Dropbox selections are grey here: they play from the app.
+for your own. Dropbox albums and tracks are grey here: they play from the app.
 The streamer fetches lists and covers for the page, and plays from the NAS
 itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
 and controls on a phone's lock screen.

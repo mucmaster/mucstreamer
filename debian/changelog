@@ -31,7 +31,7 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     Switching restarts mpd; turning it off pauses music playing below 100.
     New: GET/POST /volume, "volumeControl" in settings.json. muc-check
     accepts the software mixer only while that setting is on.
-  * Favorites are now called Selections in the app, the web pages and the
+  * The favorites are now called the Anthology in the app, the web pages and the
     guides. Lists already saved stay as they are: the file
     (/var/lib/mucstream/favorites.json) and the /favorites API keep their
     names.

@@ -492,7 +492,7 @@ private fun Libraries(m: Music, db: Dropbox, nav: LibraryNav) {
                 Modifier.fillMaxWidth().clickable { nav.favorites = true }.padding(vertical = 18.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Selections", style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+                Text("Anthology", style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
                 Chevron()
             }
             Divider()
@@ -790,7 +790,7 @@ internal fun Actions(open: Boolean, dismiss: () -> Unit, play: () -> Unit, next:
         listOfNotNull("Play" to play, "Play next" to next, "Add to queue" to queue,
             favorite?.let {
                 if (it.lists.size > 1) "Save to…" to { saving = true }   // which list: the favorites or a tab
-                else (if (it.on) "Remove from Selections" else "Add to Selections") to it.lists[0].toggle
+                else (if (it.on) "Remove from Anthology" else "Add to Anthology") to it.lists[0].toggle
             }).forEach { (label, action) ->
             DropdownMenuItem(text = { Text(label, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium)) }, onClick = { dismiss(); action() })
         }
