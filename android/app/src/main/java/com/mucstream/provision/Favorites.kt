@@ -45,6 +45,11 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
     val tabs = mutableStateListOf<Saved>()
     /** The favorites, then the tabs. */
     val lists: List<Saved> get() = listOf(main) + tabs
+    /** What has played on the streamer since 3:30 this morning, the latest first. The streamer fills it in: entries go from it to
+     *  the [lists], never the other way, so it isn't one of them. */
+    val played = Saved("played", PLAYED)
+    /** The streamer keeps [played]: an older one doesn't. */
+    var keepsPlayed by mutableStateOf(false); private set
     /** The streamer can keep tabs: an older one can't. */
     var tabbed by mutableStateOf(false); private set
     /** False until the streamer has answered: an older one has no favorites, and none are offered. */
@@ -75,6 +80,8 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
         val had = tabs.associateBy { it.id }
         val now = parseTabs(j).map { (id, name, entries) -> (had[id] ?: Saved(id, name)).also { it.name = name; it.show(entries) } }
         if (now != tabs.toList()) { tabs.clear(); tabs.addAll(now) }
+        parse(j, "played")?.let { played.show(it) }
+        keepsPlayed = j.has("played")
         tabbed = j.has("tabs")
         known = true
         problem = ""
@@ -87,14 +94,16 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
         edit("add", JSONObject().put("entry", entryToJson(e)).put("udn", udn).put("tab", list.id))
     }
 
+    private fun drop(f: Favorite) = (lists + played).forEach { l -> l.items.removeAll { it.fav == f.fav } }
+
     fun remove(f: Favorite) {
-        lists.forEach { l -> l.items.removeAll { it.fav == f.fav } }
+        drop(f)
         edit("remove", JSONObject().put("fav", f.fav))
     }
 
     /** Moves [f] to the top of another list, or copies it there. */
     fun send(f: Favorite, to: Saved, copy: Boolean) {
-        if (!copy) lists.forEach { l -> l.items.removeAll { it.fav == f.fav } }
+        if (!copy) drop(f)
         edit("send", JSONObject().put("fav", f.fav).put("tab", to.id).put("copy", copy))
     }
 
@@ -129,6 +138,8 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
     }
 
     companion object {
+        const val PLAYED = "Played Today"
+
         fun isDropbox(e: Entry) = e.id.startsWith(DbParse.ID)
 
         /** Whether [e] can be a favorite: an album, or a track with a link (Dropbox tracks get theirs later). */

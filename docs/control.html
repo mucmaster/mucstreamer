@@ -33,7 +33,7 @@
       <p>For any non-Android phone; selected when you prepare the SD card. Log in to your networked MUCstreamer at <code>https://name.local</code>, with the name you gave it on the SD card (<code>https://mucstreamer.local</code> if you kept the suggested name). Or plug in an HDMI monitor: when nothing is playing, it shows the streamer's name and address. Like App first-pairing mode, you have 3 minutes after powering on to log in.</p>
     </a>
   </div>
-  <p class="intro either">Either way, once a phone or browser is paired, it can vouch for any other with a one-time PIN. And once paired, the app plays your music and shows its stream; a browser manages the streamer (playing music in a browser isn't built yet).</p>
+  <p class="intro either">Either way, once a phone or browser is paired, it can vouch for any other with a one-time PIN. And once paired, the app plays your music and shows its stream; a browser manages the streamer and plays music from the NAS and Qobuz (Dropbox plays from the app).</p>
   <h3 class="who">Who gets in</h3>
   <table class="pairing">
     <thead><tr><th></th><th>App first-pairing <span class="badge">Usual</span></th><th>Browser first-pairing</th></tr></thead>
@@ -101,7 +101,7 @@
       [0,"The streamer joins your network, and this phone is paired with it.",[50,92]],
       [0,"It is now one of My streamers. Its mark is red while it is online. Tap it to play.",[50,31.6]],
       [1,"Now: the art, the track, and the format the sound card is actually sent. Here, FLAC 44.1/16, untouched.",[48.3,10.6]],
-      [1,"Library: your Anthology, then each source: your NAS, Qobuz, or Dropbox.",[50,15.8]],
+      [1,"Library: your Anthology, then each source: your NAS, Qobuz, or Dropbox. Last, Played Today: all that has played since the morning.",[50,15.8]],
       [1,"Anthology: albums from any source, in your order. Tap Tracks&hellip;",[30.8,14.6]],
       [1,"&hellip;for the tracks you have chosen. Both lists are kept on the streamer, for every phone and browser.",null],
       [1,"Add tabs of your own and save to them too. Hold a track&hellip;",[50,33]],
@@ -288,10 +288,12 @@ the browser within 2 minutes. <strong>DENY</strong> in the app ends the request.
 the phone sleeps or leaves. The amplifier sets the level, unless you turn on the streamer's volume control (below, under Sound).</p>
 <h4>Now</h4>
 <p>Art, title, artist and album, then the format the sound card is actually being sent (e.g. <code>FLAC 96/24</code>;
-MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.</p>
+MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next. The heart saves
+the track to your Anthology (below).</p>
 <h4>Library</h4>
-<p><strong>Anthology</strong>, then the media servers the streamer can see (your NAS, Qobuz), then <strong>Dropbox</strong>.</p>
+<p><strong>Anthology</strong>, then the media servers the streamer can see (your NAS, Qobuz), then <strong>Dropbox</strong>, and last <strong>Played Today</strong>.</p>
 <ul>
+<li>Hold <strong>LIBRARY</strong> at the top to come back to this first page from anywhere. A tap returns to where you left it.</li>
 <li>Tap a folder to open it, a track to play it and the tracks after it.</li>
 <li>An album has <strong>PLAY</strong>, <strong>NEXT</strong> (after the current track) and <strong>QUEUE</strong> (at the end).</li>
 <li>Long-press a track or folder for <strong>Play</strong>, <strong>Play next</strong>, <strong>Add to queue</strong>; a track or album also has <strong>Add to Anthology</strong>.</li>
@@ -325,6 +327,17 @@ top or bottom edge to scroll a long list.</li>
 phone isn't signed in to. A Dropbox album or track here keeps only the file's name and place, never a link or the
 sign-in; its name shows to everyone who uses that streamer.</li>
 <li>Up to 500 albums and 500 tracks in each list, and 20 tabs of your own. A factory reset deletes them.</li>
+</ul>
+<h4>Played Today</h4>
+<p><strong>Library › Played Today</strong>. Every track that has played on the streamer today, even for a moment, whoever started it. The
+latest is on top; one that plays again moves up. It empties itself at 3:30 in the morning, in the streamer's time zone.</p>
+<ul>
+<li>Tap a track to play the list from there on.</li>
+<li>Keep one: hold it until it lights up, then drag it to <strong>Anthology</strong> or one of your own tabs. It leaves Played Today; to copy it
+instead, tap it twice and hold the second time, then drag. Or hold it, let go, and choose <strong>Add to Anthology</strong>
+(with your own tabs: <strong>Save to…</strong>), which copies it.</li>
+<li>Nothing can be put into Played Today: only playing does that.</li>
+<li>It holds the latest 500 tracks. Everyone who uses the streamer sees it.</li>
 </ul>
 <h4>Qobuz (browse)</h4>
 <p><em>Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.</em></p>
@@ -383,13 +396,30 @@ back in with a code or PIN.</p>
 <p>The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first streamer
 the last signed-in browser stays however long it goes unused. It is listed under
 PHONES in the app (marked browser) and under <strong>Access</strong> in the web settings; <strong>Remove</strong> signs it out.</p>
-<p>Pages: <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>, <strong>Qobuz
-Connect</strong>, <strong>Library</strong> (servers found and added; add a NAS),
-<strong>Device</strong> (name, Wi-Fi country, time zone), <strong>Network</strong>, <strong>Access</strong> (paired phones and signed-in browsers, a code
+<p><strong>Play music from the browser.</strong> <strong>Player</strong> opens first: the cover, the track, its format (while playing,
+what the sound card is sent), a position bar to drag, previous, play or pause, next, and the queue below.
+Click a queued track to play it, <strong>×</strong> to take it out, <strong>Clear</strong> (twice) to empty the queue. <strong>Music</strong> lists
+your libraries (the NAS, and Qobuz through the streamer); open folders down to an album. <strong>Play</strong>, <strong>Next</strong>
+and <strong>Queue</strong> at the top of an album play it now, after the current track, or at the end. Click a track to
+play the album from there, or <strong>⋯</strong> for Play next or Add to queue. The search box finds albums, artists and
+tracks on the NAS (not Qobuz yet). <strong>Music › Anthology</strong> has the streamer's Anthology, the same lists as in the
+app, with the same tabs: <strong>Albums</strong>, <strong>Tracks</strong>, your own, and <strong>+</strong> for a new one. The heart on Player, beside an
+album's buttons or under a track's <strong>⋯</strong> adds or removes; once you have tabs of your own, it asks which. Drag a row and
+let go on a tab to move it there; to copy it, click twice and hold the second time, then drag. On a touch screen, hold the row
+first, as in the app. <strong>Edit</strong> shows a handle to drag each by, <strong>×</strong> to take it out, and <strong>Rename tab</strong> and <strong>Delete tab</strong>
+for your own. Dropbox albums and tracks are grey here: they play from the app.
+<strong>Music › Played Today</strong> lists what has played since 3:30 in the morning, as in the app: drag a row to <strong>Anthology</strong> or a tab
+of your own to move it there, or click twice and hold to copy it.
+The streamer fetches lists and covers for the page, and plays from the NAS
+itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
+and controls on a phone's lock screen.</p>
+<p>Pages: <strong>Player</strong>, <strong>Music</strong>, <strong>Status</strong> (output format, software, temperature, power, storage, services), <strong>Qobuz</strong>,
+ <strong>Library</strong> (servers found and added; add a NAS),
+<strong>Device</strong> (name, Wi-Fi country, time zone, volume control), <strong>Network</strong>, <strong>Access</strong> (paired phones and signed-in browsers, a code
 to add a phone, certificates and their renewal, SSH keys), <strong>System</strong> (restart, shut down, logs, factory
 reset).</p>
-<p><strong>SSH</strong> (Access page): paste a public key (one line, <code>ssh-ed25519 AAAA… you@computer</code>) and click **Add
-key<strong> to sign in as the streamer's login (<code>ssh login@name.local</code>, shown on the page). </strong>Remove** drops a
+<p><strong>SSH</strong> (Access page): paste a public key (one line, <code>ssh-ed25519 AAAA… you@computer</code>) and click <strong>Add
+key</strong> to sign in as the streamer's login (<code>ssh login@name.local</code>, shown on the page). <strong>Remove</strong> drops a
 key. After a factory reset, add your key here again.</p>
 <h3>Sound</h3>
 <p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in

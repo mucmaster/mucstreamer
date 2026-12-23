@@ -79,8 +79,10 @@ don't have to: these endpoints do that work on the streamer and answer in plain 
 | `POST /player/move {"to"}` | moves the whole queue, from the same second, to the streamer named `to`, as the app's swipe does; the receiver's queue is replaced and this streamer stops |
 
 The streamer's favorites, which the app and the web pages show as the **Anthology**, for a paired phone (not an assistant). Every answer is the whole list, in order:
-`{"favorites": [{fav, kind, source, udn, available, ...}], "tabs": [{id, name, items: [...]}]}`, each entry with the
-fields of a `/search` entry. `tabs` are lists the owner made, with entries like the favorites.
+`{"favorites": [{fav, kind, source, udn, available, ...}], "tabs": [{id, name, items: [...]}], "played": [...]}`, each entry with the
+fields of a `/search` entry. `tabs` are lists the owner made, with entries like the favorites. `played` is Played Today: the tracks played since 3:30 in the morning, streamer time, the
+latest first, each with `saved` (whether it is in one of the other lists). The streamer fills it in; `/favorites/send` and `/remove` take its
+entries, and nothing can be added to it.
 
 | Endpoint | |
 |---|---|

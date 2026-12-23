@@ -78,7 +78,9 @@ Endpoints (JSON):
     POST /player/move {"to": name} -> {to, tracks}: moves the queue and place there
     GET  /favorites -> {favorites: [{fav, kind: album|track, source, udn, available, ...entry}],
                        tabs: [{id, name, items: [the same]}]}: this streamer's favorite albums and
-                       tracks, and the tabs its owner made, in order (mucstream_favorites.py)
+                       tracks, and the tabs its owner made, in order (mucstream_favorites.py); and
+                       "played": [the same, and "saved": in one of those]: the tracks played since
+                       3:30 this morning, the latest first (mucstream_played.py)
     POST /favorites/add {"entry": an entry as in /search, "udn"?: its library, "tab"?: a tab's id}
                        -> the same, and "added": its id (the one it has, if it is there already)
     POST /favorites/remove {"fav"} -> the same
@@ -115,6 +117,7 @@ import mucstream_identify
 import mucstream_mdnsname
 import mucstream_music
 import mucstream_netmon
+import mucstream_played
 import mucstream_player as player
 import mucstream_reset
 import mucstream_settings
@@ -821,6 +824,7 @@ def main():
     except Exception as e:   # the services keep their last file; the control service still starts
         log.warning("service configs: %s", e)
     mucstream_music.INDEXER.start()
+    mucstream_played.start()   # fills in Played Today
     server = make_server()
     log.info("version %s, listening on port %d (CA %s)", bundle_version() or "?", PORT, ca.ca_fingerprint()[:16])
     server.serve_forever()

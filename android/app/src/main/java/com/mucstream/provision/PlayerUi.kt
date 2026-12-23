@@ -91,6 +91,7 @@ internal val Thumb = RoundedCornerShape(4.dp)
 internal val MenuGround = Color(0xFF26262B)
 
 /** Now playing, library and queue for one streamer. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: () -> Unit) {
     val r = p.remote
@@ -148,6 +149,18 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
 
     // Library navigation lives here so switching tabs keeps your place.
     val nav = remember(name) { LibraryNav() }
+
+    // Played Today on screen: the streamer notes a track as it starts. Look then, soon after, and now and
+    // then for a new day.
+    val watched = active && tab == Tab.Library && nav.played
+    LaunchedEffect(music, watched, music.current?.id) {
+        var wait = 2_000L
+        while (watched) {
+            music.favorites.load()
+            delay(wait)
+            wait = 20_000L
+        }
+    }
     BackHandler {
         when {
             tab == Tab.Library && nav.back() -> {}
@@ -166,7 +179,11 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
               } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                 Tab.entries.forEach { t ->
                     Text(t.label, style = Caps.copy(color = if (t == tab) Brass else Muted),
-                        modifier = Modifier.clickable { tab = t }.padding(horizontal = 10.dp, vertical = 12.dp))
+                        // Held, LIBRARY opens at its first page, wherever it was left.
+                        modifier = Modifier.combinedClickable(
+                            onLongClickLabel = if (t == Tab.Library) "Open at the first page" else null,
+                            onLongClick = if (t == Tab.Library) { { nav.home(); tab = t } } else null,
+                            onClick = { tab = t }).padding(horizontal = 10.dp, vertical = 12.dp))
                 }
               }
             }
@@ -429,6 +446,8 @@ private class LibraryNav {
     /** The favorites are open; an album opened from them goes back to them ([fromFavorites]). */
     var favorites by mutableStateOf(false)
     private var fromFavorites = false
+    /** Played Today is open. */
+    var played by mutableStateOf(false)
     var server by mutableStateOf<MediaServer?>(null)
     val stack = mutableStateListOf<Entry>()
     var query by mutableStateOf("")
@@ -450,7 +469,15 @@ private class LibraryNav {
         stack.isNotEmpty() -> { stack.removeAt(stack.size - 1); true }
         library != null && !picked -> { library = null; server = null; true }
         favorites -> { favorites = false; true }
+        played -> { played = false; true }
         else -> false
+    }
+
+    /** Back to the list of sources, from anywhere. */
+    fun home() {
+        library = null; server = null; stack.clear(); query = ""; searched = ""
+        dropbox = false; db.stack.clear(); db.query = ""; db.searched = ""
+        favorites = false; fromFavorites = false; played = false
     }
 
     /** Opens a favorite album in its own library, or in Dropbox when [lib] is null. */
@@ -480,6 +507,7 @@ private fun Library(m: Music, db: Dropbox, nav: LibraryNav) {
         nav.dropbox -> DropboxLibrary(m, db, nav.db)
         lib != null -> Browser(m, nav)
         nav.favorites -> FavoritesPage(m, db) { f, l -> nav.open(f, l) }
+        nav.played -> PlayedPage(m, db)
         else -> Libraries(m, db, nav)
     }
 }
@@ -510,6 +538,16 @@ private fun Libraries(m: Music, db: Dropbox, nav: LibraryNav) {
         item {
             if (m.libraries.isNotEmpty()) Divider()
             DropboxRow(db) { nav.dropbox = true }
+        }
+        if (m.favorites.keepsPlayed) item {
+            Divider()
+            Row(
+                Modifier.fillMaxWidth().clickable { nav.played = true }.padding(vertical = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(Favorites.PLAYED, style = Body.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
+                Chevron()
+            }
         }
         if (m.loaded && m.libraries.isEmpty() && m.problem.isNotEmpty()) item { Box(Modifier.padding(vertical = 24.dp)) { Message(m.problem) } }
     }

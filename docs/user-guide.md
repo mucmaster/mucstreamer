@@ -245,7 +245,8 @@ streamer's [volume control](#volume-control).
 <p><img src="assets/app/08-now.webp" width="240" alt="Now playing"></p>
 
 Art, title, artist and album, then the format the sound card is actually being sent (e.g. `FLAC 96/24`;
-MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next.
+MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next. The heart saves
+the track to your [Anthology](#anthology).
 
 **Move to another streamer.** Swipe the cover sideways: it slides aside and your other paired
 streamers that are online appear. Tap one. Its row lights up in brass, its wave moves, and a row of
@@ -262,10 +263,11 @@ that isn't signed in is greyed out. Not offered while another app is playing on 
 
 ### Library
 
-<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Anthology, your media servers, Qobuz and Dropbox"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
+<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Anthology, your media servers, Qobuz, Dropbox and Played Today"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
 
-**Anthology** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**.
+**Anthology** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**, and last **Played Today**.
 
+- Hold **LIBRARY** at the top to come back to this first page from anywhere. A tap returns to where you left it.
 - Tap a folder to open it, a track to play it and the tracks after it.
 - An album has **PLAY**, **NEXT** (after the current track) and **QUEUE** (at the end).
 - Long-press a track or folder for **Play**, **Play next**, **Add to queue**; a track or album also has
@@ -304,6 +306,18 @@ Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees
   phone isn't signed in to. A Dropbox album or track here keeps only the file's name and place, never a link or the
   sign-in; its name shows to everyone who uses that streamer.
 - Up to 500 albums and 500 tracks in each list, and 20 tabs of your own. A factory reset deletes them.
+
+### Played Today
+
+**Library › Played Today**. Every track that has played on the streamer today, even for a moment, whoever started it. The
+latest is on top; one that plays again moves up. It empties itself at 3:30 in the morning, in the streamer's time zone.
+
+- Tap a track to play the list from there on.
+- Keep one: hold it until it lights up, then drag it to **Anthology** or one of your own tabs. It leaves Played Today; to copy it
+  instead, tap it twice and hold the second time, then drag. Or hold it, let go, and choose **Add to Anthology**
+  (with your own tabs: **Save to…**), which copies it.
+- Nothing can be put into Played Today: only playing does that.
+- It holds the latest 500 tracks. Everyone who uses the streamer sees it.
 
 ### Qobuz (browse)
 
@@ -399,13 +413,15 @@ album's buttons or under a track's **⋯** adds or removes; once you have tabs o
 let go on a tab to move it there; to copy it, click twice and hold the second time, then drag. On a touch screen, hold the row
 first, as in the app. **Edit** shows a handle to drag each by, **×** to take it out, and **Rename tab** and **Delete tab**
 for your own. Dropbox albums and tracks are grey here: they play from the app.
+**Music › Played Today** lists what has played since 3:30 in the morning, as in the app: drag a row to **Anthology** or a tab
+of your own to move it there, or click twice and hold to copy it.
 The streamer fetches lists and covers for the page, and plays from the NAS
 itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
 and controls on a phone's lock screen.
 
 Pages: **Player**, **Music**, **Status** (output format, software, temperature, power, storage, services),
 **Qobuz**, **Library** (servers found and added; add a NAS),
-**Device** (name, Wi-Fi country, time zone), **Network**, **Access** (paired phones and signed-in browsers, a code
+**Device** (name, Wi-Fi country, time zone, [volume control](#volume-control)), **Network**, **Access** (paired phones and signed-in browsers, a code
 to add a phone, certificates and their renewal, SSH keys), **System** (restart, shut down, logs, factory
 reset).
 

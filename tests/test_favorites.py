@@ -5,6 +5,7 @@ import os
 import stat
 import sys
 import tempfile
+import types
 import unittest
 
 SRC = os.environ.get("MUCSTREAM_SRC", os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -56,7 +57,7 @@ class Favorites(unittest.TestCase):
         self.dir.cleanup()
 
     def reload(self):
-        favorites._items, favorites._view = None, (0.0, None)
+        favorites._items, favorites._played, favorites._view = None, None, (0.0, None)
 
     def titles(self, kind="track"):
         return [f["title"] for f in favorites.listing()["favorites"] if f["kind"] == kind]
@@ -284,6 +285,90 @@ class Favorites(unittest.TestCase):
         dropped = favorites.add(DTRACK, tab=later)["added"]
         ops.op_favorites_add({"fav": dropped})
         self.assertEqual(self.titles(), ["Set", "So What"])
+
+    # --- Played Today
+    def played(self):
+        return [f["title"] for f in favorites.listing()["played"]]
+
+    def test_played_today_latest_first_and_once(self):
+        for t in (SO_WHAT, QTRACK, DTRACK, SO_WHAT):
+            favorites.played(t)
+        self.assertEqual(self.played(), ["So What", "Set", "Roygbiv"])
+        self.reload()   # as after a restart
+        self.assertEqual(self.played(), ["So What", "Set", "Roygbiv"])
+        with open(os.path.join(self.dir.name, "played.json")) as f:
+            self.assertNotIn("dropboxusercontent", f.read())
+        self.assertEqual(self.titles(), [])
+        self.assertFalse(os.path.exists(favorites.FILE))
+
+    def test_played_today_starts_again_each_day(self):
+        real = favorites.today
+        self.addCleanup(setattr, favorites, "today", real)
+        day = [23]
+        favorites.today = lambda ahead=0: f"2026-12-{day[0] + ahead}"
+        favorites.played(SO_WHAT)
+        self.assertEqual(self.played(), ["So What"])
+        day[0] = 22   # restarted, and the clock isn't set yet
+        self.reload()
+        self.assertEqual(self.played(), ["So What"])
+        day[0] = 24
+        self.assertEqual(self.played(), [])
+        favorites.played(NAIMA)
+        self.reload()
+        self.assertEqual(self.played(), ["Naima"])
+
+    def test_the_day_turns_at_half_past_three(self):
+        real = favorites.datetime
+        self.addCleanup(setattr, favorites, "datetime", real)
+        now = []
+
+        class Clock(real.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls(*now)
+        favorites.datetime = types.SimpleNamespace(datetime=Clock, timedelta=real.timedelta, time=real.time)
+        for at, day, left in (((2026, 12, 24, 0, 10), "2026-12-23", 12000), ((2026, 12, 24, 3, 29, 59), "2026-12-23", 1),
+                              ((2026, 12, 24, 3, 30), "2026-12-24", 86400), ((2026, 12, 24, 12, 0), "2026-12-24", 55800)):
+            now[:] = at
+            self.assertEqual((favorites.today(), favorites.day_left()), (day, left))
+
+    def test_played_today_goes_to_the_anthology_only(self):
+        tab = favorites.tab_add("Mood music")["added"]
+        for t in (SO_WHAT, NAIMA):
+            favorites.played(t)
+        fav = {f["title"]: f["fav"] for f in favorites.listing()["played"]}
+        now = favorites.send(fav["So What"], None, copy=True)
+        self.assertEqual(self.titles(), ["So What"])
+        self.assertEqual([(f["title"], f["saved"]) for f in now["played"]], [("Naima", False), ("So What", True)])
+        now = favorites.send(fav["Naima"], tab)
+        self.assertEqual([f["title"] for f in now["tabs"][0]["items"]], ["Naima"])
+        self.assertEqual(self.played(), ["So What"])
+        for to in ("played", favorites.PLAYED):
+            with self.assertRaises(player.PlayerError):
+                favorites.send(self.fav("So What"), to, copy=True)
+            with self.assertRaises(player.PlayerError):
+                favorites.add(NAIMA, tab=to)
+        with self.assertRaises(player.PlayerError):
+            favorites.move(self.fav("So What"), fav["So What"])
+        with self.assertRaises(player.PlayerError):
+            favorites.tab_add("played today")
+        self.assertEqual(favorites.remove(fav["So What"])["played"], [])
+        self.assertEqual(self.titles(), ["So What"])
+
+    def test_playing_is_not_saving(self):
+        """A track that only played has an empty heart."""
+        favorites.played(SO_WHAT)
+        self.assertIsNone(favorites.playing({"uri": SO_WHAT["res"]["url"]}))
+        fav = favorites.listing()["played"][0]["fav"]
+        self.assertEqual([l["fav"] for l in favorites.where({"fav": fav})["lists"]], [None])
+
+    def test_plays_from_played_today(self):
+        for t in (SO_WHAT, NAIMA, DTRACK, QTRACK):
+            favorites.played(t)
+        fav = next(f["fav"] for f in favorites.listing()["played"] if f["title"] == "Naima")
+        favorites.play(fav, r=self.r)
+        self.assertEqual(self.r.titles(), ["Roygbiv", "Naima", "So What"])
+        self.assertEqual(dict(self.r.queue)[self.r.current]["title"], "Naima")
 
     def test_not_for_assistants(self):
         import mucstream_control as control
