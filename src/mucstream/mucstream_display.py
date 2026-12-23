@@ -2131,8 +2131,8 @@ class App:
                 # The detailed screen: nothing playing, paused a long while, or a track with no art (then
                 # with the progress line along the bottom).
                 bg_key = None
-                if not on:
-                    key = None
+                # (The track key is kept: forgetting it here, as this screen once did, made a long-paused
+                # track look new every frame, so the logo's bits switched phrase each frame and flashed.)
                 # The figures are read in the background; a changed row is drawn again one a frame.
                 parts = screen.idle_parts(self.live.latest(self.health.figures), self.version,
                                           self.last_format, song, redraw=1)

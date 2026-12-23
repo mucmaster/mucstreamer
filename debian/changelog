@@ -17,6 +17,9 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
   * HDMI: the note is smaller again (55%, was 70%). The detailed screen's
     journal line counts only time on that screen and adds the target rate,
     the drawing time per frame and the renderer.
+  * HDMI logo flashing, found: paused past the saver time, the screen took
+    the paused track for a new one every frame, so the logo's bits switched
+    phrase every frame and flashed between two patterns. Fixed.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 

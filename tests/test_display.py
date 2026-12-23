@@ -699,6 +699,48 @@ class Render(unittest.TestCase):
             big.gpu = big.strip_tex = big.art_tex = big.full_tex = None
             big.window.destroy()
 
+    def test_long_pause_keeps_the_phrase(self):
+        """Paused past saver_minutes the detailed screen shows; the track must not look new each frame
+        (that switched the logo's phrase every frame, and its bits flashed between two patterns)."""
+        app = d.App.__new__(d.App)
+        app.settings = dict(d.read_settings("/nonexistent"), saver_minutes=0)
+        app.phrases, app.phrases_seen, app.phrase_i = ["one phrase", "another phrase"], d.phrases_stamp(), 0
+        app.version, app.last_format, app.polled_at, app.shown_el, app.shown_at = "1", "", 0.0, 0.0, None
+
+        class P:
+            def poll(self):
+                return {"state": "pause", "key": "mpd:7", "elapsed": 30.0, "duration": 200.0, "title": "t",
+                        "artist": "", "album": "", "codec": "", "art": "", "uri": "", "format": "", "kbps": 0}
+
+        class Live:
+            def latest(self, fig):
+                return {}
+
+        class Health:
+            figures, state = {}, "good"
+            running = threading.Event()
+
+        app.player, app.live, app.health = P(), Live(), Health()
+        sc = self.screen
+        seen, real = [], sc.show_idle
+
+        def show(parts, t, off, bits, lx, strip):
+            seen.append(tuple(bits))
+            if len(seen) >= 6:
+                raise StopIteration
+            return real(parts, t, off, bits, lx, strip)
+
+        sc.show_idle = show
+        old = d.hdmi_connected
+        d.hdmi_connected = lambda: True
+        try:
+            with self.assertRaises(StopIteration):
+                app.loop(sc)
+        finally:
+            sc.show_idle, d.hdmi_connected = real, old
+        self.assertEqual(len(set(seen)), 1)   # one phrase, frame after frame
+        self.assertEqual(app.phrase_i, 1)     # moved on once, for the track
+
     def test_frame_rate_is_a_fraction_of_the_refresh(self):
         self.assertEqual(d.frame_rate(0.0), 20)   # FPS_MAX
         self.assertEqual(d.frame_rate(d.CPU_SHARE / 20), 20)
