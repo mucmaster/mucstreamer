@@ -202,11 +202,13 @@ internal fun FavoritesPage(m: Music, db: Dropbox, onOpen: (Favorite, LibraryRef?
         Column(Modifier.fillMaxSize()) {
             val rows = if (own != null) own.items.toList() else favs.items.filter { it.album == (tab == ALBUMS) }
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                val scroll = rememberScrollState()
+                Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
                     (listOf(ALBUMS to "ALBUMS", TRACKS to "TRACKS") + favs.tabs.map { it.id to it.name.uppercase() }).forEach { (id, title) ->
                         val on = id == tab
                         val view = remember { BringIntoViewRequester() }
-                        LaunchedEffect(on) { if (on) view.bringIntoView() }
+                        // Again when the room changes, as when EDIT appears beside the names.
+                        LaunchedEffect(on, scroll.viewportSize, scroll.maxValue) { if (on) view.bringIntoView() }
                         Text(title, style = Caps.copy(color = if (on) Brass else Muted), maxLines = 1,
                             modifier = Modifier.bringIntoViewRequester(view).selectable(on, role = Role.Tab) { pick(id) }.padding(vertical = 10.dp))
                         Spacer(Modifier.width(20.dp))
@@ -290,13 +292,21 @@ private class Sending {
     /** The tabs show on the half of the page away from the finger, so that it isn't over one yet. */
     var low by mutableStateOf(false); private set
     val places = HashMap<Saved, Rect>()
-    /** The tab the finger is on. */
+    /** Where the panel with the tabs is. */
+    var panel by mutableStateOf(Rect.Zero)
+    /** The tab the finger is on, or nearest to while it is anywhere on the panel or past it to the edge of the page. */
     var over by mutableStateOf<Saved?>(null); private set
     var drop: (Favorite, Saved, Boolean) -> Unit = { _, _, _ -> }
     private var from = Offset.Zero
+    private var tapped: String? = null
+    private var tappedAt = 0L
+
+    /** A tap that did its work: a hold on the same row soon after was meant as tapping twice. */
+    fun tapped(f: Favorite, time: Long) { tapped = f.fav; tappedAt = time }
+    fun justTapped(f: Favorite, time: Long) = tapped == f.fav && time - tappedAt < 1000
 
     fun lift(f: Favorite, copy: Boolean, at: Offset) {
-        places.clear()
+        places.clear(); panel = Rect.Zero
         held = f; this.copy = copy; this.at = at; from = at; moved = false; over = null
         low = at.y < page.center.y
     }
@@ -304,8 +314,12 @@ private class Sending {
     fun to(at: Offset, slop: Float) {
         this.at = at
         if ((at - from).getDistance() > slop) moved = true
-        over = places.entries.firstOrNull { it.value.contains(at) }?.key
+        over = if (!onPanel) null else places.entries.minByOrNull { (_, r) ->
+            (at - Offset(at.x.coerceIn(r.left, r.right), at.y.coerceIn(r.top, r.bottom))).getDistance()
+        }?.key
     }
+
+    val onPanel get() = !panel.isEmpty && if (low) at.y >= panel.top else at.y <= panel.bottom
 
     /** Lets go; true if the finger never moved. */
     fun end(cancelled: Boolean = false): Boolean {
@@ -326,6 +340,7 @@ private fun BoxScope.SendTargets(s: Sending, to: List<Saved>, drop: (Favorite, S
     if (!s.moved) return
     Column(
         Modifier.align(if (s.low) Alignment.BottomCenter else Alignment.TopCenter).fillMaxWidth()
+            .onGloballyPositioned { s.panel = it.boundsInRoot() }
             .background(MenuGround).border(1.dp, Brass).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -348,34 +363,45 @@ private fun BoxScope.SendTargets(s: Sending, to: List<Saved>, drop: (Favorite, S
             val p = it.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = constraints.maxWidth * 2 / 3))
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val x = (s.at.x - s.page.left).toInt() - p.width / 2
-                p.place(x.coerceIn(0, constraints.maxWidth - p.width), (s.at.y - s.page.top).toInt() - p.height - 24.dp.roundToPx())
+                // Above the finger, but never over the tabs.
+                val y = s.at.y - s.page.top - p.height - 24.dp.toPx()
+                val clear = 8.dp.toPx()
+                val free = if (s.panel.isEmpty) y else if (s.low) minOf(y, s.panel.top - s.page.top - p.height - clear)
+                    else maxOf(y, s.panel.bottom - s.page.top + clear)
+                p.place(x.coerceIn(0, constraints.maxWidth - p.width), free.toInt())
             }
         }.background(Surface, Shape).border(1.dp, Brass, Shape).padding(horizontal = 14.dp, vertical = 8.dp))
 }
 
+/** How long a tap waits for a second one, in ms: a little over Android's 300, as the second is held. */
+private const val SECOND_TAP = 400L
+
 /**
  * A tap, a hold, and a tap followed by a hold on a row of the favorites. Held and let go in place opens the menu; held
- * and moved, the row goes to a tab ([Sending]). A tap waits to see that no second one follows.
+ * and moved, the row goes to a tab ([Sending]). A tap waits to see that no second one follows; a hold that comes too
+ * late for that still copies ([justTapped]), so that a slow second tap never takes the row out of its tab.
  */
-private suspend fun PointerInputScope.tapHoldOrSend(tap: () -> Unit, menu: () -> Unit, lift: (copy: Boolean, at: Offset) -> Unit,
-                                                    move: (Offset) -> Unit, end: (cancelled: Boolean) -> Boolean) = awaitEachGesture {
+private suspend fun PointerInputScope.tapHoldOrSend(tap: (time: Long) -> Unit, justTapped: (time: Long) -> Boolean, menu: () -> Unit,
+                                                    lift: (copy: Boolean, at: Offset) -> Unit, move: (Offset) -> Unit,
+                                                    end: (cancelled: Boolean) -> Boolean) = awaitEachGesture {
+    var released = 0L
     /** True once held; false if let go before; null if it became something else (scrolling). */
     suspend fun AwaitPointerEventScope.held(): Boolean? {
         var up: PointerInputChange? = null
         return try {
             withTimeout(viewConfiguration.longPressTimeoutMillis) { up = waitForUpOrCancellation() }
-            up?.let { it.consume(); false }
+            up?.let { it.consume(); released = it.uptimeMillis; false }
         } catch (_: PointerEventTimeoutCancellationException) { true }
     }
     var down = awaitFirstDown()
-    var copy = false
+    var copy = justTapped(down.uptimeMillis)
     var held = held() ?: return@awaitEachGesture
     if (!held) {
-        val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() } ?: return@awaitEachGesture tap()
+        val second = withTimeoutOrNull(SECOND_TAP) { awaitFirstDown() } ?: return@awaitEachGesture tap(released)
         down = second
         copy = true
         held = held() ?: return@awaitEachGesture
-        if (!held) return@awaitEachGesture tap()
+        if (!held) return@awaitEachGesture tap(released)
     }
     lift(copy, down.position)
     var done = false
@@ -408,7 +434,7 @@ private fun LazyItemScope.FavoriteRow(f: Favorite, m: Music, usable: Boolean, dr
                         .semantics(mergeDescendants = true) { onClick { tap(); true }; onLongClick { menu = true; true } }
                         .pointerInput(sending, f.fav) {
                             fun at(p: Offset) = place?.takeIf { it.isAttached }?.localToRoot(p) ?: p
-                            tapHoldOrSend({ tap() }, { menu = true },
+                            tapHoldOrSend({ sending.tapped(f, it); tap() }, { sending.justTapped(f, it) }, { menu = true },
                                 { copy, p -> touch.performHapticFeedback(HapticFeedbackType.LongPress); sending.lift(f, copy, at(p)) },
                                 { sending.to(at(it), viewConfiguration.touchSlop) }, { sending.end(it) })
                         }
