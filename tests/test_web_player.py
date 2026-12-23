@@ -80,10 +80,14 @@ class FakeNas(http.server.BaseHTTPRequestHandler):
         self.browses.append((args["ObjectID"], args["BrowseFlag"], int(args["StartingIndex"])))
         meta, kids = self.tree[args["ObjectID"]]
         if args["BrowseFlag"] == "BrowseMetadata":
-            result, total = didl(*([meta] if meta else [])), 1
+            if meta is None:   # as upmpdcli 1.10.2 answers for a Qobuz album or folder
+                return self.answer(500, b"<errorCode>501</errorCode>", "text/xml")
+            result, total = didl(meta), 1
         else:
             start, count = int(args["StartingIndex"]), int(args["RequestedCount"])
             result, total = didl(*kids[start:start + count]), len(kids)
+            if "$qobuz$" in args["ObjectID"] and len(kids[start:start + count]) == count:
+                total = 0   # upmpdcli doesn't know the total of a page that came back full
         x = music.xml_escape
         body = ('<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
                 '<u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1">'
@@ -118,7 +122,7 @@ class WebPlayer(unittest.TestCase):
             "art1": (container("art1", "music", "Miles Davis", "object.container.person.musicArtist"),
                      [container("alb1", "art1", "Kind of Blue", "object.container.album.musicAlbum")]),
             "t2": (kob[1], []),
-            # upmpdcli's Qobuz: no metadata for folders, and a track's repeats its number in the id.
+            # upmpdcli's Qobuz: an error for a folder's metadata, and a track's repeats its number in the id.
             "0$qobuz$/favourite_albums": (None, [container("0$qobuz$/album/9", "0$qobuz$/favourite_albums",
                                                            "Kind of Blue", "object.container.album.musicAlbum")]),
             "0$qobuz$/album/9": (None, [item(f"0$qobuz$/album/9${n}", "0$qobuz$/album/9", t, n, b)
@@ -219,6 +223,19 @@ class WebPlayer(unittest.TestCase):
         finally:
             FakeNas.tree[track] = saved
         self.assertEqual(self.r.titles(), ["Freddie Freeloader"])
+
+    def test_long_qobuz_list_has_more_pages(self):
+        fav = "0$qobuz$/favourite_tracks"
+        n = player.BROWSE_PAGE
+        FakeNas.tree[fav] = (None, [item(f"{fav}${i}", fav, f"T{i}", 1, self.base) for i in range(n + 6)])
+        try:
+            b = player.browse("uuid:nas", fav)
+            self.assertGreater(b["total"], n)   # the page offers More
+            b = player.browse("uuid:nas", fav, n)
+            self.assertEqual((len(b["items"]), b["total"]), (6, n + 6))
+            self.assertEqual(len(player.item_tracks(self.base + "/ctl", fav)), n + 6)
+        finally:
+            del FakeNas.tree[fav]
 
     def test_nothing_there(self):
         with self.assertRaises(player.PlayerError) as c:
