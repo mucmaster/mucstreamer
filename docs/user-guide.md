@@ -285,16 +285,23 @@ Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees
 - Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
   track or album › **Add to favorites**. The heart fills; tap it again to take it out. New ones go to the top.
 - **ALBUMS** and **TRACKS** at the top choose which list shows; the phone remembers the last one.
-- Tap an album to open it, a track to play the favorite tracks from there on.
-- Move: tap **EDIT**, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
-  drag. The others make way; let go to drop it there. Hold it at the
-  top or bottom edge to scroll a long list.
-- Delete: tap **EDIT**, then **×**; or long-press it › **Remove from favorites**. The music itself is not touched.
+- Your own tabs: tap **+** beside them and type a name, such as Mood music or Save for later. A tab holds albums and
+  tracks together, and shows in the app and the browser alike. Slide the names sideways when they don't all fit.
+- Once you have tabs of your own, the heart asks where to save: **Favorites** or any of them, with a filled heart beside
+  those it is already in. In a long-press menu this is **Save to…**. Something can be in several.
+- Move to another tab: hold a row until it lights up, then drag. The other tabs appear; let go on one. Let go anywhere
+  else and nothing changes. To copy instead, tap the row twice and hold the second time, then drag.
+- To rename or delete a tab, open it, then **EDIT › RENAME** or **DELETE**. Deleting takes its list with it, not the music.
+- Tap an album to open it, a track to play the tracks of that tab from there on.
+- Change the order: tap **EDIT**, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
+  drag. The others make way; let go to drop it there. Hold it at the top or bottom edge to scroll a long list.
+- Take out: tap **EDIT**, then **×**; or hold it, let go, and choose **Remove from favorites** (with your own tabs:
+  **Save to…** and the list it is in). The music itself is not touched.
 - **DONE** when finished. Each change is saved on the streamer as you make it.
 - Grey: it can't play now. Its library is off the network or no longer has it, or it is in a Dropbox this
   phone isn't signed in to. A Dropbox favorite keeps only the file's name and place, never a link or the
   sign-in; its name shows to everyone who uses that streamer.
-- Up to 500 albums and 500 tracks. A factory reset deletes them.
+- Up to 500 albums and 500 tracks in each list, and 20 tabs of your own. A factory reset deletes them.
 
 ### Qobuz (browse)
 
@@ -385,8 +392,11 @@ your libraries (the NAS, and Qobuz through the streamer); open folders down to a
 and **Queue** at the top of an album play it now, after the current track, or at the end. Click a track to
 play the album from there, or **⋯** for Play next or Add to queue. The search box finds albums, artists and
 tracks on the NAS (not Qobuz yet). **Music › Favorites** has the streamer's favorites, the same list as in the
-app: the heart on Player, beside an album's buttons or under a track's **⋯** adds or removes; **Edit** shows a
-handle to drag each by and **×** to take it out. Dropbox favorites are grey here: they play from the app.
+app, with the same tabs: **Albums**, **Tracks**, your own, and **+** for a new one. The heart on Player, beside an
+album's buttons or under a track's **⋯** adds or removes; once you have tabs of your own, it asks which. Drag a row and
+let go on a tab to move it there; to copy it, click twice and hold the second time, then drag. On a touch screen, hold the row
+first, as in the app. **Edit** shows a handle to drag each by, **×** to take it out, and **Rename tab** and **Delete tab**
+for your own. Dropbox favorites are grey here: they play from the app.
 The streamer fetches lists and covers for the page, and plays from the NAS
 itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
 and controls on a phone's lock screen.

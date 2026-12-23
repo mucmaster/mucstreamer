@@ -176,6 +176,11 @@ API_OPS = {   # (method, path) -> admin op; everything here needs a signed-in br
     ("POST", "/api/favorites/remove"): "favorites.remove",
     ("POST", "/api/favorites/move"): "favorites.move",
     ("POST", "/api/favorites/play"): "favorites.play",
+    ("POST", "/api/favorites/send"): "favorites.send",
+    ("POST", "/api/favorites/where"): "favorites.where",
+    ("POST", "/api/favorites/tabs/add"): "favorites.tabs.add",
+    ("POST", "/api/favorites/tabs/rename"): "favorites.tabs.rename",
+    ("POST", "/api/favorites/tabs/remove"): "favorites.tabs.remove",
 }
 
 

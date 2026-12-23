@@ -74,29 +74,56 @@ function cover(art, uri, cls) {
 /** Briefly marks a button as done. */
 function flash(b) { b.classList.add("done"); setTimeout(() => b.classList.remove("done"), 900); }
 
-/** A heart: filled once the album or track is in the streamer's favorites. [fav]: its id there, or null;
- *  [add]: what to send to /api/favorites/add; [changed](fav) after a click has worked. */
-function heart(fav, add, e, changed) {
+/** A heart: filled while the album or track is in the streamer's favorites or one of its tabs. A click adds
+ *  it to the favorites or takes it out; once there are tabs, it asks which list. [what]: what it is, for
+ *  /api/favorites/add and where; [changed](on, answer) after a click has worked. */
+function heart(on, what, e, changed) {
   const b = iconButton("heart", "", null, "icon heart");
-  const show = (f) => {
-    fav = f || null;
-    b.classList.toggle("on", !!fav);
-    b.setAttribute("aria-pressed", String(!!fav));
-    const label = fav ? "Remove from favorites" : "Add to favorites";
+  const menu = el("div", {class: "savemenu", role: "menu", hidden: true});
+  const box = el("span", {class: "heartbox"}, b, menu);
+  box.show = (now) => {
+    on = !!now;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+    const label = on ? "Remove from favorites" : "Add to favorites";
     b.setAttribute("aria-label", label);
     b.title = label;
   };
-  b.show = show;
-  b.addEventListener("click", busy(b, async () => {
+  const close = () => { menu.hidden = true; document.removeEventListener("click", outside, true); document.removeEventListener("keydown", key); };
+  const outside = (ev) => { if (!box.contains(ev.target)) close(); };
+  const key = (ev) => { if (ev.key === "Escape") { close(); b.focus(); } };
+  const toggle = async (l, lists) => {
+    const r = l.fav ? await api("/api/favorites/remove", {fav: l.fav}) : await api("/api/favorites/add", {...what(), tab: l.tab});
+    l.fav = l.fav ? null : r.added;
+    box.show(lists.some((x) => x.fav));
+    if (changed) changed(on, r);
+  };
+  b.addEventListener("click", async () => {
+    if (!menu.hidden) return close();
+    if (box.busy) return;
+    box.busy = true;
     e.textContent = "";
     try {
-      const r = fav ? await api("/api/favorites/remove", {fav}) : await api("/api/favorites/add", add());
-      show(fav ? null : r.added);
-      if (changed) changed(fav);
-    } catch (x) { fail(e, x); }
-  }));
-  show(fav);
-  return b;
+      const lists = (await api("/api/favorites/where", what())).lists;
+      if (lists.length === 1) return await toggle(lists[0], lists);
+      menu.replaceChildren(...lists.map((l) => {
+        const i = el("button", {role: "menuitemcheckbox", "aria-checked": String(!!l.fav)}, l.name);
+        i.addEventListener("click", busy(i, async () => {
+          e.textContent = "";
+          try { await toggle(l, lists); } catch (x) { fail(e, x); }
+          close();
+        }));
+        return i;
+      }));
+      menu.hidden = false;
+      menu.classList.remove("left");
+      if (menu.getBoundingClientRect().left < 8) menu.classList.add("left");   // no room to its left
+      document.addEventListener("click", outside, true);
+      document.addEventListener("keydown", key);
+    } catch (x) { fail(e, x); } finally { box.busy = false; }
+  });
+  box.show(on);
+  return box;
 }
 
 async function playItem(udn, id, mode, start, btn, box) {
@@ -158,7 +185,7 @@ pages.player = async () => {
     sub.textContent = [t.artist, t.album].filter(Boolean).join(" · ");
     qual.textContent = quality(t, s.state === "Playing" ? s.output : null);
     like.hidden = !t.uri;
-    if (!like.disabled) like.show(s.fav);
+    if (!like.busy) like.show(s.fav);
     const key = (t.art || "") + "|" + (t.uri || "");
     if (key !== artKey) { artKey = key; art.replaceChildren(cover(t.art, t.uri, "np-art")); }
     bar.max = String(Math.max(1, s.duration || 0));
@@ -307,22 +334,54 @@ function trackRow(udn, t, {album, numbered, e}) {
 const oneAlbum = (ts) => ts.every((t) => t.album === ts[0].album);
 
 // ------------------------------------------------------------------ favorites
-/** This streamer's favorite albums and tracks. Edit shows a handle to drag each by, and × to take it out. */
+/** This streamer's favorites: a tab of albums, one of tracks, and those its owner made (+). The browser
+ *  remembers the last one shown. Edit shows a handle to drag each by, × to take it out, and for a tab of
+ *  the owner's its name and Delete. */
 async function favorites(mine) {
   const e = err();
   const box = el("div");
   const edit = el("button", {}, "Edit");
-  let list = [], editing = false;
+  const tabs = el("div", {class: "tabs", role: "tablist"});
+  const manage = el("div", {class: "tabedit"});
+  let all = {favorites: [], tabs: []}, list = [], editing = false;
+  let tab = "album";
+  try { tab = localStorage.getItem("favorites-tab") || tab; } catch { /* no storage: albums */ }
+  const own = () => all.tabs.find((t) => t.id === tab);
+  const pick = (t) => {
+    tab = t;
+    try { localStorage.setItem("favorites-tab", t); } catch { /* not remembered */ }
+    manage.replaceChildren();
+    draw();
+  };
   page("", el("a", {class: "crumb", href: "#music"}, icon("back"), el("span", {}, "Music")),
-    el("div", {class: "favhead"}, el("h1", {}, "Favorites"), edit), e, box);
-  const show = (r) => { list = r.favorites; draw(); };
+    el("h1", {}, "Favorites"), el("div", {class: "favhead"}, tabs, edit), manage, e, box);
+  const show = (r) => { all = r; draw(); };
   const change = async (path, body) => {
     e.textContent = "";
-    try { show(await api("/api/favorites/" + path, body)); } catch (x) {
+    try { const r = await api("/api/favorites/" + path, body); show(r); return r; } catch (x) {
       fail(e, x);
       try { show(await api("/api/favorites")); } catch { /* the first error says it */ }
+      return null;
     }
   };
+  /** A line to type a tab's name in; [save](name) answers null if it couldn't. */
+  function nameForm(name, label, save) {
+    const input = el("input", {type: "text", maxlength: 40, value: name, "aria-label": "Name of the tab", autocomplete: "off"});
+    const f = el("form", {class: "inline"}, input, el("button", {class: "primary", type: "submit"}, label));
+    f.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      if (input.value.trim() && await save(input.value)) manage.replaceChildren();
+    });
+    f.addEventListener("keydown", (ev) => { if (ev.key === "Escape") manage.replaceChildren(); });
+    manage.replaceChildren(f);
+    input.focus();
+    input.select();
+  }
+  const newTab = () => nameForm("", "Add", async (name) => {
+    const r = await change("tabs/add", {name});
+    if (r) pick(r.added);
+    return r;
+  });
   edit.addEventListener("click", () => { editing = !editing; edit.textContent = editing ? "Done" : "Edit"; draw(); });
 
   const play = (f, mode, b) => async () => {
@@ -344,23 +403,98 @@ async function favorites(mine) {
       grip.addEventListener("pointerdown", (ev) => drag(ev, r, grip));
       return r;
     }
-    if (!usable) return el("div", {class: cls}, cover(f.art, null, "thumb"), text);
-    if (album) return el("a", {class: "row link", href: musicLink(f.udn, f.id)}, cover(f.art, null, "thumb"), text,
-      el("span", {class: "end muted"}, "›"));
+    if (!usable) return sendable(el("div", {class: cls}, cover(f.art, null, "thumb"), text), f);
+    if (album) return sendable(el("a", {class: "row link", href: musicLink(f.udn, f.id)}, cover(f.art, null, "thumb"), text,
+      el("span", {class: "end muted"}, "›")), f);
     const actions = el("div", {class: "actions", hidden: true});
     for (const [label, mode] of [["Play", "replace"], ["Play next", "next"], ["Add to queue", "end"]]) {
       const b = el("button", {}, label);
       b.addEventListener("click", busy(b, play(f, mode, b)));
       actions.append(b);
     }
+    actions.append(heart(true, () => ({fav: f.fav}), e, (on, r) => show(r)));
     const len = seconds((f.res || {}).duration);
     const tap = el("div", {class: cls, role: "button", tabindex: 0}, cover(f.art, null, "thumb"), text,
       el("span", {class: "end"}, el("span", {class: "mono muted"}, len ? clock(len) : ""),
         iconButton("more", "More", (ev) => { ev.stopPropagation(); actions.hidden = !actions.hidden; }, "icon small")));
+    sendable(tap, f);
     const go = play(f, "replace");
     tap.addEventListener("click", go);
     tap.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target === tap) go(); });
     return el("div", {class: "trackwrap"}, tap, actions);
+  }
+  /** Takes a row to another tab. Mouse: drag it; finger: hold it, then drag. Pressing twice and holding the
+   *  second time copies it. The tabs it can go to show while it is held. A click waits a moment to see
+   *  whether a second press follows. */
+  function sendable(r, f) {
+    const targets = [...(own() ? [{id: null, name: f.kind === "album" ? "Albums" : "Tracks"}] : []), ...all.tabs.filter((t) => t.id !== tab)];
+    if (!all.tabs.length || !targets.length) return r;
+    r.classList.add("sendable");
+    r.draggable = false;
+    let released = 0, clicking = null, passing = false, skip = false, end = null;
+    r.addEventListener("click", (ev) => {
+      if (passing || ev.target.closest("button") || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+      if (skip) { skip = false; ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+      if (!ev.detail) return;   // from the keyboard
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      clearTimeout(clicking);
+      clicking = setTimeout(() => { passing = true; try { r.click(); } finally { passing = false; } }, 300);
+    }, true);
+    r.addEventListener("dragstart", (ev) => ev.preventDefault());
+    r.addEventListener("contextmenu", (ev) => { if (end) ev.preventDefault(); });   // a held finger
+    r.addEventListener("touchmove", (ev) => { if (r.classList.contains("sending")) ev.preventDefault(); }, {passive: false});
+    r.addEventListener("pointerdown", (ev) => {
+      if (ev.button || !ev.isPrimary || ev.target.closest("button")) return;
+      skip = false;
+      const copy = ev.timeStamp - released < 350;
+      if (copy) clearTimeout(clicking);
+      const from = [ev.clientX, ev.clientY], mouse = ev.pointerType === "mouse";
+      let panel = null, over = null;
+      const at = (m) => {
+        const hit = document.elementsFromPoint(m.clientX, m.clientY).find((x) => x.classList.contains("sendto"));
+        if (hit !== over) { if (over) over.classList.remove("over"); over = hit; if (over) over.classList.add("over"); }
+      };
+      const lift = (m) => {
+        r.setPointerCapture(ev.pointerId);
+        r.classList.add("sending");
+        // On the half of the page away from the pointer, so that it isn't over a tab yet.
+        panel = el("div", {class: "sendpanel" + (m.clientY < window.innerHeight / 2 ? " low" : "")},
+          el("div", {class: "sendwhat"}, el("span", {class: "caps"}, copy ? "Copy" : "Move"), el("span", {class: "t"}, f.title)),
+          ...targets.map((t) => { const b = el("span", {class: "sendto"}, t.name); b.target = t; return b; }));
+        document.body.append(panel);
+        at(m);
+      };
+      const hold = mouse && !copy ? null : setTimeout(() => lift(ev), 400);
+      const move = (m) => {
+        if (panel) return at(m);
+        if (Math.hypot(m.clientX - from[0], m.clientY - from[1]) < 8) return;
+        if (mouse) { clearTimeout(hold); lift(m); } else end();   // a finger that moves first scrolls
+      };
+      const up = (u) => {
+        released = u.timeStamp;
+        const to = over && over.target;
+        skip = !!panel;
+        end();
+        if (to) change("send", {fav: f.fav, tab: to.id, copy});
+      };
+      end = () => {
+        clearTimeout(hold);
+        r.removeEventListener("pointermove", move);
+        r.removeEventListener("pointerup", up);
+        r.removeEventListener("pointercancel", end);
+        document.removeEventListener("keydown", key);
+        r.classList.remove("sending");
+        if (panel) panel.remove();
+        panel = over = end = null;
+      };
+      const key = (k) => { if (k.key === "Escape" && end) { skip = !!panel; end(); } };
+      r.addEventListener("pointermove", move);
+      r.addEventListener("pointerup", up);
+      r.addEventListener("pointercancel", end);
+      document.addEventListener("keydown", key);
+    });
+    return r;
   }
   /** Moves a row with the pointer (mouse or finger) within its own list; saved when let go. */
   function drag(ev, r, grip) {
@@ -390,13 +524,20 @@ async function favorites(mine) {
     grip.addEventListener("pointercancel", done);
   }
   function draw() {
-    edit.hidden = !list.length && !editing;
-    const part = (title, kind) => {
-      const of = list.filter((f) => f.kind === kind);
-      return of.length ? [h2(title), el("div", {class: "card"}, ...of.map(entry))] : [];
-    };
-    box.replaceChildren(...part("Albums", "album"), ...part("Tracks", "track"));
-    if (!list.length) box.append(el("div", {class: "muted pad"}, "No favorites"));
+    if (tab !== "track" && !own()) tab = "album";   // also when another browser or a phone deleted it
+    const mine = own();
+    list = mine ? mine.items : all.favorites.filter((f) => f.kind === tab);
+    tabs.replaceChildren(...[["album", "Albums"], ["track", "Tracks"], ...all.tabs.map((t) => [t.id, t.name])].map(([id, name]) =>
+      el("button", {class: "tab", role: "tab", "aria-selected": String(id === tab), onclick: () => pick(id)}, name)),
+      el("button", {"aria-label": "New tab", title: "New tab", class: "tab plus", onclick: newTab}, "+"));
+    const on = tabs.querySelector("[aria-selected=true]");
+    if (on.offsetLeft < tabs.scrollLeft || on.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = on.offsetLeft;
+    edit.hidden = !list.length && !mine && !editing;
+    box.replaceChildren(list.length ? el("div", {class: "card"}, ...list.map(entry))
+      : el("div", {class: "muted pad"}, mine ? "Nothing here yet" : tab === "album" ? "No favorite albums" : "No favorite tracks"));
+    if (editing && mine) box.append(el("div", {class: "pills"},
+      el("button", {onclick: () => nameForm(mine.name, "Rename", (name) => change("tabs/rename", {tab: mine.id, name}))}, "Rename tab"),
+      confirmButton("Delete tab", () => change("tabs/remove", {tab: mine.id}))));
   }
   const r = await api("/api/favorites");
   if (mine === musicSeq) show(r);

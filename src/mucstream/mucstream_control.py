@@ -72,12 +72,16 @@ Endpoints (JSON):
                     -> {matched, queued, player}: finds it in the library index and plays it
     GET  /player/streamers -> [{name, location}]: the other streamers' players
     POST /player/move {"to": name} -> {to, tracks}: moves the queue and place there
-    GET  /favorites -> {favorites: [{fav, kind: album|track, source, udn, available, ...entry}]}: this
-                       streamer's favorite albums and tracks, in order (mucstream_favorites.py)
-    POST /favorites/add {"entry": an entry as in /search, "udn"?: its library} -> the same, and
-                       "added": its id (the one it has, if it is there already)
+    GET  /favorites -> {favorites: [{fav, kind: album|track, source, udn, available, ...entry}],
+                       tabs: [{id, name, items: [the same]}]}: this streamer's favorite albums and
+                       tracks, and the tabs its owner made, in order (mucstream_favorites.py)
+    POST /favorites/add {"entry": an entry as in /search, "udn"?: its library, "tab"?: a tab's id}
+                       -> the same, and "added": its id (the one it has, if it is there already)
     POST /favorites/remove {"fav"} -> the same
     POST /favorites/move {"fav", "before"?: fav} -> the same: to just above another, or the end
+    POST /favorites/send {"fav", "tab"?: a tab's id, else the favorites, "copy"?: true} -> the same
+    POST /favorites/tabs/add {"name"} -> the same, and "added": the tab's id
+    POST /favorites/tabs/rename {"tab", "name"}, /favorites/tabs/remove {"tab"} -> the same
     (mucstream_player.py; docs/developer-guide.md describes all of these for other developers)
 """
 import base64
@@ -536,11 +540,19 @@ class Handler(BaseHTTPRequestHandler):
             if route == ("GET", "/favorites"):
                 return self.reply(200, favorites.listing())
             if route == ("POST", "/favorites/add"):
-                return self.reply(200, favorites.add(body.get("entry"), str(body.get("udn") or "")))
+                return self.reply(200, favorites.add(body.get("entry"), str(body.get("udn") or ""), body.get("tab")))
             if route == ("POST", "/favorites/remove"):
                 return self.reply(200, favorites.remove(body.get("fav")))
             if route == ("POST", "/favorites/move"):
                 return self.reply(200, favorites.move(body.get("fav"), body.get("before")))
+            if route == ("POST", "/favorites/send"):
+                return self.reply(200, favorites.send(body.get("fav"), body.get("tab"), body.get("copy") is True))
+            if route == ("POST", "/favorites/tabs/add"):
+                return self.reply(200, favorites.tab_add(body.get("name")))
+            if route == ("POST", "/favorites/tabs/rename"):
+                return self.reply(200, favorites.tab_rename(body.get("tab"), body.get("name")))
+            if route == ("POST", "/favorites/tabs/remove"):
+                return self.reply(200, favorites.tab_remove(body.get("tab")))
         except player.PlayerError as e:
             return self.reply(e.status, {"error": str(e)})
         except OSError as e:

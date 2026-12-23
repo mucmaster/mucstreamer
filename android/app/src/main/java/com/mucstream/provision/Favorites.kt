@@ -18,13 +18,35 @@ data class Favorite(val fav: String, val udn: String, val available: Boolean, va
     val dropbox: Boolean get() = Favorites.isDropbox(entry)
 }
 
+/** A list of albums and tracks on the streamer: the favorites (no [id]), or a tab its owner made. */
+class Saved(val id: String, name: String) {
+    var name by mutableStateOf(name)
+    val items = mutableStateListOf<Favorite>()
+
+    /** key -> entry: every row of a library asks. */
+    private val byKey by derivedStateOf {
+        HashMap<String, Favorite>().apply { items.forEach { f -> Favorites.keys(f.entry, f.udn).forEach { putIfAbsent(it, f) } } }
+    }
+
+    /** The entry here for [e] from the library [udn], or null. */
+    fun of(e: Entry, udn: String = ""): Favorite? = Favorites.keys(e, udn).firstNotNullOfOrNull { byKey[it] }
+
+    internal fun show(list: List<Favorite>) { if (list != items.toList()) { items.clear(); items.addAll(list) } }
+}
+
 /**
- * The streamer's favorite albums and tracks, in their owner's order. The list lives on the streamer
+ * The streamer's favorite albums and tracks, and the tabs its owner made, in their owner's order. The list lives on the streamer
  * (mucstream_favorites.py), so every phone and browser signed in to it sees the same one. Edits show
  * here at once and are then sent; the streamer's answer is the list as it now is.
  */
 class Favorites(private val remote: Remote, private val streamer: String, private val scope: CoroutineScope) {
-    val items = mutableStateListOf<Favorite>()
+    private val main = Saved("", "Favorites")
+    val items get() = main.items
+    val tabs = mutableStateListOf<Saved>()
+    /** The favorites, then the tabs. */
+    val lists: List<Saved> get() = listOf(main) + tabs
+    /** The streamer can keep tabs: an older one can't. */
+    var tabbed by mutableStateOf(false); private set
     /** False until the streamer has answered: an older one has no favorites, and none are offered. */
     var known by mutableStateOf(false); private set
     var problem by mutableStateOf(""); private set
@@ -49,47 +71,56 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
     private fun show(j: JSONObject) {
         if (dragging) return
         val list = parse(j) ?: return
-        if (list != items.toList()) { items.clear(); items.addAll(list) }
+        main.show(list)
+        val had = tabs.associateBy { it.id }
+        val now = parseTabs(j).map { (id, name, entries) -> (had[id] ?: Saved(id, name)).also { it.name = name; it.show(entries) } }
+        if (now != tabs.toList()) { tabs.clear(); tabs.addAll(now) }
+        tabbed = j.has("tabs")
         known = true
         problem = ""
     }
 
-    /** key -> favorite: every row of a list asks. */
-    private val byKey by derivedStateOf {
-        HashMap<String, Favorite>().apply { items.forEach { f -> keys(f.entry, f.udn).forEach { putIfAbsent(it, f) } } }
-    }
-
-    /** The favorite for [e] from the library [udn], or null. */
-    fun of(e: Entry, udn: String = ""): Favorite? = keys(e, udn).firstNotNullOfOrNull { byKey[it] }
-
-    /** Adds [e], or takes it out if it is there. */
-    fun toggle(e: Entry, udn: String = "") {
-        val f = of(e, udn)
+    /** Adds [e] to a list, or takes it out if it is there. */
+    fun toggle(e: Entry, udn: String = "", list: Saved = main) {
+        val f = list.of(e, udn)
         if (f != null) return remove(f)
-        edit("add", JSONObject().put("entry", entryToJson(e)).put("udn", udn))
+        edit("add", JSONObject().put("entry", entryToJson(e)).put("udn", udn).put("tab", list.id))
     }
 
     fun remove(f: Favorite) {
-        items.removeAll { it.fav == f.fav }
+        lists.forEach { l -> l.items.removeAll { it.fav == f.fav } }
         edit("remove", JSONObject().put("fav", f.fav))
     }
 
-    /** Saves the place [fav] has been dragged to in [items]: just above the next of its kind. */
+    /** Moves [f] to the top of another list, or copies it there. */
+    fun send(f: Favorite, to: Saved, copy: Boolean) {
+        if (!copy) lists.forEach { l -> l.items.removeAll { it.fav == f.fav } }
+        edit("send", JSONObject().put("fav", f.fav).put("tab", to.id).put("copy", copy))
+    }
+
+    /** Makes a tab; [made] gets its id. */
+    fun addTab(name: String, made: (String) -> Unit) = edit("tabs/add", JSONObject().put("name", name)) { made(it.optString("added")) }
+    fun renameTab(t: Saved, name: String) = edit("tabs/rename", JSONObject().put("tab", t.id).put("name", name))
+    fun removeTab(t: Saved) = edit("tabs/remove", JSONObject().put("tab", t.id))
+
+    /** Saves the place [fav] has been dragged to in its list: just above the next (among the favorites, of its kind). */
     private fun placed(fav: String) {
+        val list = lists.firstOrNull { l -> l.items.any { it.fav == fav } } ?: return
+        val items = list.items
         val at = items.indexOfFirst { it.fav == fav }
-        if (at < 0) return
-        val next = items.drop(at + 1).firstOrNull { it.album == items[at].album }
+        val next = items.drop(at + 1).firstOrNull { list !== main || it.album == items[at].album }
         edit("move", JSONObject().put("fav", fav).put("before", next?.fav ?: JSONObject.NULL))
     }
 
-    private fun edit(what: String, body: JSONObject) {
+    private fun edit(what: String, body: JSONObject, done: (JSONObject) -> Unit = {}) {
         val mine = ++edits
         scope.launch {
             lock.withLock {
                 val j = remote.favorites(streamer, what, body)
-                if (mine != edits) return@withLock
-                if (j != null && j.has("favorites")) show(j)
-                else {
+                val ok = j != null && j.has("favorites")
+                if (mine == edits && ok) show(j!!)
+                if (ok) done(j!!)
+                else if (mine == edits) {
                     remote.favorites(streamer)?.let { show(it) }   // undo what was shown
                     problem = j?.optString("error")?.ifEmpty { null } ?: "Couldn't reach $streamer"
                 }
@@ -121,11 +152,16 @@ class Favorites(private val remote: Remote, private val streamer: String, privat
             return listOfNotNull("album|$udn|${e.id}", e.artist?.let { "album|$udn|${e.title}|$it" })
         }
 
-        fun parse(j: JSONObject): List<Favorite>? = j.optJSONArray("favorites")?.let { a ->
+        fun parse(j: JSONObject, key: String = "favorites"): List<Favorite>? = j.optJSONArray(key)?.let { a ->
             List(a.length()) { i ->
                 val o = a.getJSONObject(i)
                 Favorite(o.optString("fav"), o.optString("udn"), o.optBoolean("available", true), entryFromJson(o))
             }
         }
+
+        /** (id, name, entries) of each tab. */
+        fun parseTabs(j: JSONObject): List<Triple<String, String, List<Favorite>>> = j.optJSONArray("tabs")?.let { a ->
+            List(a.length()) { i -> a.getJSONObject(i).let { Triple(it.optString("id"), it.optString("name"), parse(it, "items").orEmpty()) } }
+        }.orEmpty()
     }
 }
