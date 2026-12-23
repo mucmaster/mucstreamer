@@ -104,7 +104,9 @@ WORDMARK, WORDMARK_FONT = "MUCstreamer", "archivo_black.ttf"
 WORDMARK_CAP, WORDMARK_TRACK, WORDMARK_BASE, LOGO_LETTERING = 64, 0.06, 167, 186
 WORDMARK_CENTRE = 610          # PNG px: over the dip between the line's two big pulses (x ~450, ~760)
 NOTE_X0, NOTE_SCALE = 1000, 0.55  # the model's note (and its sharp or flat): PNG px right of NOTE_X0, below
-                                 # the lettering; drawn at NOTE_SCALE, kept where it meets the line's end
+                                 # the lettering; drawn at NOTE_SCALE
+NOTE_LEFT = 1150               # PNG px where the note's head starts: the head sits just right of the middle
+                               # of the line's flat end (x 1046..1268, middle 1157)
 BIT_RATE = 2.0                 # bits a second into the analogue part
 CARRIER_HZ = 1.2               # the analogue ripple, crests a second passing a point
 # Now and then a glint sweeps across the logo.
@@ -1228,9 +1230,8 @@ def set_wordmark(pg, img, cap=WORDMARK_CAP, fonts=None):
 
 
 def shrink_note(pg, img, scale=NOTE_SCALE):
-    """Draws the logo PNG's note (and its sharp or flat) at [scale], keeping its bottom left corner (the
-    note head) where it was, so it sits by the line's end as before but in proportion with the smaller
-    wordmark.
+    """Draws the logo PNG's note (and its sharp or flat) at [scale], in proportion with the smaller
+    wordmark, its head just right of the middle of the line's flat end (NOTE_LEFT), at the same height.
     Call after the brass line is taken out, so only the red note is left there."""
     iw, ih = img.get_size()
     area = pg.Rect(NOTE_X0, LOGO_LETTERING, iw - NOTE_X0, ih - LOGO_LETTERING)
@@ -1241,7 +1242,7 @@ def shrink_note(pg, img, scale=NOTE_SCALE):
     note = img.subsurface(box).copy()
     img.fill((0, 0, 0, 0), box)
     small = pg.transform.smoothscale(note, (max(1, round(box.w * scale)), max(1, round(box.h * scale))))
-    img.blit(small, small.get_rect(bottomleft=box.bottomleft))
+    img.blit(small, small.get_rect(bottomleft=(min(NOTE_LEFT, iw - small.get_width()), box.bottom)))
 
 
 def logo_x(t, speed=LOGO_SWEEP_SPEED):

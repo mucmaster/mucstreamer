@@ -807,7 +807,7 @@ class Render(unittest.TestCase):
         self.save("hint-levels")
 
     def test_note_drawn_smaller_in_place(self):
-        """The model's note shrinks to NOTE_SCALE, its head (bottom left) staying where it was."""
+        """The model's note shrinks to NOTE_SCALE, its head (bottom left) at NOTE_LEFT, same height."""
         def box(img):
             area = pygame.Rect(d.NOTE_X0, d.LOGO_LETTERING, img.get_width() - d.NOTE_X0,
                                img.get_height() - d.LOGO_LETTERING)
@@ -821,7 +821,7 @@ class Render(unittest.TestCase):
             d.shrink_note(pygame, img)
             after = box(img)
             self.assertAlmostEqual(after.h / before.h, d.NOTE_SCALE, delta=0.03, msg=name)
-            self.assertLessEqual(abs(after.left - before.left), 2, name)
+            self.assertLessEqual(abs(after.left - d.NOTE_LEFT), 2, name)
             self.assertLessEqual(abs(after.bottom - before.bottom), 2, name)
 
     def test_changed_rows_drawn_one_a_frame(self):
