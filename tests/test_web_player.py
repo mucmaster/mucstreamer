@@ -80,7 +80,7 @@ class FakeNas(http.server.BaseHTTPRequestHandler):
         self.browses.append((args["ObjectID"], args["BrowseFlag"], int(args["StartingIndex"])))
         meta, kids = self.tree[args["ObjectID"]]
         if args["BrowseFlag"] == "BrowseMetadata":
-            result, total = didl(meta), 1
+            result, total = didl(*([meta] if meta else [])), 1
         else:
             start, count = int(args["StartingIndex"]), int(args["RequestedCount"])
             result, total = didl(*kids[start:start + count]), len(kids)
@@ -118,6 +118,14 @@ class WebPlayer(unittest.TestCase):
             "art1": (container("art1", "music", "Miles Davis", "object.container.person.musicArtist"),
                      [container("alb1", "art1", "Kind of Blue", "object.container.album.musicAlbum")]),
             "t2": (kob[1], []),
+            # upmpdcli's Qobuz: no metadata for folders, and a track's repeats its number in the id.
+            "0$qobuz$/favourite_albums": (None, [container("0$qobuz$/album/9", "0$qobuz$/favourite_albums",
+                                                           "Kind of Blue", "object.container.album.musicAlbum")]),
+            "0$qobuz$/album/9": (None, [item(f"0$qobuz$/album/9${n}", "0$qobuz$/album/9", t, n, b)
+                                        for n, t in enumerate(["So What", "Freddie Freeloader"], 1)]),
+            "0$qobuz$/album/9$2": (item("0$qobuz$/album/9$2$2", "0$qobuz$/album/9$2", "Freddie Freeloader", 2, b), []),
+            "0$qobuz$/album/gone": (None, []),
+            "0$qobuz": (None, []),
         }
 
     @classmethod
@@ -133,6 +141,7 @@ class WebPlayer(unittest.TestCase):
         player.state = lambda r=None: {"name": "quintet"}
         player._browse_cache.clear()
         player._cd_urls.clear()
+        player._folders.clear()
         art._cache.clear()
         FakeNas.browses = []
 
@@ -186,6 +195,41 @@ class WebPlayer(unittest.TestCase):
         player.play_item("uuid:nas", "art1", "end")
         self.assertEqual(self.r.titles(), ["So What", "Freddie Freeloader", "Blue in Green"])
         self.assertIn("Play", self.r.calls)   # the queue was empty: it starts
+
+    def test_qobuz_album_plays_and_queues(self):
+        res = player.play_item("uuid:nas", "0$qobuz$/album/9", "replace", "0$qobuz$/album/9$2")
+        self.assertEqual(res["queued"], 2)
+        self.assertEqual(self.r.titles(), ["So What", "Freddie Freeloader"])
+        self.assertEqual(dict(self.r.queue)[self.r.current]["title"], "Freddie Freeloader")
+        player.play_item("uuid:nas", "0$qobuz$/album/9", "end")
+        self.assertEqual(self.r.titles(), ["So What", "Freddie Freeloader"] * 2)
+
+    def test_qobuz_track_queues(self):
+        player.play_item("uuid:nas", "0$qobuz$/album/9$2", "end")
+        self.assertEqual(self.r.titles(), ["Freddie Freeloader"])
+        self.assertEqual(self.r.queue[0][1]["id"], "0$qobuz$/album/9$2")
+
+    def test_qobuz_track_without_metadata_comes_from_its_list(self):
+        bogus = ('<item id="x$bogus" parentID="x"><dc:title>Service login or communication failure</dc:title>'
+                 "<upnp:class>object.item</upnp:class></item>")
+        track = "0$qobuz$/album/9$2"
+        saved, FakeNas.tree[track] = FakeNas.tree[track], (bogus, [bogus])
+        try:
+            player.play_item("uuid:nas", track, "end")
+        finally:
+            FakeNas.tree[track] = saved
+        self.assertEqual(self.r.titles(), ["Freddie Freeloader"])
+
+    def test_nothing_there(self):
+        with self.assertRaises(player.PlayerError) as c:
+            player.play_item("uuid:nas", "0$qobuz$/album/gone")
+        self.assertEqual(c.exception.status, 404)
+        self.assertEqual(self.r.calls, [])   # what plays is left alone
+
+    def test_qobuz_album_has_its_title_and_way_back(self):
+        player.browse("uuid:nas", "0$qobuz$/favourite_albums")
+        b = player.browse("uuid:nas", "0$qobuz$/album/9")
+        self.assertEqual((b["title"], b["parent"]), ("Kind of Blue", "0$qobuz$/favourite_albums"))
 
     def test_bad_mode(self):
         with self.assertRaises(player.PlayerError) as c:
