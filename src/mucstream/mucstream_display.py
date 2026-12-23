@@ -1461,6 +1461,37 @@ class Screen:
             o = (i - (n - 1) / 2) * 0.7
             self.pg.draw.aalines(surf, colour, False, [(x * k + o, y * k + o) for x, y in pts])
 
+    def square_lines(self, surf, colour, pts, width):
+        """A line of level and upright runs through [pts] (screen px), [width] px thick, its square ends
+        and sides antialiased by area: a pixel the stroke half covers gets half the colour, wherever it
+        falls, so the line looks the same at every fractional position (on black; overlaps keep the
+        brighter)."""
+        h = width / 2
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            self.fill_area(surf, colour, min(ax, bx) - h, min(ay, by) - h, max(ax, bx) + h, max(ay, by) + h)
+
+    def fill_area(self, surf, colour, x0, y0, x1, y1):
+        """Fills the rectangle (x0, y0)-(x1, y1) in fractional screen px: whole pixels with [colour],
+        edge pixels with it scaled by how much of them the rectangle covers."""
+        if x1 - x0 <= 0 or y1 - y0 <= 0:
+            return
+
+        def spans(a, b):   # [(start px, length px, coverage)]: the edge pixels and the whole ones between
+            i0, i1 = math.floor(a), math.ceil(b) - 1
+            if i0 == i1:
+                return [(i0, 1, b - a)]
+            out = [(i0, 1, i0 + 1 - a), (i1, 1, b - i1)]
+            if i1 - i0 > 1:
+                out.append((i0 + 1, i1 - i0 - 1, 1.0))
+            return out
+
+        for x, w, cx in spans(x0, x1):
+            for y, hgt, cy in spans(y0, y1):
+                c = cx * cy
+                if c > 0.004:
+                    surf.fill(tuple(round(v * c) for v in colour), (x, y, w, hgt),
+                              special_flags=self.pg.BLEND_RGB_MAX)
+
     def dot(self, surf, colour, centre, r):
         x, y, r = int(round(self.s(centre[0]))), int(round(self.s(centre[1]))), max(2, int(round(self.s(r))))
         self.pg.gfxdraw.filled_circle(surf, x, y, r, colour)
@@ -1666,8 +1697,12 @@ class Screen:
             wave = self.logo_wave_surf = self.pg.Surface((lw, int(LOGO_WAVE_BOTTOM * f) - top), 0, 32)
         wave.fill((0, 0, 0))
         width = LOGO_STROKE * f / self.k            # design px, for lines()
-        for line in self.logo_line(bits, t):
-            self.lines(wave, LOGO_BRASS, [(x * f / self.k, (y * f - top) / self.k) for x, y in line], width)
+        digital, analog = self.logo_line(bits, t)
+        # The bits move sideways a fraction of a pixel each frame. Drawn as antialiased lines their ink
+        # came and went with that fraction (it flashed as it moved), so their level and upright runs are
+        # drawn as rectangles whose edge pixels get exactly their share of the colour.
+        self.square_lines(wave, LOGO_BRASS, [(x * f, y * f - top) for x, y in digital], LOGO_STROKE * f)
+        self.lines(wave, LOGO_BRASS, [(x * f / self.k, (y * f - top) / self.k) for x, y in analog], width)
         if self.gpu:
             if self.logo_tex is None:
                 self.logo_tex = self.Texture.from_surface(self.gpu, self.logo_red)

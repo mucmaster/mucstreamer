@@ -235,6 +235,25 @@ class Live(unittest.TestCase):
 class LogoLine(unittest.TestCase):
     """The nothing-playing logo's line: the phrase's bits flow into the analogue part, which runs on."""
 
+    def test_bits_do_not_flash_as_they_move(self):
+        """A run of the bits line moved by a fraction of a pixel keeps the same ink, pixel for pixel
+        shifted: its edge pixels get their exact share, so it can't flash."""
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+        pygame.init()
+        sc = d.Screen.__new__(d.Screen)
+        sc.pg = pygame
+        inks, widths = [], []
+        for i in range(8):
+            surf = pygame.Surface((60, 40))
+            surf.fill((0, 0, 0))
+            dx = i / 8
+            sc.square_lines(surf, (200, 200, 200), [(10 + dx, 30), (25 + dx, 30), (25 + dx, 10), (40 + dx, 10)], 5.3)
+            a = pygame.surfarray.array3d(surf)[:, :, 0]
+            inks.append(int(a.sum()))
+            widths.append(int(a[:, 20].sum()))   # across the upright run
+        self.assertLess(max(inks) - min(inks), 0.01 * max(inks))
+        self.assertLess(max(widths) - min(widths), 0.02 * max(widths))
+
     def test_phase_keeps_the_logos_crests(self):
         for i, x in enumerate(d.LOGO_HALVES):
             self.assertAlmostEqual(d.logo_phase(x), i * 3.141592653589793)

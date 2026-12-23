@@ -4,6 +4,10 @@ mucstreamer (1.35.1-1) UNRELEASED; urgency=medium
     read in a background thread (systemctl, vcgencmd, ip and iw used to run
     between frames), changed rows are drawn one a frame, and the journal logs
     the frame rate and longest gap every 5 minutes.
+  * HDMI logo: the moving bits no longer flash. Their level and upright runs
+    are drawn as rectangles whose edge pixels get exactly their share of the
+    colour, instead of antialiased lines whose ink shifted with each
+    fraction-of-a-pixel step.
 
  -- MUCstreamer <faqenright@gmail.com>  Tue, 22 Dec 2026 14:50:00 -0800
 
