@@ -232,6 +232,19 @@ class Live(unittest.TestCase):
         live.sampler.join(2.5)
         self.assertFalse(live.sampler.is_alive())
 
+class PausedLine(unittest.TestCase):
+    def test_paused_line_keeps_moving_in_place(self):
+        """Paused: the playhead stays, the burst keeps sounding there and the bits keep streaming in."""
+        bits = d.phrase_bits("joy")
+        a = d.wire_points(bits, 60.0, 300.0, 10.0, 100, 1100, 500, crawl=60.0)
+        b = d.wire_points(bits, 60.0, 300.0, 10.4, 100, 1100, 500, crawl=60.4)
+        self.assertEqual(a[0][0][0], b[0][0][0])         # the bits start at the same playhead
+        self.assertNotEqual(a[0], b[0])                  # ... but have moved along
+        self.assertNotEqual(a[1], b[1])                  # the burst oscillates
+        xs = lambda segs: (min(x for s in segs for x, _ in s), max(x for s in segs for x, _ in s))
+        self.assertEqual(xs(a[1]), xs(b[1]))             # in place
+
+
 class LogoLine(unittest.TestCase):
     """The nothing-playing logo's line: the phrase's bits flow into the analogue part, which runs on."""
 
@@ -686,6 +699,48 @@ class Render(unittest.TestCase):
             big.gpu = big.strip_tex = big.art_tex = big.full_tex = None
             big.window.destroy()
 
+    def test_long_pause_keeps_the_phrase(self):
+        """Paused past saver_minutes the detailed screen shows; the track must not look new each frame
+        (that switched the logo's phrase every frame, and its bits flashed between two patterns)."""
+        app = d.App.__new__(d.App)
+        app.settings = dict(d.read_settings("/nonexistent"), saver_minutes=0)
+        app.phrases, app.phrases_seen, app.phrase_i = ["one phrase", "another phrase"], d.phrases_stamp(), 0
+        app.version, app.last_format, app.polled_at, app.shown_el, app.shown_at = "1", "", 0.0, 0.0, None
+
+        class P:
+            def poll(self):
+                return {"state": "pause", "key": "mpd:7", "elapsed": 30.0, "duration": 200.0, "title": "t",
+                        "artist": "", "album": "", "codec": "", "art": "", "uri": "", "format": "", "kbps": 0}
+
+        class Live:
+            def latest(self, fig):
+                return {}
+
+        class Health:
+            figures, state = {}, "good"
+            running = threading.Event()
+
+        app.player, app.live, app.health = P(), Live(), Health()
+        sc = self.screen
+        seen, real = [], sc.show_idle
+
+        def show(parts, t, off, bits, lx, strip):
+            seen.append(tuple(bits))
+            if len(seen) >= 6:
+                raise StopIteration
+            return real(parts, t, off, bits, lx, strip)
+
+        sc.show_idle = show
+        old = d.hdmi_connected
+        d.hdmi_connected = lambda: True
+        try:
+            with self.assertRaises(StopIteration):
+                app.loop(sc)
+        finally:
+            sc.show_idle, d.hdmi_connected = real, old
+        self.assertEqual(len(set(seen)), 1)   # one phrase, frame after frame
+        self.assertEqual(app.phrase_i, 1)     # moved on once, for the track
+
     def test_frame_rate_is_a_fraction_of_the_refresh(self):
         self.assertEqual(d.frame_rate(0.0), 20)   # FPS_MAX
         self.assertEqual(d.frame_rate(d.CPU_SHARE / 20), 20)
@@ -752,7 +807,7 @@ class Render(unittest.TestCase):
         self.save("hint-levels")
 
     def test_note_drawn_smaller_in_place(self):
-        """The model's note shrinks to NOTE_SCALE, its head (bottom left) staying where it was."""
+        """The model's note shrinks to NOTE_SCALE, its head (bottom left) at NOTE_LEFT, same height."""
         def box(img):
             area = pygame.Rect(d.NOTE_X0, d.LOGO_LETTERING, img.get_width() - d.NOTE_X0,
                                img.get_height() - d.LOGO_LETTERING)
@@ -766,7 +821,8 @@ class Render(unittest.TestCase):
             d.shrink_note(pygame, img)
             after = box(img)
             self.assertAlmostEqual(after.h / before.h, d.NOTE_SCALE, delta=0.03, msg=name)
-            self.assertLessEqual(abs(after.left - before.left), 2, name)
+            self.assertLessEqual(after.left, d.NOTE_LEFT + 2, name)
+            self.assertLessEqual(after.right, d.LOGO_END - d.NOTE_INSET + 2, name)   # ends before the line does
             self.assertLessEqual(abs(after.bottom - before.bottom), 2, name)
 
     def test_changed_rows_drawn_one_a_frame(self):
