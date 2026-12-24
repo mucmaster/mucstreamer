@@ -64,17 +64,30 @@ val dropboxAppKey = (providers.gradleProperty("dropboxAppKey").orNull
 if (dropboxAppKey.isNotEmpty() && !Regex("[a-z0-9]{10,32}").matches(dropboxAppKey))
     throw GradleException("dropboxAppKey must be a Dropbox App key (lower-case letters and digits)")
 
+// Qobuz is left out unless the build asks for it: -Pqobuz=1 or MUCSTREAMER_QOBUZ=1 (the same setting makes the
+// mucstreamer-qobuz package). On: the status page's Qobuz sign-in, and docs/guide-qobuz.md in the guide.
+// Never publish an app built with it (BUILDING.md, "Qobuz").
+val qobuzSetting = (providers.gradleProperty("qobuz").orNull
+    ?: providers.environmentVariable("MUCSTREAMER_QOBUZ").orNull ?: "").trim()
+if (qobuzSetting !in listOf("", "0", "1")) throw GradleException("MUCSTREAMER_QOBUZ must be 1 or 0, not '$qobuzSetting'")
+val withQobuz = qobuzSetting == "1"
+
 // The in-app user guide is docs/user-guide.md itself (one source): the build copies it, and the app
 // screenshots in docs/assets/app (the guide's pictures and the setup tour's, SetupTour.kt), into the APK's
-// assets under guide/. A picture the guide names but docs/assets/ lacks stops the build.
+// assets under guide/. Its line <!-- qobuz --> becomes docs/guide-qobuz.md in a build with Qobuz. A picture the guide names but docs/assets/ lacks stops the build.
 abstract class GuideAssets : DefaultTask() {
     @get:InputFile abstract val guide: RegularFileProperty
+    @get:InputFile abstract val qobuzGuide: RegularFileProperty
+    @get:Input abstract val qobuz: Property<Boolean>
     @get:InputDirectory abstract val pictures: DirectoryProperty   // docs/assets: the guide's src="assets/..."
     @get:OutputDirectory abstract val out: DirectoryProperty
 
     @TaskAction fun copy() {
         val outDir = out.get().asFile.resolve("guide").apply { deleteRecursively(); mkdirs() }
-        val text = guide.get().asFile.readText()
+        val source = guide.get().asFile.readText()
+        val marker = "<!-- qobuz -->\n"
+        if (source.split(marker).size != 2) throw GradleException("user-guide.md needs one line <!-- qobuz -->")
+        val text = source.replace(marker, if (qobuz.get()) qobuzGuide.get().asFile.readText() else "")
         outDir.resolve("user-guide.md").writeText(text)
         Regex("""<img\s[^>]*src="([^"]+)"""").findAll(text).map { it.groupValues[1] }.toSet().forEach { src ->
             if (!src.startsWith("assets/") || src.contains(".."))
@@ -89,6 +102,8 @@ abstract class GuideAssets : DefaultTask() {
 }
 val guideAssets = tasks.register<GuideAssets>("guideAssets") {
     guide.set(rootProject.layout.projectDirectory.file("../docs/user-guide.md"))
+    qobuzGuide.set(rootProject.layout.projectDirectory.file("../docs/guide-qobuz.md"))
+    qobuz.set(withQobuz)
     pictures.set(rootProject.layout.projectDirectory.dir("../docs/assets"))
     out.set(layout.buildDirectory.dir("generated/guide-assets"))
 }
@@ -110,6 +125,7 @@ android {
         versionCode = appVersionCode   // from the release tag (top of this file)
         versionName = appVersionName
         buildConfigField("String", "DROPBOX_APP_KEY", "\"$dropboxAppKey\"")
+        buildConfigField("boolean", "QOBUZ", withQobuz.toString())
     }
 
     // CI signs with the stable key from the repository's secrets, so every

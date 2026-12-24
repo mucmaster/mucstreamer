@@ -1,0 +1,10 @@
+#!/bin/sh
+# Turns Qobuz on: upmpdcli's file gets the Qobuz server, and the services load the sign-in.
+set -e
+if [ "$1" = configure ]; then
+  python3 /usr/lib/mucstream/mucstream_control.py configure-audio || \
+    echo "mucstreamer-qobuz: configure-audio failed; run it again with: sudo python3 /usr/lib/mucstream/mucstream_control.py configure-audio"
+  systemctl restart mucstream-control.service mucstream-web.service
+fi
+#DEBHELPER#
+exit 0

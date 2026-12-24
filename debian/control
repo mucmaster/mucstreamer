@@ -29,7 +29,6 @@ Depends: ${misc:Depends},
  alsa-utils,
  mpd,
  upmpdcli,
- upmpdcli-qobuz,
  muc-archive-keyring
 Description: Raspberry Pi music streamer (MUCstreamer)
  Wi-Fi setup over Bluetooth LE, the control service the Android app talks to,
@@ -39,3 +38,16 @@ Description: Raspberry Pi music streamer (MUCstreamer)
  .
  upmpdcli comes from its own apt repository, which must be added before
  installing (see BUILDING.md, "Apt repositories").
+
+Package: mucstreamer-qobuz
+Build-Profiles: <pkg.mucstreamer.qobuz>
+Architecture: all
+Depends: ${misc:Depends},
+ mucstreamer (>= 1.36.0+),
+ upmpdcli-qobuz
+Breaks: mucstreamer (<< 1.36.0+)
+Replaces: mucstreamer (<< 1.36.0+)
+Description: Qobuz for MUCstreamer (development builds only)
+ Turns on upmpdcli's Qobuz media server on a MUCstreamer, with its sign-in in
+ the app, the web settings and the mucstream-qobuz command. Unofficial: not
+ certified by or affiliated with Qobuz. Not part of the published packages.

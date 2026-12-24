@@ -69,7 +69,7 @@ def set_name(name):
     _write_inplace("/etc/hosts", hosts)
     restart = []
     # MUCstreamer's own upmpdcli file takes the new name (mucstream_svcconf)
-    restart += music.svcconf.write_all(name, os.path.isdir(music.QOBUZ_PLUGIN),
+    restart += music.svcconf.write_all(name, music.qobuz_on(),
                                        os.path.exists("/proc/asound/sndrpihifiberry"))
     restart.append("avahi-daemon")   # announce the new .local name
     for unit in restart:

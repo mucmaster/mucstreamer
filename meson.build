@@ -26,6 +26,8 @@ modules = files(
   'src/mucstream/mucstream_web.py', 'src/mucstream/mucstream_webca.py',
   'src/mucstream/mucstream_wifiwatch.py')
 install_data(modules, install_dir : libdir)
+# Not installed here: src/mucstream/mucstream_qobuz.py, bin/mucstream-qobuz and www-qobuz/. They are the
+# mucstreamer-qobuz package (debian/mucstreamer-qobuz.install), which only MUCSTREAMER_QOBUZ=1 builds.
 # BUILD-INFO (JSON, written by a release build; absent in a developer's build): the version and the commit the
 # package was built from. mucstream_control.bundle_version() reads it.
 fs = import('fs')
@@ -34,7 +36,7 @@ if fs.exists('BUILD-INFO')
 endif
 install_data('src/mucstream/mucstream_provision.py',
   install_dir : libdir, install_mode : 'rwxr-xr-x')
-install_data('bin/mucstream-pair', 'bin/mucstream-reset', 'bin/mucstream-library', 'bin/mucstream-qobuz',
+install_data('bin/mucstream-pair', 'bin/mucstream-reset', 'bin/mucstream-library',
   install_dir : get_option('bindir'), install_mode : 'rwxr-xr-x')
 install_subdir('www', install_dir : get_option('datadir') / 'mucstream')
 # The phrases the HDMI screen's progress line spells (/etc/mucstream/phrases overrides it).

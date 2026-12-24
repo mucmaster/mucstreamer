@@ -43,5 +43,12 @@ Build from either:
 MSG
   exit 1
 fi
-echo "Building mucstreamer $version ($commit)"
+# Qobuz is left out unless this build asks for it: MUCSTREAMER_QOBUZ=1 also makes mucstreamer-qobuz, for your own
+# streamers. Never publish that package (BUILDING.md, "Qobuz").
+case "${MUCSTREAMER_QOBUZ:-}" in
+  ""|0) ;;
+  1) export DEB_BUILD_PROFILES="${DEB_BUILD_PROFILES:+$DEB_BUILD_PROFILES }pkg.mucstreamer.qobuz" ;;
+  *) echo "MUCSTREAMER_QOBUZ must be 1 or 0, not '$MUCSTREAMER_QOBUZ'" >&2; exit 1 ;;
+esac
+echo "Building mucstreamer $version ($commit)${MUCSTREAMER_QOBUZ:+, MUCSTREAMER_QOBUZ=$MUCSTREAMER_QOBUZ}"
 dpkg-buildpackage -us -uc -b

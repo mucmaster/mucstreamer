@@ -562,13 +562,13 @@ class Remote(context: Context, private val store: StreamerStore) {
     /** Why there is no sign-in link ("Qobuz sign-in unavailable"), or "". */
     var qobuzUnavailable by mutableStateOf(""); private set
 
-    fun loadQobuz(name: String) = get(name, "/qobuz") { body ->
+    fun loadQobuz(name: String) { if (BuildConfig.QOBUZ) get(name, "/qobuz") { body ->
         val j = JSONObject(body)
         qobuzLink = j.optString("link")
         qobuzUnavailable = j.optString("unavailable")
         // Signed out with neither a link nor a reason: Qobuz isn't installed there, so no row.
         qobuzSignedIn = j.optBoolean("signedIn").takeIf { it || qobuzLink.isNotEmpty() || qobuzUnavailable.isNotEmpty() }
-    }
+    } }
 
     /** Software updates on the selected streamer, or null when it predates them (no row then). */
     var updates by mutableStateOf<UpdateStatus?>(null); private set

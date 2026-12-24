@@ -194,7 +194,6 @@ Open it with the streamer button at the top right of the player.
 - **SERVICES**: mpd and upmpdcli, with **RESTART** for each. A red dot is a service that isn't running.
 - **WI-FI › CHANGE**: move the streamer to another network. It leaves this one, so the phone must be able
   to reach it on the new one.
-- **QOBUZ**: the sign-in for browsing Qobuz in the Library (below).
 - **LIBRARIES**: media servers (a NAS) added by address. Servers on the streamer's own network are found
   by themselves and need nothing here. **ADD** takes a host name, address or URL; **REMOVE** drops one.
 - **PHONES**: phones paired with this streamer. **ADD** makes a pairing code; **REMOVE** unpairs one.
@@ -208,7 +207,7 @@ as a new streamer.
 1. Open the streamer's status page on a paired phone and tap **FACTORY RESET**.
 2. Read what it clears and keeps, type the streamer's name, and tap **Reset *name***.
 
-It clears: every phone and browser and their keys, Wi-Fi, the Qobuz sign-in, libraries added by address,
+It clears: every phone and browser and their keys, Wi-Fi, libraries added by address,
 settings (name, display, update choices), the update backup, and SSH: new host keys, the
 streamer login's authorized keys removed and its own key pair reissued. The name goes back to
 **mucstreamer**, with new certificates. It keeps the installed software, the Wi-Fi country, the time zone, the
@@ -256,16 +255,15 @@ QUEUE for a moment. To cancel before tapping, tap the edge of the cover or press
 
 The whole queue moves, in order, and the current track continues from the same second (it can land
 up to about a second off). That streamer's own queue is replaced; the one you moved from keeps its
-queue, stopped. Qobuz tracks play with the receiving streamer's own Qobuz sign-in, so a streamer
-that isn't signed in is greyed out. Not offered while another app is playing on the streamer.
+queue, stopped. Not offered while another app is playing on the streamer.
 
 <p><img src="assets/app/15-move-before.webp" width="240" alt="Now playing on one streamer"> <img src="assets/app/16-move-swipe.webp" width="240" alt="Cover swiped aside: the other streamers to move to"></p>
 
 ### Library
 
-<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Anthology, your media servers, Qobuz, Dropbox and Played Today"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
+<p><img src="assets/app/14-library-sources.webp" width="240" alt="Library: Anthology, your media servers, Dropbox and Played Today"> <img src="assets/app/09-library.webp" width="240" alt="A list in the Library"></p>
 
-**Anthology** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Qobuz** and **Dropbox**, and last **Played Today**.
+**Anthology** first, then the media servers the streamer can see, each under its own name (your NAS shows the name it gives itself), then **Dropbox**, and last **Played Today**.
 
 - Hold **LIBRARY** at the top to come back to this first page from anywhere. A tap returns to where you left it.
 - Tap a folder to open it, a track to play it and the tracks after it.
@@ -282,8 +280,8 @@ or with `sudo mucstream-library add <address>` on the streamer.
 
 <p><img src="assets/app/19-favorites.webp" width="240" alt="Anthology: the ALBUMS tab"> <img src="assets/app/20-favorites-tracks.webp" width="240" alt="Anthology: the TRACKS tab"> <img src="assets/app/21-favorites-own-tab.webp" width="240" alt="Anthology: a tab of your own"> <img src="assets/app/22-favorites-move.webp" width="240" alt="Anthology: moving a track to another tab"></p>
 
-**Library › Anthology**. Your own collection, chosen by you: each streamer keeps one list of albums and one of tracks, from the NAS,
-Qobuz and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
+**Library › Anthology**. Your own collection, chosen by you: each streamer keeps one list of albums and one of tracks, from the NAS
+and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.
 
 - Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
   track or album › **Add to Anthology**. The heart fills; tap it again to take it out. New ones go to the top.
@@ -319,14 +317,7 @@ latest is on top; one that plays again moves up. It empties itself at 3:30 in th
 - Nothing can be put into Played Today: only playing does that.
 - It holds the latest 500 tracks. Everyone who uses the streamer sees it.
 
-### Qobuz (browse)
-
-*Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.*
-
-Sign in once per streamer: status page › **QOBUZ › SIGN IN** opens Qobuz's own sign-in page, which hands
-the sign-in to the streamer. Then **Qobuz** appears in the Library. Lists show the codec only; Now shows the real rate while playing. **SIGN OUT** on the status
-page removes the streamer's Qobuz sign-in.
-
+<!-- qobuz -->
 ### Spotify
 
 Not supported. The streamer used an unofficial Spotify Connect player (librespot), which Spotify no
@@ -404,10 +395,10 @@ PHONES in the app (marked browser) and under **Access** in the web settings; **R
 **Play music from the browser.** **Player** opens first: the cover, the track, its format (while playing,
 what the sound card is sent), a position bar to drag, previous, play or pause, next, and the queue below.
 Click a queued track to play it, **×** to take it out, **Clear** (twice) to empty the queue. **Music** lists
-your libraries (the NAS, and Qobuz through the streamer); open folders down to an album. **Play**, **Next**
+your libraries (the NAS); open folders down to an album. **Play**, **Next**
 and **Queue** at the top of an album play it now, after the current track, or at the end. Click a track to
 play the album from there, or **⋯** for Play next or Add to queue. The search box finds albums, artists and
-tracks on the NAS (not Qobuz yet). **Music › Anthology** has the streamer's Anthology, the same lists as in the
+tracks on the NAS. **Music › Anthology** has the streamer's Anthology, the same lists as in the
 app, with the same tabs: **Albums**, **Tracks**, your own, and **+** for a new one. The heart on Player, beside an
 album's buttons or under a track's **⋯** adds or removes; once you have tabs of your own, it asks which. Drag a row and
 let go on a tab to move it there; to copy it, click twice and hold the second time, then drag. On a touch screen, hold the row
@@ -420,7 +411,7 @@ itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, movi
 and controls on a phone's lock screen.
 
 Pages: **Player**, **Music**, **Status** (output format, software, temperature, power, storage, services),
-**Qobuz**, **Library** (servers found and added; add a NAS),
+**Library** (servers found and added; add a NAS),
 **Device** (name, Wi-Fi country, time zone, [volume control](#volume-control)), **Network**, **Access** (paired phones and signed-in browsers, a code
 to add a phone, certificates and their renewal, SSH keys), **System** (restart, shut down, logs, factory
 reset).

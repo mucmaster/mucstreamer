@@ -25,6 +25,14 @@ import xml.etree.ElementTree as ET
 
 log = logging.getLogger("mucstream-control")
 
+try:   # only in the mucstreamer-qobuz package
+    import mucstream_qobuz as qobuz
+except ModuleNotFoundError:
+    qobuz = None
+except Exception:   # an add-on older than this package: no Qobuz, and everything else still works
+    log.exception("mucstream_qobuz can't be loaded: no Qobuz")
+    qobuz = None
+
 LIBRARIES_FILE = "/etc/mucstream/libraries"
 SSDP_ADDR = ("239.255.255.250", 1900)
 MEDIA_SERVER = "urn:schemas-upnp-org:device:MediaServer:1"
@@ -482,8 +490,7 @@ def write_service_configs(host=None, wait=True):
     services whose file changed (wait=False: queue the restarts, as the control service does at boot,
     so it never waits on a unit that is still starting). Returns their names."""
     host = host or socket.gethostname()
-    qobuz = os.path.isdir(QOBUZ_PLUGIN)
-    changed = svcconf.write_all(host, qobuz, os.path.exists("/proc/asound/sndrpihifiberry"))
+    changed = svcconf.write_all(host, qobuz_on(), os.path.exists("/proc/asound/sndrpihifiberry"))
     mixer = "software volume" if svcconf.volume_control(svcconf.load_settings()) else "no mixer"
     for unit in changed:
         print(f"{unit}: reads /etc/mucstream (named {host}; {mixer}, no resampling, ReplayGain, "
@@ -497,57 +504,39 @@ def configure_audio():
     if configure_board():
         print("Restart the streamer once to switch to the HiFiBerry.")
     dac_levels()
-    configure_qobuz()
+    if qobuz_on():
+        qobuz.configure()
     write_service_configs()
 
 
-# ------------------------------------------------------------- qobuz login
+# ------------------------------------------------------------------- qobuz
+# Sign-in is mucstream_qobuz.py, in the separate mucstreamer-qobuz package (BUILDING.md, "Qobuz"). Without it
+# there is no Qobuz: upmpdcli's file has no Qobuz server, even with upmpdcli's plugin still installed.
 
 UPMPD_CONF = svcconf.UPMPD_CONF   # MUCstreamer's own copy (the distribution's is never edited)
+NO_QOBUZ = {"signedIn": False, "link": "", "unavailable": ""}
 
 
-QOBUZ_PLUGIN = "/usr/share/upmpdcli/cdplugins/qobuz"
-QOBUZ_DIR = "/var/cache/upmpdcli/qobuz"
-QOBUZ_TOKEN = QOBUZ_DIR + "/config"
-QOBUZ_UNAVAILABLE = "Qobuz sign-in unavailable"
-_qobuz_app = {"id": None, "at": 0.0}
-_qobuz_app_lock = threading.Lock()   # one scrape at a time; the app asks every few seconds
+def qobuz_on():
+    return qobuz is not None and os.path.isdir(qobuz.PLUGIN)
 
 
-def qobuz_signed_in():
-    """upmpdcli 1.10 signs in with a token that Qobuz's web sign-in hands it (no password)."""
-    keys = {}
-    try:
-        with open(QOBUZ_TOKEN) as f:
-            for line in f:
-                k, sep, v = line.partition("=")
-                if sep:
-                    keys[k.strip()] = v.strip()
-    except OSError:
-        return False
-    return bool(keys.get("user_auth_token")) and bool(keys.get("user_id"))
+def qobuz_status(address):
+    """{signedIn, link, unavailable} (mucstream_qobuz.status); all empty when this streamer has no Qobuz."""
+    return qobuz.status(address) if qobuz_on() else dict(NO_QOBUZ)
 
 
-def qobuz_app_id():
-    """The app id the plugin's sign-in uses, which the plugin scrapes from play.qobuz.com; cached for
-    6 hours. MUCstreamer carries no built-in id: if the scrape fails this is "" (tried again in 5 minutes)
-    and sign-in is unavailable."""
-    with _qobuz_app_lock:
-        return _qobuz_app_id()
+def qobuz_sign_out():
+    if qobuz_on():
+        qobuz.sign_out()
 
 
-def _qobuz_app_id():
-    if time.time() - _qobuz_app["at"] < (6 * 3600 if _qobuz_app["id"] else 300):
-        return _qobuz_app["id"] or ""
-    code = ("import sys; sys.path[:0] = [%r, %r]; from api.bundle import Bundle; print(Bundle().get_app_id())"
-            % (QOBUZ_PLUGIN, os.path.join(os.path.dirname(QOBUZ_PLUGIN), "pycommon")))
-    try:
-        out = subprocess.run(["python3", "-c", code], capture_output=True, text=True, timeout=30).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        out = ""
-    app = out.splitlines()[-1] if out and out.splitlines()[-1].isdigit() else ""
-    _qobuz_app.update(id=app or None, at=time.time())
-    return app
+def qobuz_main(args):
+    """`mucstream-qobuz`"""
+    if not qobuz_on():
+        print("This streamer has no Qobuz (the mucstreamer-qobuz package).")
+        return 1
+    return qobuz.main(args)
 
 
 def url_host(address):
@@ -561,30 +550,6 @@ def url_host(address):
     return address
 
 
-def qobuz_status(address):
-    """{signedIn, link, unavailable}: link is Qobuz's sign-in page, which sends the browser back to
-    upmpdcli on [address] (the Pi's address the phone used) with a one-time code. Without an app id
-    from the plugin, link is "" and unavailable says why."""
-    if not os.path.isdir(QOBUZ_PLUGIN):
-        return {"signedIn": False, "link": "", "unavailable": ""}
-    signed_in = qobuz_signed_in()
-    app = qobuz_app_id()
-    if not app:
-        return {"signedIn": signed_in, "link": "", "unavailable": QOBUZ_UNAVAILABLE}
-    port = conf_value(UPMPD_CONF, "plgmicrohttpport") or "49149"
-    redirect = f"http://{url_host(address)}:{port}/qobuz/oauth/"
-    link = "https://www.qobuz.com/signin/oauth?ext_app_id=" + app + "&redirect_url=" + redirect
-    return {"signedIn": signed_in, "link": link, "unavailable": ""}
-
-
-def qobuz_sign_out():
-    try:
-        os.remove(QOBUZ_TOKEN)
-    except FileNotFoundError:
-        pass
-    subprocess.run(["systemctl", "restart", "upmpdcli"], timeout=60)
-
-
 def conf_value(path, key):
     try:
         with open(path) as f:
@@ -595,50 +560,6 @@ def conf_value(path, key):
     except OSError:
         pass
     return ""
-
-
-def configure_qobuz():
-    """Keeps the Qobuz token private: folder 700, token file 600. The plugin writes the file with
-    upmpdcli's umask (0077 in MUCstreamer's drop-in; older installs left it 644), so fix any file
-    already there. The Qobuz media server's settings are in MUCstreamer's upmpdcli file (mucstream_svcconf)."""
-    if not os.path.isdir(QOBUZ_PLUGIN):
-        return
-    import pwd
-    u = pwd.getpwnam("upmpdcli")
-    os.makedirs(QOBUZ_DIR, exist_ok=True)
-    os.chown(QOBUZ_DIR, u.pw_uid, u.pw_gid)
-    os.chmod(QOBUZ_DIR, 0o700)
-    try:
-        os.chmod(QOBUZ_TOKEN, 0o600)
-    except FileNotFoundError:
-        pass
-
-
-def qobuz_main(args):
-    """`mucstream-qobuz`: Qobuz sign-in from the command line."""
-    if os.geteuid() != 0:
-        print("Run it with sudo.")
-        return 1
-    if args[:1] == ["--off"]:
-        qobuz_sign_out()
-        print("Signed out of Qobuz.")
-        return 0
-    if args:
-        print("usage: sudo mucstream-qobuz [--off]")
-        return 2
-    configure_qobuz()
-    write_service_configs()   # restarts upmpdcli if its file changed
-    if qobuz_signed_in():
-        print("Signed in to Qobuz.")
-        return 0
-    addr = next(iter(sorted(a for a in local_addresses() if not a.startswith("127."))), "127.0.0.1")
-    status = qobuz_status(addr)
-    if not status["link"]:
-        print(status["unavailable"] or QOBUZ_UNAVAILABLE)
-        return 1
-    print("Open this in a browser and sign in to Qobuz:")
-    print(status["link"])
-    return 0
 
 
 # ------------------------------------------------------------ search index

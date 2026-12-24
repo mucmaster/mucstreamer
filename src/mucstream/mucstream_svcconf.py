@@ -148,6 +148,8 @@ def render_upmpdcli(base, host, settings, qobuz):
     kv.update(upmpdcli_managed(host, settings, qobuz))
     if qobuz:
         kv["qobuzuser"] = kv.get("qobuzuser") or "oauth"   # only switches the server on (token sign-in)
+    else:
+        kv.pop("qobuzuser", None)                         # upmpdcli's plugin may still be installed: off
     kv.pop("qobuzpass", None)                             # unused since 1.10: never kept
     return HEADER.format(src=DISTRO_UPMPD_DEFAULTS) + "".join(f"{k} = {v}\n" for k, v in kv.items())
 
