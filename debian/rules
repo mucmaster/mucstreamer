@@ -3,6 +3,11 @@
 %:
 	dh $@ --buildsystem=meson
 
+# Two packages may be built, but meson installs only the main one (debhelper would otherwise use debian/tmp).
+# MUCSTREAMER_QOBUZ=1 adds mucstreamer-qobuz, through its build profile (scripts/build-deb.sh).
+override_dh_auto_install:
+	dh_auto_install --destdir=debian/mucstreamer
+
 override_dh_auto_test:
 	dh_auto_test -- --print-errorlogs --timeout-multiplier=10
 

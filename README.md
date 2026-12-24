@@ -69,13 +69,6 @@ sudo mucstream-library remove nas
 
 Search in a NAS library is answered by the streamer from an in-memory index (`GET /search`), rebuilt when the server reports changes and every 6 hours; MiniDLNA itself takes about a second per search and serves one request at a time.
 
-To browse Qobuz in the app, sign upmpdcli's Qobuz media server in once (needs upmpdcli 1.10 or newer, from the lesbonscomptes **raspbian** repository on a Pi). Qobuz no longer accepts passwords from apps: in the app, open the streamer's status page and tap QOBUZ › SIGN IN, then sign in on Qobuz's page. Qobuz sends the browser back to upmpdcli on the streamer (port 49149), which keeps a token in `/var/cache/upmpdcli/qobuz/` (folder readable by upmpdcli only). Hi-res where your plan allows. From the command line:
-
-```sh
-sudo mucstream-qobuz          # prints the sign-in link (or says you're signed in)
-sudo mucstream-qobuz --off    # signs out
-```
-
 ### Dropbox
 
 Play music from your own Dropbox, in an app built with a Dropbox app key, or with a key added in the app (`BUILDING.md`, "Dropbox key in the app"). In the player, **Library › Dropbox › SIGN IN** opens Dropbox's own sign-in page; sign in and tap Allow, and the app comes back with your Dropbox's top folder. Each person signs in on their own phone and sees only their own Dropbox; nothing is set up on the streamer.
@@ -90,7 +83,6 @@ The package also sets up the audio side:
 
 - A HiFiBerry as the only sound card: detected from its ID chip, or `dtoverlay=hifiberry-digi-pro` in config.txt, the Pi's own and HDMI audio off (reboot once after the first install), and mpd playing straight to `hw:CARD=sndrpihifiberry` with no mixer (stock outputs commented out).
 - upmpdcli: OpenHome on, named after the hostname (the plain UPnP AV device is `<hostname>-av`).
-- Qobuz media server: `qobuzaudiodetails` off (with it on the plugin asks Qobuz once per listed track, and long favourite lists time out), so browse results don't carry the real sample rate; the app shows what the sound card is actually sent (`GET /output`).
 - No Spotify: MUCstreamer no longer installs or configures raspotify (librespot). Spotify gives unofficial Connect clients no audio keys ([librespot #1649](https://github.com/librespot-org/librespot/issues/1649)), so it played nothing, and it isn't an authorised Spotify client. Upgrading stops and disables an installed raspotify (it would otherwise run with its own stock settings); remove it with `sudo apt purge raspotify` and delete its apt source.
 
 The volume control is off by default: the format is preserved, with no resampling or processing in the configuration, and the amplifier sets the level. Turning it on (the app's status page, or **Device** in the web settings) sets mpd's `mixer_type` to `"software"`, so mpd scales the samples; off puts `"none"` back, and mpd then has no volume stage.
@@ -132,7 +124,7 @@ off and nothing is added to the audio path.
   every 11 minutes) with the name line under it, and the whole screen also wanders up to 30 pixels
   each way.
 - **Where it gets the track:** mpd (position, length, format), upmpdcli (title and art of what it
-  plays: Qobuz, the NAS).
+  plays).
 
 Settings, all optional: `/etc/mucstream/phrases` (one phrase per line, used one per track in turn;
 the defaults are in `/usr/share/mucstream/phrases`), and `/etc/mucstream/display.conf` with
@@ -167,7 +159,7 @@ and ships a 2-minute systemd watchdog for it (`/usr/lib/systemd/system/mpd.servi
 - **HiFiBerry DAC boards (DAC+, DAC+ Pro, DAC2 Pro):** the DAC chip has its own volume and filters. With no mixer in mpd, the control service sets them at every start: Digital and Analogue at 0 dB, no Analogue boost, de-emphasis off (stored with `alsactl store`). Set the volume on the amplifier.
 - **Pi 2 (no Wi-Fi or Bluetooth):** use Ethernet and the 32-bit Lite image. Bluetooth setup stops at boot when there is no Wi-Fi device; pair phones with `sudo mucstream-pair`.
 - **Use Lite, not the Desktop image.** On the Desktop image the desktop's PipeWire holds the sound SD card's controls, the desktop catches the power button, and tty1 logs in automatically.
-- **Qobuz Connect** (casting from the Qobuz app, through qobuz-proxy) was removed after 1.32: Qobuz plays through the app's own Qobuz sign-in (*Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.*). MUCstreamer no longer starts, configures or depends on qobuz-proxy, and leaves an installed one alone. To remove it: `sudo apt purge qobuz-proxy`, then `sudo rm -rf /var/lib/qobuz-proxy` and `sudo userdel qobuz-proxy`.
+- **Qobuz** isn't part of the published packages or app. For a build of your own, see `BUILDING.md`, "Qobuz".
 - **Logs across reboots:** Raspberry Pi OS keeps the journal in RAM only. To keep it, add `/etc/systemd/journald.conf.d/50-persistent.conf` with `[Journal]`, `Storage=persistent`, `SystemMaxUse=64M`.
 
 ### Setup PIN
@@ -295,7 +287,7 @@ browsers warn until its root is trusted, which is optional.
 | `GET /music` | the player (OpenHome renderer) and libraries this streamer can reach |
 | `GET /search?udn&q` | instant search in the streamer's index of a library |
 | `GET /output` | rate, bits and format the sound card is being sent now (`{}` when idle) |
-| `GET /qobuz`, `POST /qobuz` | Qobuz sign-in state and link; `{"signOut": true}` |
+| `GET /qobuz`, `POST /qobuz` | only with the separate Qobuz package (`BUILDING.md`, "Qobuz"): sign-in state and link; `{"signOut": true}`. Without it, all empty |
 | `GET /status` | name, network, addresses, uptime, temperature, undervoltage, disk, music services; `signin`: browsers waiting with their PIN |
 | `POST /net/start`, `POST /net/stop` | start or stop network sampling for this phone; it also stops 15 s after the phone's last `GET /net`, so nothing runs unless the status page (or a plugged-in HDMI screen) is watching |
 | `GET /net?after=N` | 1-second samples up to 5 minutes while sampling: per interface (eth0, wlan0) bytes in/out, drops and errors, two unused slots (were the router ping; always null and 0), link up, Wi-Fi signal, link rate in Mb/s; `_mpd` is [playing, stream kbps, playback kept time]; `_music` is [bytes in per second, out-of-order packets] on the connection bringing the music in, while something plays; `audio` is mpd's format; `other` names a non-mpd player using the sound card |

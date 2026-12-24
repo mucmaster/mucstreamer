@@ -1,3 +1,16 @@
+mucstreamer (1.37.0-1) UNRELEASED; urgency=medium
+
+  * Qobuz is no longer part of the published package or app: upmpdcli's
+    Qobuz plugin signs in with the app ID of Qobuz's own web player, and
+    Qobuz has issued none for MUCstreamer. Upgrading turns upmpdcli's Qobuz
+    server off; upmpdcli-qobuz stays installed, unused, and can be removed.
+    Qobuz entries in the Anthology stay, greyed out.
+  * MUCSTREAMER_QOBUZ=1 at build time makes a second package,
+    mucstreamer-qobuz, that turns it on for one's own streamers, and an app
+    with the sign-in (BUILDING.md, "Qobuz"). Never published.
+
+ -- MUCstreamer <faqenright@gmail.com>  Thu, 24 Dec 2026 14:30:00 -0700
+
 mucstreamer (1.36.0-1) trixie; urgency=medium
 
   * Anthology: each streamer keeps its own lists of albums and tracks, from

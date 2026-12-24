@@ -1,0 +1,3 @@
+src/mucstream/mucstream_qobuz.py usr/lib/mucstream
+bin/mucstream-qobuz usr/bin
+www-qobuz/qobuz.js usr/share/mucstream/www

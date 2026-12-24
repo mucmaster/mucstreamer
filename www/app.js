@@ -130,26 +130,6 @@ pages.status = async () => {
   return 5000;
 };
 
-const QOBUZ_UNOFFICIAL = "Unofficial: uses open-source upmpdcli. Not certified by or affiliated with Qobuz.";
-
-pages.qobuz = async () => {
-  const q = await api("/api/qobuz");
-  const e = err();
-  const out = el("button", {}, "Sign out");
-  out.addEventListener("click", busy(out, async () => {
-    try { await api("/api/qobuz/signout", {}); render(); } catch (x) { fail(e, x); }
-  }));
-  page("Qobuz", card(
-    el("div", {class: "row"}, el("span", {class: "dot" + (q.signedIn ? " up" : "")}),
-      el("span", {class: "v"}, q.signedIn ? "Signed in" : "Signed out"),
-      el("span", {class: "end"},
-        q.link ? el("a", {class: "btn" + (q.signedIn ? "" : " primary"), href: q.link, target: "_blank", rel: "noopener"},
-          q.signedIn ? "Sign in again" : "Sign in") : q.unavailable ? el("span", {class: "muted"}, q.unavailable) : null,
-        q.signedIn ? out : null)),
-    el("div", {class: "row"}, el("span", {class: "muted"}, QOBUZ_UNOFFICIAL))), e);
-  return 8000;
-};
-
 pages.library = async () => {
   const listBox = card(row("", el("span", {class: "muted"}, "Searching…")));
   const e = err();
@@ -397,7 +377,7 @@ pages.system = async () => {
 };
 
 // Factory reset (mucstream_reset.py): this browser asks, the paired phone's app shows a PIN, it is typed here.
-const RESET_CLEARS = ["Paired phones and browsers", "Certificates and keys", "Qobuz sign-in", "Wi-Fi networks",
+const RESET_CLEARS = ["Paired phones and browsers", "Certificates and keys", "Wi-Fi networks",
   "Libraries and catalogue", "Display and update settings", "SSH host keys and SSH access", "Name, back to mucstreamer"];
 function resetCard() {
   const e = err();
@@ -469,6 +449,9 @@ function showModel(s) {
   document.getElementById("host").textContent = s.name;
   const logo = document.querySelector("nav .logo");
   if (logo && MARKS[s.kind] && !logo.src.endsWith(MARKS[s.kind])) logo.src = MARKS[s.kind];
+  // The Qobuz page is a script of the mucstreamer-qobuz package: only a streamer that has it is asked for it.
+  if (s.qobuz && !document.getElementById("qobuz-js"))
+    document.head.append(el("script", {id: "qobuz-js", src: "/static/qobuz.js"}));
 }
 api("/api/status").then(showModel).catch(() => {});
 // After player.js has added its pages: deferred scripts all run before DOMContentLoaded.

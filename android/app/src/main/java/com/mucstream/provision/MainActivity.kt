@@ -1142,8 +1142,8 @@ private fun ControlScreen(p: Provisioner, name: String) {
                     }
                 }
 
-                // Qobuz: signing in happens on Qobuz's own page, which hands the login to the streamer.
-                r.qobuzSignedIn?.let { signedIn ->
+                // Qobuz, only in a build that asks for it (MUCSTREAMER_QOBUZ, BUILDING.md): signing in happens on Qobuz's own page, which hands the login to the streamer.
+                if (BuildConfig.QOBUZ) r.qobuzSignedIn?.let { signedIn ->
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("QOBUZ", style = Caps)
@@ -1458,8 +1458,8 @@ private fun ConfirmShutdown(name: String, onDismiss: () -> Unit, onConfirm: () -
 }
 
 /** What a factory reset clears and keeps (the same lists as the web settings). */
-private val RESET_CLEARS = listOf(
-    "Phones, browsers and their keys", "Wi-Fi", "Qobuz sign-in", "Libraries added by address",
+private val RESET_CLEARS = listOfNotNull(
+    "Phones, browsers and their keys", "Wi-Fi", "Qobuz sign-in".takeIf { BuildConfig.QOBUZ }, "Libraries added by address",
     "Settings and update choices", "Name (back to mucstreamer)", "SSH keys",
 )
 private val RESET_KEEPS = listOf("Installed software", "Country and time zone", "Sound card", "Ethernet")

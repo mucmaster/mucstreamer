@@ -393,9 +393,9 @@ paths:
   /qobuz:
     get:
       tags: [assistant]
-      summary: Qobuz sign-in state and sign-in link
+      summary: Qobuz sign-in state and sign-in link; all empty without the separate Qobuz package (BUILDING.md)
       responses:
-        "200": {description: "{signedIn, link}"}
+        "200": {description: "{signedIn, link, unavailable}"}
     post:
       summary: Sign out of Qobuz
       requestBody:

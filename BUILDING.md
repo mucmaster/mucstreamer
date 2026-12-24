@@ -80,7 +80,7 @@ slower; `debian/rules` already allows ten times the normal time limit.
 `docs/install.sh` (served as https://mucbits.ca/install.sh) does all of this section and the next one in one
 go. By hand:
 
-upmpdcli (1.10 or newer, with its Qobuz plugin) comes from its author's apt repository:
+upmpdcli (1.10 or newer) comes from its author's apt repository:
 
 ```sh
 # upmpdcli, from lesbonscomptes (arm64 and armhf)
@@ -119,7 +119,7 @@ sudo reboot                    # once, after the first install
 A package you built yourself installs the same way: `sudo apt install ./mucstreamer_*_all.deb`. After that the
 streamer keeps itself up to date (README.md, "Software updates"). `sudo apt remove mucstreamer` removes it; settings in
 `/etc/mucstream` and pairings in `/var/lib/mucstream` are kept. README.md, "A new Pi", covers
-HiFiBerry boards, Qobuz sign-in, and pairing the app.
+HiFiBerry boards and pairing the app.
 
 Upgrading from a version with Spotify: the install stops and disables raspotify (no longer used). Remove it
 and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d/raspotify.list`.
@@ -138,19 +138,55 @@ and its apt source: `sudo apt purge raspotify && sudo rm /etc/apt/sources.list.d
   | Service | Reads (drop-in) | Generated from |
   | --- | --- | --- |
   | mpd | `/etc/mucstream/mpd.conf` | `/etc/mpd.conf` without its outputs, mixer, ReplayGain, normalisation or resampler; then one ALSA output to the HiFiBerry with `mixer_type "none"` |
-  | upmpdcli | `/etc/mucstream/upmpdcli.conf` | `/etc/upmpdcli.conf-dist`, your keys, then OpenHome, the names and the Qobuz media server |
+  | upmpdcli | `/etc/mucstream/upmpdcli.conf` | `/etc/upmpdcli.conf-dist`, your keys, then OpenHome and the names |
 
   Your choices live in `/etc/mucstream/settings.json`, created on the first install and never rewritten by
   the package. Every install, rename and control-service start regenerates the two files.
+
+## Qobuz
+
+The published package and app have no Qobuz. The reason: upmpdcli's Qobuz plugin, which would do the browsing
+and playing, signs in with the app ID of Qobuz's own web player, and Qobuz has issued none for MUCstreamer.
+
+One build setting adds it, for a build you keep to yourself: `MUCSTREAMER_QOBUZ=1`. Never publish what it makes.
+
+| Build | Without it (the default) | `MUCSTREAMER_QOBUZ=1` |
+| --- | --- | --- |
+| `scripts/build-deb.sh` | `mucstreamer_<version>_all.deb` | also `mucstreamer-qobuz_<version>_all.deb` |
+| `./gradlew assembleRelease` | no Qobuz row or guide section | Qobuz sign-in on the status page, `docs/guide-qobuz.md` in the guide |
+
+`mucstreamer` is the same package either way, so a streamer with `mucstreamer-qobuz` still takes its updates from
+the apt repository and keeps Qobuz. A build tool that runs `dpkg-buildpackage` itself sets
+`DEB_BUILD_PROFILES=pkg.mucstreamer.qobuz` instead. Install the two together:
+
+```sh
+sudo apt install ./mucstreamer_*_all.deb ./mucstreamer-qobuz_*_all.deb
+```
+
+The package holds the sign-in (`mucstream_qobuz.py`, the web settings' page, the `mucstream-qobuz` command) and
+depends on `upmpdcli-qobuz`. Without it MUCstreamer keeps upmpdcli's Qobuz server off, even with the plugin installed.
+Sign in once per streamer: in the app, the web settings, or
+
+```sh
+sudo mucstream-qobuz          # prints the sign-in link (or says you're signed in)
+sudo mucstream-qobuz --off    # signs out
+```
+
+Qobuz sends the browser back to upmpdcli on the streamer (port 49149), which keeps a token in
+`/var/cache/upmpdcli/qobuz/` (readable by upmpdcli only). `qobuzaudiodetails` is off: with it on the plugin asks
+Qobuz once per listed track, and long lists time out. `sudo apt remove mucstreamer-qobuz` turns Qobuz off and keeps
+the sign-in; `purge` deletes it too. Upgrading from 1.36 or older without the package turns Qobuz off, keeps
+the old sign-in file (a factory reset deletes it), and leaves `upmpdcli-qobuz` installed and unused.
 
 ## Layout
 
 | Folder | Installed to |
 | --- | --- |
 | `src/mucstream/` | `/usr/lib/mucstream/` (modules) |
-| `bin/` | `/usr/bin/` (`mucstream-pair`, `-reset`, `-library`, `-qobuz`) |
+| `bin/` | `/usr/bin/` (`mucstream-pair`, `-reset`, `-library`) |
 | `www/` | `/usr/share/mucstream/www/` (web settings; the HDMI screen's fonts and logo) |
 | `data/phrases` | `/usr/share/mucstream/phrases` (what the HDMI screen's bits spell; `/etc/mucstream/phrases` overrides it) |
+| `www-qobuz/` | only in `mucstreamer-qobuz` ("Qobuz", above), with `bin/mucstream-qobuz` and `src/mucstream/mucstream_qobuz.py` |
 | `systemd/` | `/usr/lib/systemd/system/` (5 units, drop-ins for mpd and upmpdcli), sysusers.d, tmpfiles.d |
 | `conf/` | `/etc/avahi/services/mucstream.service`, `/usr/lib/NetworkManager/conf.d/` |
 | `deploy/` | `/usr/share/mucstreamer/muc-state` (paths an install may change: back them up first), `/usr/lib/mucstreamer/muc-check` (read-only health check after an install; exit 0 = healthy) |
@@ -178,6 +214,7 @@ Build settings, all optional, as environment variables:
 | Variable | Meaning |
 | --- | --- |
 | `SIGNING_KEYSTORE`, `SIGNING_PASSWORD`, `SIGNING_ALIAS` | your release keystore (alias defaults to `mucstream`). Without them the APK is signed with the debug key, which won't install over an APK signed with another key. Keep your keystore and its password safe: every update must be signed with it, and losing it means uninstalling (which deletes the phone's pairings) to install a newer build. |
+| `MUCSTREAMER_QOBUZ=1` (or `-Pqobuz=1`) | adds the Qobuz sign-in and its part of the guide ("Qobuz", below). Off by default. |
 | `DROPBOX_APP_KEY` (or `-PdropboxAppKey=`) | the App key of your own Dropbox app, for Dropbox in the Library. Without it everything else works and the Library has no Dropbox entry. |
 
 **Dropbox app.** Create one in the [Dropbox App Console](https://www.dropbox.com/developers/apps): Scoped

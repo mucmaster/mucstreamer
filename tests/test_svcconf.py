@@ -125,6 +125,10 @@ class Upmpdcli(unittest.TestCase):
     def test_no_qobuz_plugin(self):
         kv = sc.parse_kv(sc.render_upmpdcli(UPMPD_DIST, "q", dict(sc.DEFAULTS), qobuz=False))
         self.assertNotIn("qobuzformatid", kv)
+        self.assertNotIn("0$qobuz$", kv.values())
+        # A name set by hand would switch the plugin's server on: not in a streamer without Qobuz.
+        own = dict(sc.DEFAULTS, upmpdcli={"qobuzuser": "me"})
+        self.assertNotIn("qobuzuser", sc.parse_kv(sc.render_upmpdcli(UPMPD_DIST, "q", own, qobuz=False)))
 
 
 class Migration(unittest.TestCase):

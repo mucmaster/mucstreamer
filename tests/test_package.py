@@ -207,11 +207,44 @@ class PackageFiles(unittest.TestCase):
 
     def test_upmpdcli_umask_private(self):
         """upmpdcli's Qobuz plugin writes the sign-in token with the process umask and no chmod:
-        the drop-in keeps it owner-only, and configure_qobuz fixes a file an older install left 644."""
+        the drop-in keeps it owner-only, and mucstream_qobuz.configure fixes a file an older install left 644."""
         with open(os.path.join(SRC, "systemd", "upmpdcli.service.d", "mucstream.conf"), encoding="utf-8") as f:
             self.assertIn("\nUMask=0077\n", f.read())
-        with open(os.path.join(MODS, "mucstream_music.py"), encoding="utf-8") as f:
-            self.assertIn("os.chmod(QOBUZ_TOKEN, 0o600)", f.read())
+        with open(os.path.join(MODS, "mucstream_qobuz.py"), encoding="utf-8") as f:
+            self.assertIn("os.chmod(TOKEN, 0o600)", f.read())
+
+    def test_qobuz_only_in_its_own_package(self):
+        """The published package has no Qobuz: its sign-in is in mucstreamer-qobuz, which only
+        MUCSTREAMER_QOBUZ=1 builds, and nothing meson installs or the main package needs brings it back."""
+        def read(*p):
+            with open(os.path.join(SRC, *p), encoding="utf-8") as f:
+                return f.read()
+        main, addon = read("debian", "control").split("\nPackage: mucstreamer-qobuz\n")
+        self.assertNotIn("qobuz", main.lower())
+        self.assertIn("Build-Profiles: <pkg.mucstreamer.qobuz>", addon)
+        self.assertIn(" upmpdcli-qobuz", addon)
+        for line in read("debian", "mucstreamer-qobuz.install").splitlines():
+            path = line.split()[0]
+            self.assertTrue(os.path.isfile(os.path.join(SRC, path)), path)
+        meson = "\n".join(l for l in read("meson.build").splitlines() if not l.lstrip().startswith("#"))
+        self.assertNotIn("qobuz", meson)
+        self.assertNotIn("qobuz", read("www", "index.html").lower())
+        self.assertNotIn("Unofficial", read("www", "app.js"))
+        for name in os.listdir(MODS):
+            if name.endswith(".py") and name != "mucstream_qobuz.py":
+                self.assertNotIn("ext_app_id", read("src", "mucstream", name), name)
+        gradle = read("android", "app", "build.gradle.kts")
+        self.assertIn('environmentVariable("MUCSTREAMER_QOBUZ")', gradle)
+        self.assertIn('val withQobuz = qobuzSetting == "1"', gradle)
+        ci = read(".github", "workflows", "deb.yml") + read(".github", "workflows", "android.yml")
+        self.assertNotIn("MUCSTREAMER_QOBUZ", ci)
+
+    def test_guide_has_no_qobuz(self):
+        """The guide is the published one; a build with Qobuz puts docs/guide-qobuz.md at the marker."""
+        with open(os.path.join(SRC, "docs", "user-guide.md"), encoding="utf-8") as f:
+            guide = f.read()
+        self.assertEqual(guide.count("\n<!-- qobuz -->\n"), 1)
+        self.assertNotIn("qobuz", guide.replace("<!-- qobuz -->", "").lower())
 
     def test_qobuz_connect_removed(self):
         """Qobuz Connect (qobuz-proxy) is gone: nothing depends on or conflicts with it (an installed one is

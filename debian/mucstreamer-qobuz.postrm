@@ -1,0 +1,12 @@
+#!/bin/sh
+# Turns Qobuz off again, if MUCstreamer itself stays. Purging also deletes the sign-in.
+set -e
+if [ "$1" = remove ] && [ -f /usr/lib/mucstream/mucstream_control.py ]; then
+  python3 /usr/lib/mucstream/mucstream_control.py write-service-configs || true
+  systemctl try-restart mucstream-control.service mucstream-web.service || true
+fi
+if [ "$1" = purge ]; then
+  rm -rf /var/cache/upmpdcli/qobuz
+fi
+#DEBHELPER#
+exit 0
