@@ -1,11 +1,11 @@
 // "Prepare an SD card" (prepare.html): builds the two cloud-init files Raspberry Pi OS 13 reads from the SD card's
 // boot partition at first boot. Everything happens in this browser; nothing is sent anywhere.
 // The layout copies what Raspberry Pi Imager 2 writes (checked against a real card, Dec 2026), plus a first-boot
-// command that fetches and runs https://mucbits.ca/install.sh, and a reboot when it has worked. If it fails, the Pi
+// command that fetches and runs https://mucbits.ca/mucstreamer/install.sh, and a reboot when it has worked. If it fails, the Pi
 // stays up with its red light flashing fast.
 "use strict";
 
-const INSTALL_URL = "https://mucbits.ca/install.sh";
+const INSTALL_URL = "https://mucbits.ca/mucstreamer/install.sh";
 
 // YAML double-quoted scalars are JSON strings, so JSON.stringify quotes anything safely.
 const q = (s) => JSON.stringify(String(s));
@@ -26,7 +26,7 @@ function problems(v) {
 function userData(v) {
   const lines = [
     "#cloud-config",
-    "# Made by mucbits.ca/prepare.html: MUCstreamer installs itself at first boot, then the Pi restarts once.",
+    "# Made by mucbits.ca/mucstreamer/prepare.html: MUCstreamer installs itself at first boot, then the Pi restarts once.",
     "manage_resolv_conf: false",
     "",
     `hostname: ${q(v.name)}`,

@@ -16,15 +16,15 @@ until you add a Dropbox key in the app (see Dropbox below). The release also has
 to build the app yourself, see [BUILDING.md](BUILDING.md), "Android app".
 
 1. Flash Raspberry Pi OS 13 Lite (64-bit; 32-bit on a Pi 2) with SSH on.
-2. On the Pi: `curl -fsSL https://mucbits.ca/install.sh | sudo sh`
+2. On the Pi: `curl -fsSL https://mucbits.ca/mucstreamer/install.sh | sudo sh`
 
-The script ([docs/install.sh](docs/install.sh)) adds the upmpdcli and MUC apt sources after checking their keys'
+The script ([docs/mucstreamer/install.sh](docs/mucstreamer/install.sh)) adds the upmpdcli and MUC apt sources after checking their keys'
 fingerprints (below), brings the system up to date, installs mucstreamer and
 reboots. While it runs, the Pi's red and green lights (ACT and PWR) take turns every half second; afterwards they go
 back to what they were, and if it fails the red light flashes fast until the Pi restarts. Its log: `/var/log/mucstreamer-install.log`. By hand instead: [BUILDING.md](BUILDING.md),
 "Apt repositories", then `sudo apt install mucstreamer` and a reboot.
 
-With no SSH at all: [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html) makes the two first-boot files
+With no SSH at all: [mucbits.ca/mucstreamer/prepare.html](https://mucbits.ca/mucstreamer/prepare.html) makes the two first-boot files
 (cloud-init `user-data` and `network-config`) to copy onto a freshly written SD card's boot partition; at first boot
 the Pi joins your network, runs the same script and restarts once (only if it worked; otherwise it stays up with the
 red light flashing fast).

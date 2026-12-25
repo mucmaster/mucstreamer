@@ -8,6 +8,10 @@ mucstreamer (1.37.0-1) UNRELEASED; urgency=medium
   * MUCSTREAMER_QOBUZ=1 at build time makes a second package,
     mucstreamer-qobuz, that turns it on for one's own streamers, and an app
     with the sign-in (BUILDING.md, "Qobuz"). Never published.
+  * The website's MUCstreamer pages and install script moved to
+    https://mucbits.ca/mucstreamer/ (install.sh, prepare.html, download.html,
+    control.html). The old addresses still work, so SD cards already prepared
+    do too.
 
  -- MUCstreamer <faqenright@gmail.com>  Thu, 24 Dec 2026 14:30:00 -0700
 

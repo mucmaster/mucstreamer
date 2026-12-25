@@ -1,4 +1,4 @@
-"""docs/prepare.js, the "Prepare a card" page's file builder (run with node).
+"""docs/mucstreamer/prepare.js, the "Prepare a card" page's file builder (run with node).
 
 Raspberry Pi Imager 2 wrote these on a real streamer's card (Dec 2026; values replaced); the page's files must
 keep that layout, which Raspberry Pi OS 13's cloud-init reads at first boot.
@@ -16,7 +16,7 @@ except ImportError:  # the package build's test run has no PyYAML
     yaml = None
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
-PREPARE = REPO / "docs" / "prepare.js"
+PREPARE = REPO / "docs" / "mucstreamer" / "prepare.js"
 
 IMAGER_NETWORK_TEXT = textwrap.dedent("""\
     network:
@@ -83,7 +83,7 @@ class PreparePage(unittest.TestCase):
         self.assertIn(["systemctl", "enable", "--now", "ssh"], d["runcmd"])
         script = d["runcmd"][-1][2]
         self.assertIn("NTPSynchronized", script)
-        self.assertIn("https://mucbits.ca/install.sh &&", script)
+        self.assertIn("https://mucbits.ca/mucstreamer/install.sh &&", script)
         self.assertIn("--no-reboot", script)
         self.assertEqual(d["power_state"]["mode"], "reboot")
         # Restarts only when the install worked; otherwise it stays up with the red light flashing fast.
