@@ -12,7 +12,7 @@ flow" or adb (`adb install mucstreamer-X.Y.Z.apk`) to install apps from unverifi
 developer verification rolls out beyond the first countries
 ([Android developer verification](https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together)).
 
-Download the APK from the [Download page](https://mucbits.ca/download.html), or build it yourself (`BUILDING.md`,
+Download the APK from the [Download page](https://mucbits.ca/mucstreamer/download.html), or build it yourself (`BUILDING.md`,
 "Android app"). Android updates an app only with an APK signed by the same key, so stay with one source. To
 switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with
 each streamer again. For Dropbox, build with your Dropbox app key, or add your Dropbox key again.
@@ -56,7 +56,7 @@ You need a Raspberry Pi with a HiFiBerry board, a microSD card and a computer wi
 
 1. In Imager, write **Raspberry Pi OS Lite (64-bit)** to the SD card (32-bit on a Pi 2). When Imager offers to
    customise the OS, choose **No**.
-2. Open [mucbits.ca/prepare.html](https://mucbits.ca/prepare.html). Type the streamer's name, your Wi-Fi network
+2. Open [mucbits.ca/mucstreamer/prepare.html](https://mucbits.ca/mucstreamer/prepare.html). Type the streamer's name, your Wi-Fi network
    and password (leave them empty if the Pi is on a cable), and **Make files**. Download **user-data** and
    **network-config**. Nothing you type leaves your browser.
 3. Open the SD card's boot drive (it shows up as **bootfs**) and copy both files onto it, replacing the ones there.
@@ -77,7 +77,7 @@ itself up first. The lights may be hard to see inside some cases.
 **With SSH:** write the SD card in Imager with SSH on (and your Wi-Fi), then on the Pi run
 
 ```
-curl -fsSL https://mucbits.ca/install.sh | sudo sh
+curl -fsSL https://mucbits.ca/mucstreamer/install.sh | sudo sh
 ```
 
 It checks the package keys, installs MUCstreamer and restarts. The lights show the same as above.
