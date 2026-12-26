@@ -12,8 +12,8 @@ mucstreamer (1.37.0-1) UNRELEASED; urgency=medium
     https://mucbits.ca/mucstreamer/ (install.sh, prepare.html, download.html,
     control.html). The old addresses are gone: an SD card prepared before the
     move and not yet started needs its files made again on the Prepare page.
-  * The contact address, also the package maintainer's, is now
-    mucdev@proton.me. Problem reports go to mucstreamer@proton.me.
+  * The package maintainer's address is now mucdev@proton.me. Problem reports
+    go to mucstreamer@proton.me, everything else to mucadmin@proton.me.
 
  -- MUCstreamer <mucdev@proton.me>  Thu, 24 Dec 2026 14:30:00 -0700
 
