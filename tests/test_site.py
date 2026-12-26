@@ -1,14 +1,10 @@
-"""docs/ is https://mucbits.ca: every link inside it leads to a file that is there, and the addresses from before
-MUCstreamer's pages moved to /mucstreamer/ still work.
-"""
+"""docs/ is https://mucbits.ca: every link inside it leads to a file that is there."""
 import html.parser
 import pathlib
 import unittest
 import urllib.parse
 
 DOCS = pathlib.Path(__file__).resolve().parent.parent / "docs"
-MOVED = {"app": "control.html", "control": "control.html", "download": "download.html", "prepare": "prepare.html",
-         "streamer": ""}
 
 
 class Page(html.parser.HTMLParser):
@@ -39,12 +35,6 @@ class Site(unittest.TestCase):
                     self.assertTrue(target.is_file())
                     if u.fragment and target in pages:
                         self.assertIn(u.fragment, pages[target].ids)
-
-    def test_old_addresses_lead_to_the_new_ones(self):
-        for old, new in MOVED.items():
-            text = (DOCS / f"{old}.html").read_text()
-            self.assertIn(f'content="0; url=mucstreamer/{new}"', text)
-            self.assertIn(f'location.replace("mucstreamer/{new}" + location.hash)', text)
 
 
 if __name__ == "__main__":

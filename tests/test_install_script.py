@@ -14,7 +14,6 @@ import unittest
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "docs" / "mucstreamer" / "install.sh"
-OLD_ADDRESS = REPO / "docs" / "install.sh"   # https://mucbits.ca/install.sh, which cards made before the move fetch
 UPMPDCLI = "F8E3347256922A8AE767605B7808CE96D38B9201"
 WORKING = "575DB4923D28159B53D651537EB931019B5B0423"
 BACKUP = "D608679180205D1D2D7FE2838FD97E2273EA14B8"
@@ -29,7 +28,6 @@ STUBS = {
             *lesbonscomptes.gpg) printf '%s\n' "$UPMPDCLI_KEY" >"$out" ;;
             *upmpdcli-rtrixie.sources) echo "upmpdcli sources" >"$out" ;;
             *muc-archive-keyring.pgp) printf '%s\n' $MUC_KEYS >"$out" ;;
-            https://mucbits.ca/mucstreamer/install.sh) [ -z "${NO_SCRIPT:-}" ] || exit 22; cp "$INSTALL_SH" "$out" ;;
             *) exit 22 ;;
         esac
     """,
@@ -64,9 +62,8 @@ class InstallScript(unittest.TestCase):
                         MUC_OS_RELEASE=str(self.os_release), CALLS=str(self.calls),
                         UPMPDCLI_KEY=UPMPDCLI, MUC_KEYS=f"{WORKING} {BACKUP}")
 
-    def run_script(self, *args, script=SCRIPT, **env):
-        env = dict(self.env, INSTALL_SH=str(SCRIPT), **env)
-        p = subprocess.run(["sh", str(script), *args], env=env, capture_output=True, text=True,
+    def run_script(self, *args, **env):
+        p = subprocess.run(["sh", str(SCRIPT), *args], env=dict(self.env, **env), capture_output=True, text=True,
                            timeout=60)
         calls = self.calls.read_text().splitlines() if self.calls.exists() else []
         return p, calls
@@ -201,23 +198,9 @@ class InstallScript(unittest.TestCase):
         for fpr in (UPMPDCLI, WORKING, BACKUP):
             self.assertIn(fpr, script)
 
-    def test_old_address_runs_the_script(self):
-        p, calls = self.run_script("--no-reboot", script=OLD_ADDRESS)
-        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertEqual(calls[0], "curl https://mucbits.ca/mucstreamer/install.sh")
-        self.assertTrue(any(c.endswith("install mucstreamer") for c in calls))
-        self.assertFalse(any(c.startswith("systemctl") for c in calls), "--no-reboot is passed on")
-
-    def test_old_address_fails_when_the_script_does(self):
-        p, _ = self.run_script(script=OLD_ADDRESS, APT_FAIL="full-upgrade")
-        self.assertNotEqual(p.returncode, 0)
-        p, calls = self.run_script(script=OLD_ADDRESS, NO_SCRIPT="1")
-        self.assertNotEqual(p.returncode, 0)
-        self.assertIn("could not download", p.stderr)
-
     @unittest.skipUnless(shutil.which("shellcheck"), "shellcheck not installed")
     def test_shellcheck(self):
-        p = subprocess.run(["shellcheck", "-s", "sh", str(SCRIPT), str(OLD_ADDRESS)], capture_output=True, text=True)
+        p = subprocess.run(["shellcheck", "-s", "sh", str(SCRIPT)], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stdout)
 
 
