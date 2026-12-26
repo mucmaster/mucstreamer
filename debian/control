@@ -1,7 +1,7 @@
 Source: mucstreamer
 Section: sound
 Priority: optional
-Maintainer: MUCstreamer <faqenright@gmail.com>
+Maintainer: MUCstreamer <mucdev@proton.me>
 Build-Depends: debhelper-compat (= 13),
  meson,
  python3,
