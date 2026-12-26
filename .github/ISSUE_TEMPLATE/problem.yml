@@ -1,0 +1,33 @@
+name: Report a problem
+description: Something in MUCstreamer isn't working.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Leave out passwords, Wi-Fi names and addresses. For a security problem, don't use this form: [email us](https://mucbits.ca/mucstreamer/report.html) instead.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: version
+    attributes:
+      label: MUCstreamer version
+      description: On the Status page, under Software.
+  - type: input
+    id: pi
+    attributes:
+      label: Raspberry Pi model
+      placeholder: Pi 5
+  - type: input
+    id: board
+    attributes:
+      label: Sound board
+      placeholder: HiFiBerry Digi2 Pro
