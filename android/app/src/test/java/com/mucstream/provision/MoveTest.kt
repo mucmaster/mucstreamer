@@ -1,7 +1,7 @@
 package com.mucstream.provision
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +39,20 @@ class MoveTest {
         val moved = Move.entryFor(QueueEntry(7, "http://nas/x.flac", null), "h")
         assertTrue(moved.isAudio)
         assertEquals("http://nas/x.flac", moved.res!!.url)
+    }
+
+    private val queue = listOf(QueueEntry(1, "http://nas/1", null), QueueEntry(2, "http://tunes/2", null),
+        QueueEntry(3, "http://nas/3", null), QueueEntry(4, "http://radio/4", null), QueueEntry(5, "http://nas/5", null))
+    private fun whyNot(uri: String) = when { "tunes" in uri -> "no Tunes"; "radio" in uri -> "no Radio"; else -> null }
+
+    @Test fun unplayableTracksStayBehind() {
+        assertEquals(listOf(1L, 3L, 5L), Move.playable(queue, 3) { whyNot(it) }.map { it.id })
+        assertEquals(queue, Move.playable(queue, 2) { null })
+    }
+
+    @Test fun unplayableCurrentTrackSaysWhy() {
+        assertEquals("no Tunes", assertThrows(IllegalStateException::class.java) { Move.playable(queue, 2) { whyNot(it) } }.message)
+        assertEquals("no Radio", assertThrows(IllegalStateException::class.java) { Move.playable(queue, 4) { whyNot(it) } }.message)
     }
 
     @Test fun resumeAddsElapsedSeconds() {

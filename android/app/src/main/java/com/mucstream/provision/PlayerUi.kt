@@ -133,14 +133,16 @@ fun PlayerScreen(p: Provisioner, name: String, onStatus: () -> Unit, onClose: ()
 
     // Moving to another streamer: offered while the queue is playing (not another app) and another is online.
     val targets = r.pairedOnline(name)
-    val needsAddon = music.queueNeedsAddon
-    // The receiver must be able to play an add-on's tracks. Asked ahead of the swipe, and again at it.
+    val services = music.queueServices
+    // Whether the receiver can play the queue's services. Asked ahead of the swipe, and again at it.
     val others = targets.map { it.name }
-    LaunchedEffect(others, needsAddon, active) { if (needsAddon && active) Addon.check(r, others) }
+    LaunchedEffect(others, services, active) { if (services.isNotEmpty() && active) Addon.check(r, others, services) }
     val ui = rememberCoroutineScope()
     val move = if (music.movable && targets.isNotEmpty()) MoveView(
-        targets.map { MoveTarget(it.name, markKind(it.status?.optString("output")), !needsAddon || Addon.offered(it.name)) },
-        open = { if (needsAddon) ui.launch { Addon.check(r, others) } },
+        targets.map { MoveTarget(it.name, markKind(it.status?.optString("output")),
+            // Only the current track holds a streamer back: the others it can't play stay behind.
+            music.currentService?.let { s -> Addon.whyNot(it.name, s) }) },
+        open = { if (services.isNotEmpty()) ui.launch { Addon.check(r, others, services) } },
         go = { to, failed -> music.moveTo(to, started = { r.player = to }, failed = failed) },
     ) else null
 
@@ -232,7 +234,8 @@ private fun musicView(m: Music, foreground: Boolean, openLibrary: () -> Unit): N
         m.longPaused)
 }
 
-internal class MoveTarget(val name: String, val kind: MarkKind, val enabled: Boolean)
+/** [whyNot]: why it can't play the current track, or null if it can. */
+internal class MoveTarget(val name: String, val kind: MarkKind, val whyNot: String?)
 
 /** Where Now playing can move to; [open] runs when the list is shown, [go] with the chosen streamer. */
 internal class MoveView(val targets: List<MoveTarget>, val open: () -> Unit, val go: (to: String, failed: () -> Unit) -> Unit)
@@ -308,10 +311,11 @@ private fun Cover(art: String?, move: MoveView?, arrived: Int = 0, record: Recor
             ) {
                 move.targets.forEach { t ->
                     val chosen = moving == t.name
+                    val dim = if (t.whyNot == null) 1f else 0.35f   // not the reason: it must be readable
                     Row(
-                        Modifier.fillMaxWidth().alpha(if (t.enabled && (moving == null || chosen)) 1f else 0.35f)
+                        Modifier.fillMaxWidth().alpha(if (moving == null || chosen) 1f else 0.35f)
                             .background(Surface, Shape).border(1.dp, if (chosen) Brass else Line, Shape)
-                            .clickable(enabled = open && t.enabled && moving == null) {
+                            .clickable(enabled = open && t.whyNot == null && moving == null) {
                                 moving = t.name
                                 Move.arriveFrom(if (left) 1 else -1)
                                 // The cover leaves the screen while the music moves.
@@ -321,10 +325,13 @@ private fun Cover(art: String?, move: MoveView?, arrived: Int = 0, record: Recor
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        MucMark(t.kind, width = 56.dp, moving = chosen, label = "")
+                        Box(Modifier.alpha(dim)) { MucMark(t.kind, width = 56.dp, moving = chosen, label = "") }
                         Spacer(Modifier.width(16.dp))
-                        Text(t.name, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.name, style = Body.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.alpha(dim))
+                            t.whyNot?.let { Text(it, style = Body.copy(color = Muted, fontSize = 13.sp)) }
+                        }
                         if (chosen) Chase()
                     }
                 }

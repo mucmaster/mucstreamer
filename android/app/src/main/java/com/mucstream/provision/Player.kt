@@ -59,8 +59,9 @@ class Music(private val remote: Remote, val streamer: String) {
     private var playlistActive by mutableStateOf(true)
     /** Whether the queue's current track can be moved to another streamer now. */
     val movable: Boolean get() = playlistActive && currentId != 0L && queue.any { it.id == currentId }
-    /** Whether the queue holds an add-on's tracks (the receiver must be able to play them). */
-    val queueNeedsAddon: Boolean get() = queue.any { Addon.ownsLink(it.uri) }
+    /** The services the queue's tracks need on the streamer that plays them ([Addon.service]), and the current track's. */
+    val queueServices: List<String> get() = queue.mapNotNull { Addon.service(it.uri) }.distinct()
+    val currentService: String? get() = queue.firstOrNull { it.id == currentId }?.let { Addon.service(it.uri) }
     /** The level (0-100) while the streamer's volume control is on; null when it is off: no slider then. */
     var volume by mutableStateOf<Int?>(null); private set
     private var volumeWant: Int? = null
@@ -252,7 +253,7 @@ class Music(private val remote: Remote, val streamer: String) {
     /** Moves the queue and the place in the current track to [to] (see [Move]). */
     fun moveTo(to: String, started: () -> Unit, failed: () -> Unit) {
         val oh = renderer ?: return failed()
-        Move.run(remote, oh, to, queueNeedsAddon, started) { problem = it; failed() }
+        Move.run(remote, oh, to, queueServices, started) { problem = it; failed() }
     }
 
     /** Replaces the queue with [tracks] and plays from [start]. Starts playing first,

@@ -9,9 +9,9 @@ import kotlinx.coroutines.withContext
 import java.net.URI
 
 /**
- * Moving what one streamer plays to another: its whole queue, in order, and the current
- * track from the same second. The receiver's queue is replaced; the donor keeps its own,
- * stopped. Not a synchronised copy: the two never play together on purpose.
+ * Moving what one streamer plays to another: its queue, in order, without the tracks the receiver
+ * can't play, and the current track from the same second. The receiver's queue is replaced; the
+ * donor keeps its own, whole and stopped. Not a synchronised copy: the two never play together on purpose.
  */
 object Move {
     /** Outlives the player screen, which closes as soon as the receiver is playing. */
@@ -48,19 +48,30 @@ object Move {
         return e.copy(res = e.res?.copy(url = link) ?: Res(link, "http-get:*:*:*", null, null, null, null))
     }
 
+    /**
+     * What of [queue] moves: all but the tracks [whyNot] gives a reason for (the receiver can't play them).
+     * Without the current track there is no move: then it throws with that reason.
+     */
+    internal fun playable(queue: List<QueueEntry>, currentId: Long, whyNot: (String) -> String?): List<QueueEntry> {
+        queue.firstOrNull { it.id == currentId }?.let { whyNot(it.uri) }?.let { throw IllegalStateException(it) }
+        return queue.filter { whyNot(it.uri) == null }
+    }
+
     /** Where playback resumes: the second read, plus the whole seconds that passed since (rounded). */
     fun resumeAt(seconds: Int, elapsedMs: Long): Int = seconds + ((elapsedMs + 500) / 1000).toInt()
 
     /**
      * Moves [from]'s queue and place to the streamer [to]. [started] runs on the main thread once [to]
-     * plays (the rest of the queue fills in after it, one insert per track); [failed] gets a short reason. [needsAddon]: the queue has an add-on's tracks.
+     * plays (the rest of the queue fills in after it, one insert per track); [failed] gets a short reason.
+     * [services]: what the queue's tracks need ([Addon.service]).
      */
-    fun run(remote: Remote, from: OpenHome, to: String, needsAddon: Boolean, started: () -> Unit, failed: (String) -> Unit) = scope.launch {
+    fun run(remote: Remote, from: OpenHome, to: String, services: Collection<String>, started: () -> Unit, failed: (String) -> Unit) = scope.launch {
         var stage = "Couldn't reach $to"
         try {
             // First, as it can take a while: the place in the track is read after it, and nothing has changed
             // if it says no. Asked twice, as a slow streamer can outlast one request's timeout.
-            if (needsAddon) Addon.refusal(remote, to)?.let { throw IllegalStateException(it) }
+            val reasons = HashMap<String, String?>()
+            for (s in services) reasons[s] = Addon.refusal(remote, to, s)
             stage = "Couldn't read the queue"
             val t0 = System.currentTimeMillis()
             val time = from.time()
@@ -68,7 +79,10 @@ object Move {
             val currentId = from.currentId()
             val ids = from.idArray().second
             val byId = ids.chunked(40).flatMap { from.readList(it) }.associateBy { it.id }
-            val list = ids.mapNotNull { byId[it] }.take(Music.MAX_INSERT)
+            val queue = ids.mapNotNull { byId[it] }
+            // Usually none: a service that came into the queue after it was last shown.
+            for (s in queue.mapNotNull { Addon.service(it.uri) }.distinct()) if (s !in reasons) reasons[s] = Addon.refusal(remote, to, s)
+            val list = playable(queue, currentId) { uri -> Addon.service(uri)?.let { reasons[it] }?.let { "$to: $it" } }.take(Music.MAX_INSERT)
             if (list.isEmpty()) throw IllegalStateException("Nothing to move")
             val at = list.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
 

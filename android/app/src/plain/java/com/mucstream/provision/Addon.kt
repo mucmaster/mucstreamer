@@ -24,12 +24,18 @@ internal object Addon {
     /** Its row on the status page. */
     @Composable fun StatusRow(r: Remote, name: String) {}
 
-    /** For moving a queue with the add-on's tracks. Asks the streamers [names] ahead of time whether they can play them. */
-    suspend fun check(r: Remote, names: List<String>) {}
+    // For moving a queue to another streamer. A service is the name of a music service that a streamer must be
+    // signed in to before it can play its tracks; each has its own answer.
 
-    /** Whether [name] can be chosen, from what [check] has heard so far. */
-    fun offered(name: String): Boolean = true
+    /** The service [uri] needs, or null if any streamer can play it. */
+    fun service(uri: String): String? = null
 
-    /** Why [name] can't play them, or null if it can. Throws when it can't be asked. */
-    suspend fun refusal(r: Remote, name: String): String? = null
+    /** Asks the streamers [names] ahead of time whether they can play the tracks of [services]. */
+    suspend fun check(r: Remote, names: List<String>, services: Collection<String>) {}
+
+    /** Why [name] can't play [service], from what [check] has heard so far; null if it can, or hasn't answered yet. */
+    fun whyNot(name: String, service: String): String? = null
+
+    /** The same, asking [name] if need be: null if it can. Throws when it can't be asked. */
+    suspend fun refusal(r: Remote, name: String, service: String): String? = null
 }
