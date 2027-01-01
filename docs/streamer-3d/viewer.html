@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUCstreamer 360°</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:transparent}
+#s{position:relative;width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+#s:active{cursor:grabbing}
+#s:focus-visible{box-shadow:inset 0 0 0 2px #9b988f}
+#s canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#ui{position:absolute;left:0;right:0;top:10px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#ui[hidden]{display:none}
+#ui button{font:14px system-ui,sans-serif;color:#d7d4cc;background:#1a1a1c;border:1px solid #3a3a3d;border-radius:6px;padding:6px 14px;cursor:pointer}
+#ui button[aria-pressed=true]{border-color:#c29a52;color:#fff}
+</style>
+</head>
+<body>
+<div id="s" tabindex="0" role="img"><canvas id="c" width="960" height="720"></canvas></div>
+<div id="ui" role="group" aria-label="Model shown">
+<button type="button" data-v="csharp">C♯ · Coax</button>
+<button type="button" data-v="cflat">C♭ · RCA</button>
+<button type="button" data-e="premium">Premium</button>
+<button type="button" data-e="stock">Stock</button>
+</div>
+<script>
+{
+// Pictures of the 3D model (assets/3d/case-3d.html) from all round, so the page needs no 3D engine: 36 WebP views, one
+// every 10 degrees, for each model and finish. The first view shows at once; then every fourth, every second and the
+// rest, and until they are all here a turn shows the nearest view that is. Another model or finish loads when chosen
+// and keeps the angle. Address options: ?v=csharp|cflat, &e=premium|stock, &ui=0 (hide the buttons; the page can still
+// click them), #still (no auto-spin).
+const N=36,V={csharp:'C-sharp, coaxial out',cflat:'C-flat, RCA out'},E={premium:'premium case',stock:'stock case'};
+const $=i=>document.getElementById(i),s=$('s'),c=$('c'),x=c.getContext('2d'),q=new URLSearchParams(location.search),set={};
+const B=[...document.querySelectorAll('#ui button')];
+let v=Object.hasOwn(V,q.get('v'))?q.get('v'):'csharp',e=Object.hasOwn(E,q.get('e'))?q.get('e'):'premium';
+let pos=0,drag=null,last=0,auto=!matchMedia('(prefers-reduced-motion: reduce)').matches&&location.hash!=='#still';
+$('ui').hidden=q.get('ui')==='0';
+const at=()=>((Math.round(pos)%N)+N)%N,key=()=>v+'-'+e;
+const draw=()=>{
+  const F=(set[key()]||{im:[]}).im,k=at();
+  for(let d=0;d<=N/2;d++)for(const f of[F[(k+d)%N],F[(k-d+N)%N]])if(f){x.clearRect(0,0,c.width,c.height);x.drawImage(f,0,0,c.width,c.height);return}
+};
+const load=async K=>{
+  if(set[K])return;
+  const S=set[K]={im:[],n:0},from=at(),seen=new Set();
+  for(const step of[N,4,2,1])await Promise.all([...Array(N).keys()].filter(j=>j%step===0&&!seen.has(j)).map(j=>new Promise(done=>{
+    seen.add(j);
+    const i=(from+j)%N,f=new Image();
+    f.onload=()=>{S.im[i]=f;S.n++;if(K===key())draw();done()};f.onerror=done;
+    f.src=K+'/f'+String(i).padStart(2,'0')+'.webp';
+  })));
+};
+const show=()=>{
+  s.setAttribute('aria-label','MUCstreamer '+V[v]+', '+E[e]+', 360 degree view. Drag or use the arrow keys to turn it.');
+  B.forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.v||b.dataset.e)===(b.dataset.v?v:e))));
+  load(key());draw();
+};
+B.forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v)v=b.dataset.v;else e=b.dataset.e;show()}));
+s.addEventListener('pointerdown',o=>{drag={x:o.clientX,p:pos};auto=false;s.setPointerCapture(o.pointerId)});
+s.addEventListener('pointermove',o=>{if(drag){pos=drag.p-(o.clientX-drag.x)/s.clientWidth*N*1.2;draw()}});
+s.addEventListener('pointerup',()=>drag=null);s.addEventListener('pointercancel',()=>drag=null);
+s.addEventListener('keydown',o=>{if(o.key==='ArrowLeft'||o.key==='ArrowRight'){o.preventDefault();auto=false;pos+=o.key==='ArrowRight'?-1:1;draw()}});
+show();
+const t=ts=>{const dt=Math.min(64,ts-(last||ts));last=ts;if(auto&&set[key()].n===N){const k=at();pos-=dt/1000*4;if(at()!==k)draw()}requestAnimationFrame(t)};requestAnimationFrame(t);
+}
+</script>
+</body>
+</html>

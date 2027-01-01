@@ -1,0 +1,13 @@
+[Unit]
+Description=MucStream Bluetooth Wi-Fi provisioning (runs only if Wi-Fi is down at boot)
+After=bluetooth.service NetworkManager.service
+Wants=bluetooth.service NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/lib/mucstream/mucstream_provision.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,640 @@
+openapi: 3.1.0
+info:
+  title: MUCstreamer control API
+  version: "1"
+  summary: Control a MUCstreamer over the local network.
+  description: |
+    Served by `mucstream-control` on every streamer, HTTPS on port 47120, found on the network by
+    mDNS (`_mucstream._tcp`). Every request except `POST /pair` needs mutual TLS with a client
+    certificate this streamer issued (see docs/developer-guide.md, "Pairing"). Trust the streamer by
+    its own CA (returned by `/pair`), not by its hostname.
+
+    Two kinds of client: a **phone** (the app) may use everything; an **assistant** (a voice
+    assistant or local AI, paired with a code from `sudo mucstream-pair --assistant`) may use only
+    the operations tagged `assistant`, and gets 403 for the rest.
+
+    All bodies are JSON. Errors are `{"error": "..."}` where the streamer has something to say.
+  license:
+    name: MIT
+servers:
+  - url: https://{streamer}:47120
+    variables:
+      streamer:
+        default: quintet.local
+        description: the streamer's name or address
+security:
+  - clientCertificate: []
+tags:
+  - name: assistant
+    description: allowed for assistants as well as phones
+  - name: player
+  - name: library
+  - name: pairing
+  - name: system
+paths:
+  /pair:
+    post:
+      tags: [pairing]
+      summary: Get a client certificate for a public key
+      security: []
+      description: |
+        Allowed with a one-time code (from a paired phone's `POST /pair/code` or
+        `sudo mucstream-pair [--assistant]` on the streamer), for a key approved during Bluetooth
+        setup, or within 3 minutes of power-on while no phone is paired. The code decides whether
+        the client becomes a phone or an assistant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [pubkey]
+              properties:
+                pubkey: {type: string, description: "base64 DER SubjectPublicKeyInfo of a P-256 key"}
+                name: {type: string, maxLength: 64, description: "how the client appears in the paired list"}
+                code: {type: string, pattern: "^[0-9]{6}$"}
+      responses:
+        "200":
+          description: Paired
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cert: {type: string, description: base64 DER client certificate}
+                  ca: {type: string, description: base64 DER of this streamer's CA; pin it}
+        "403": {$ref: "#/components/responses/Error"}
+  /pair/code:
+    post:
+      tags: [pairing]
+      summary: Make a one-time pairing code (5 minutes)
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                role: {type: string, enum: [phone, assistant], default: phone}
+      responses:
+        "200":
+          description: The code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: {type: string}
+                  expires: {type: integer, description: unix time}
+  /unpair:
+    post:
+      tags: [pairing, assistant]
+      summary: Forget the calling client
+      responses:
+        "200": {description: Done}
+  /phones:
+    get:
+      tags: [pairing]
+      summary: Paired phones and assistants, then signed-in browsers
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string}
+                    name: {type: string}
+                    kind: {type: string, enum: [phone, assistant, browser]}
+                    added: {type: integer}
+                    seen: {type: integer}
+                    you: {type: boolean}
+  /phones/remove:
+    post:
+      tags: [pairing]
+      summary: Remove a phone, assistant or browser
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}}}
+      responses:
+        "200": {description: Removed}
+        "404": {description: No such id}
+  /player:
+    get:
+      tags: [player, assistant]
+      summary: What is playing
+      responses:
+        "200": {$ref: "#/components/responses/Player"}
+        "503": {$ref: "#/components/responses/Error"}
+    post:
+      tags: [player, assistant]
+      summary: Play, pause, stop, next, previous or seek
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: {type: string, enum: [play, pause, stop, next, previous, seek]}
+                seconds: {type: integer, minimum: 0, description: for seek}
+      responses:
+        "200": {$ref: "#/components/responses/Player"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /player/play:
+    post:
+      tags: [player, assistant]
+      summary: Find music in the library and play it
+      description: |
+        Searches the streamer's index of its music libraries (the NAS). `auto` takes the best album, else artist, else track.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: {type: string}
+                kind: {type: string, enum: [auto, album, artist, track], default: auto}
+                mode:
+                  type: string
+                  enum: [replace, next, end]
+                  default: replace
+                  description: replace starts it now with a new queue; next plays it after the current track; end adds it at the end
+      responses:
+        "200":
+          description: Playing or queued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  matched: {$ref: "#/components/schemas/Track"}
+                  queued: {type: integer}
+                  player: {$ref: "#/components/schemas/Player"}
+        "404": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
+  /player/label:
+    get:
+      tags: [player]
+      summary: The figures on the record shown in place of a missing cover, laid out as its label's lines
+      description: Read about every two seconds while the record shows; the streamer stops reading them soon after the last call.
+      parameters:
+        - {name: idle, in: query, schema: {const: 1}, description: "In the colours of the purple label, for when there is nothing to play"}
+      responses:
+        "200": {description: "{lines, phrases, song}. Each line is a list of [text, colour or null, dot colour or null]; phrases are what the bits on the label spell; song (only with idle) is the {title, artist, album} to credit"}
+  /player/streamers:
+    get:
+      tags: [player, assistant]
+      summary: The other streamers' players on the network
+      responses:
+        "200":
+          description: The list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: {type: string}
+                    location: {type: string, description: UPnP description URL}
+  /player/move:
+    post:
+      tags: [player, assistant]
+      summary: Move the queue and place to another streamer
+      description: |
+        Answers once the other streamer plays; the rest of the queue fills in behind it. The
+        receiver's queue is replaced; this streamer keeps its own, stopped.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [to], properties: {to: {type: string}}}
+      responses:
+        "200":
+          description: Moved
+          content:
+            application/json:
+              schema: {type: object, properties: {to: {type: string}, tracks: {type: integer}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites:
+    get:
+      tags: [player]
+      summary: This streamer's favorite albums and tracks (shown as the Anthology), in order
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+  /favorites/add:
+    post:
+      tags: [player]
+      summary: Add an album or track, at the top of its kind
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entry]
+              properties:
+                entry: {type: object, description: the album or track as /search returns it}
+                udn: {type: string, description: its library; needed for an album}
+                tab: {type: string, description: the id of a tab to add it to, in place of the favorites}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites/move:
+    post:
+      tags: [player]
+      summary: Move a favorite to just above another of its kind, or to the end
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fav], properties: {fav: {type: string}, before: {type: [string, "null"]}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+  /favorites/remove:
+    post:
+      tags: [player]
+      summary: Take a favorite out
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fav], properties: {fav: {type: string}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+  /favorites/send:
+    post:
+      tags: [player]
+      summary: Move an entry to another list, or copy it there
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [fav], properties: {fav: {type: string}, tab: {type: string, description: "a tab's id; without it, the favorites"}, copy: {type: boolean}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites/tabs/add:
+    post:
+      tags: [player]
+      summary: Make a tab, a list with a name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, maxLength: 40}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /favorites/tabs/rename:
+    post:
+      tags: [player]
+      summary: Rename a tab
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [tab, name], properties: {tab: {type: string}, name: {type: string, maxLength: 40}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "400": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /favorites/tabs/remove:
+    post:
+      tags: [player]
+      summary: Delete a tab and its list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [tab], properties: {tab: {type: string}}}
+      responses:
+        "200": {$ref: "#/components/responses/Favorites"}
+        "404": {$ref: "#/components/responses/Error"}
+  /music:
+    get:
+      tags: [library, assistant]
+      summary: This streamer's player and the media servers it knows
+      parameters:
+        - {name: fresh, in: query, schema: {type: integer, enum: [1]}}
+      responses:
+        "200":
+          description: Player and libraries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  renderer: {type: [object, "null"]}
+                  libraries:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: {type: string}
+                        location: {type: string}
+                        udn: {type: string}
+                        local: {type: boolean, description: "true for a media server on the streamer itself (not indexed)"}
+  /search:
+    get:
+      tags: [library, assistant]
+      summary: Instant search in a library's index
+      parameters:
+        - {name: udn, in: query, required: true, schema: {type: string}}
+        - {name: q, in: query, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: Hits
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ready: {type: boolean}
+                  albums: {type: array, items: {type: object}}
+                  artists: {type: array, items: {type: object}}
+                  tracks: {type: array, items: {type: object}}
+        "404": {description: That library isn't indexed}
+  /library:
+    get:
+      tags: [library, assistant]
+      summary: A library's whole lists (albums, artists)
+      parameters:
+        - {name: udn, in: query, required: true, schema: {type: string}}
+        - {name: list, in: query, schema: {type: string, enum: [albums, artists]}}
+        - {name: v, in: query, schema: {type: string}, description: the version you have}
+      responses:
+        "200": {description: The summary, or the list (or unchanged true)}
+        "404": {description: Not indexed, or no such list}
+  /output:
+    get:
+      tags: [assistant]
+      summary: The format the sound card is being sent now ({} when idle); while paused, also for how many seconds
+      responses:
+        "200":
+          description: Format
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Output"}
+  /status:
+    get:
+      tags: [system, assistant]
+      summary: Name, network, uptime, temperature, undervoltage, disk, services, version
+      description: "`signin` (browsers waiting for a PIN) and `reset` (a factory reset asked for in the web settings, with its PIN) are always empty for an assistant. `identify`: when Identify ends (Unix time), 0 if it is off."
+      responses:
+        "200": {description: Status}
+  /volume:
+    get:
+      tags: [player]
+      summary: The optional volume control (off by default)
+      responses:
+        "200": {$ref: "#/components/responses/Volume"}
+    post:
+      tags: [player]
+      summary: Turn the volume control on or off, or set the level
+      description: |
+        Off, mpd has no volume stage and nothing scales the samples. Switching restarts mpd; turning it
+        off means full level, so music playing below 100 is paused first.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                enabled: {type: boolean}
+                level: {type: integer, minimum: 0, maximum: 100, description: "only while the control is on"}
+      responses:
+        "200": {$ref: "#/components/responses/Volume"}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /updates:
+    get:
+      tags: [system, assistant]
+      summary: Software update status and settings
+      responses:
+        "200": {description: Status}
+    post:
+      tags: [system]
+      summary: Change update settings
+      responses:
+        "200": {description: Status}
+  /updates/run:
+    post:
+      tags: [system]
+      summary: Update now
+      responses:
+        "202": {description: Started}
+  /net:
+    get:
+      tags: [system]
+      summary: 1-second network samples while sampling is on
+      parameters:
+        - {name: after, in: query, schema: {type: integer}}
+      responses:
+        "200": {description: Samples}
+  /net/start:
+    post: {tags: [system], summary: Start network sampling, responses: {"200": {description: Started}}}
+  /net/stop:
+    post: {tags: [system], summary: Stop network sampling, responses: {"200": {description: Stopped}}}
+  /wifi:
+    get: {tags: [system], summary: Visible Wi-Fi networks, responses: {"200": {description: The list}}}
+    post:
+      tags: [system]
+      summary: Switch Wi-Fi network
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [ssid, password], properties: {ssid: {type: string}, password: {type: string}}}
+      responses:
+        "202": {description: Switching}
+  /service/restart:
+    post:
+      tags: [system]
+      summary: Restart mpd or upmpdcli
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, enum: [mpd, upmpdcli]}}}
+      responses:
+        "200": {description: Restarted}
+  /shutdown:
+    post: {tags: [system], summary: Power off, responses: {"200": {description: Shutting down}}}
+  /reboot:
+    post: {tags: [system], summary: Restart, responses: {"200": {description: Restarting}}}
+  /identify:
+    post:
+      tags: [system]
+      summary: Blink the green light and show the name on an HDMI screen, so the person can find this streamer
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {seconds: {type: integer, minimum: 0, maximum: 120, default: 30, description: "0 stops it"}}}
+      responses:
+        "200": {description: "{until}: when it stops (Unix time; 0 if stopped)"}
+  /name:
+    post:
+      tags: [system]
+      summary: Rename the streamer (hostname, player name, .local name)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, pattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"}}}
+      responses:
+        "200": {description: "{name}: the new name"}
+        "400": {$ref: "#/components/responses/Error"}
+  /libraries:
+    get:
+      tags: [system]
+      summary: Media servers the streamer knows; "added" ones were added by address
+      responses:
+        "200": {description: "{libraries: [{name, location, udn, local, added, offline?}]}"}
+  /libraries/add:
+    post:
+      tags: [system]
+      summary: Add a media server by host name, address or description URL
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [host], properties: {host: {type: string}}}
+      responses:
+        "200": {description: "{name, location}"}
+        "400": {$ref: "#/components/responses/Error"}
+  /libraries/remove:
+    post:
+      tags: [system]
+      summary: Remove a media server that was added by address
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [location], properties: {location: {type: string}}}
+      responses:
+        "200": {description: Removed}
+        "400": {$ref: "#/components/responses/Error"}
+  /factory-reset:
+    post:
+      tags: [system]
+      summary: >-
+        Factory reset: forget every pairing, sign-in, Wi-Fi network, setting and SSH key, take the name
+        "mucstreamer" and restart, waiting for Bluetooth setup. The software stays.
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string, description: "This streamer's current name, typed by the person"}}}
+      responses:
+        "202": {description: Started}
+        "400": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /factory-reset/deny:
+    post: {tags: [system], summary: "End a factory reset asked for in the web settings (its PIN is in /status reset)", responses: {"200": {description: Ended}}}
+components:
+  securitySchemes:
+    clientCertificate:
+      type: mutualTLS
+      description: A client certificate issued by this streamer's CA through /pair.
+  responses:
+    Error:
+      description: Refused
+      content:
+        application/json:
+          schema: {type: object, properties: {error: {type: string}}}
+    Volume:
+      description: The volume control
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              enabled: {type: boolean}
+              level: {type: [integer, "null"], description: "0-100; null while it is off or mpd isn't answering"}
+    Player:
+      description: The player
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Player"}
+    Favorites:
+      description: The whole list
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              added: {type: string, description: "/favorites/add: the id it has in the list; /favorites/tabs/add: the tab's"}
+              favorites:
+                type: array
+                items: {$ref: "#/components/schemas/Favorite"}
+              tabs:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id: {type: string}
+                    name: {type: string}
+                    items: {type: array, items: {$ref: "#/components/schemas/Favorite"}}
+              played:
+                type: array
+                description: "Played Today: the tracks played since 3:30 in the morning (streamer time), the latest first; filled in by the streamer"
+                items:
+                  allOf:
+                    - {$ref: "#/components/schemas/Favorite"}
+                    - {type: object, properties: {saved: {type: boolean, description: whether it is in the favorites or a tab too}}}
+  schemas:
+    Favorite:
+      type: object
+      description: An album or track, with the fields of a /search entry
+      properties:
+        fav: {type: string, description: its id in the list}
+        kind: {type: string, enum: [album, track]}
+        source: {type: string, enum: [library, dropbox]}
+        udn: {type: string, description: "the library it is in, empty for Dropbox"}
+        available: {type: boolean, description: false while its library is off the network or no longer has it}
+        id: {type: string}
+        title: {type: string}
+        artist: {type: string}
+        album: {type: string}
+        art: {type: string}
+    Track:
+      type: object
+      properties:
+        title: {type: string}
+        artist: {type: string}
+        album: {type: string}
+        art: {type: string}
+        track: {type: integer}
+        duration: {type: string}
+        sampleRate: {type: integer}
+        bitsPerSample: {type: integer}
+        kind: {type: string, enum: [album, artist, track], description: in /player/play's matched only}
+    Output:
+      type: object
+      properties:
+        rate: {type: integer}
+        bits: {type: integer}
+        format: {type: string}
+        owner: {type: string, description: the process holding the sound card}
+    Player:
+      type: object
+      properties:
+        name: {type: string}
+        state: {type: string, enum: [Playing, Paused, Stopped, Buffering]}
+        source: {type: string, enum: [playlist, other], description: "other: another app is playing"}
+        track: {oneOf: [{$ref: "#/components/schemas/Track"}, {type: "null"}]}
+        seconds: {type: integer}
+        duration: {type: integer}
+        queue: {type: integer}
+        output: {$ref: "#/components/schemas/Output"}

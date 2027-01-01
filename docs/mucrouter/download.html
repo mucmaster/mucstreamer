@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download MUCrouter &middot; MUC</title>
+<meta name="description" content="Downloads for MUCrouter: the router software, build instructions and source code.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MUC">
+<meta property="og:title" content="Download MUCrouter &middot; MUC">
+<meta property="og:description" content="Downloads for MUCrouter: the router software, build instructions and source code.">
+<meta property="og:url" content="https://mucbits.ca/mucrouter/download.html">
+<meta property="og:image" content="https://mucbits.ca/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MUC. out of the void, a signal.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="../index.html"><img src="../assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="../index.html">Home</a><a href="../us.html">Us</a><a href="../mucstreamer/index.html">MUCstreamer</a><a href="../router.html" aria-current="true">MUCrouter</a><a href="download.html" aria-current="page">Download</a><a href="../join.html">Join</a></div>
+</nav>
+
+<nav class="sub" aria-label="MUCrouter"><a href="../router.html">Overview</a><a href="download.html" aria-current="page">Download</a><a href="../router-manual/manual/index.html">User's manual</a><a href="report.html">Report</a></nav>
+
+<main>
+
+<section class="product first">
+  <p class="eyebrow">Download</p>
+  <h2>Everything you need to build your own.</h2>
+  <p class="note">Provided as-is, without warranty. Build at your own risk.</p>
+  <nav class="products-switch" aria-label="Choose a product">
+    <a class="cta" href="../mucstreamer/download.html">MUCstreamer</a>
+    <a class="cta" href="download.html" aria-current="page">MUCrouter</a>
+  </nav>
+  <!-- Temporary, until MUCrouter is published: delete this notice then, the one on router-manual/manual/install.html, put back the source links below and "MUCrouter source" (https://github.com/mucmaster/mucrouter) in the footers of the three MUCrouter pages, delete "Code: still not published" and "Build plans still not published" on router.html, and add "Installing MUCrouter" (../router-manual/manual/install.html) under Manual -->
+  <p class="notice"><strong>Not online yet.</strong> MUCrouter's packages and source code are still to come. Don't run the script yet: it would find nothing to install.</p>
+  <!-- Stays after the notice above goes, until a Raspberry Pi 5 has been set up with it -->
+  <p class="note caution">An early version. Its setup has been tested on a simulated machine, not yet on a Raspberry Pi.</p>
+  <div class="refs">
+    <div class="ref"><h3>Router software</h3><a href="https://apt.mucbits.ca/mucrouter/" rel="noopener">Debian packages (apt)</a></div>
+<!-- For when the repository is public:
+    <div class="ref"><h3>Source code</h3><a href="https://github.com/mucmaster/mucrouter" rel="noopener">MUCrouter on GitHub</a><a href="https://github.com/mucmaster/mucrouter/releases/latest" rel="noopener">Latest release</a><a href="https://apt.mucbits.ca/mucrouter/#source" rel="noopener">Source packages (to build)</a><a href="https://github.com/mucmaster/mucrouter/archive/refs/heads/main.zip" rel="noopener">Download as .zip (for reading)</a><span class="soon">GPL 2.0 or later (<a href="https://github.com/mucmaster/mucrouter/blob/main/LICENSE" rel="noopener">LICENSE</a>).</span></div>
+    and under Router software: <a href="https://github.com/mucmaster/mucrouter#build-dependencies" rel="noopener">Build it yourself</a> -->
+    <div class="ref"><h3>Source code</h3><span class="soon">Still to come, under the GPL 2.0 or later.</span></div>
+    <div class="ref"><h3>Manual</h3><a href="../router-manual/manual/index.html">MUCrouter user's manual</a></div>
+  </div>
+  <div class="install">
+    <h3>New Pi</h3>
+    <ol class="steps">
+      <li>Flash Raspberry Pi OS Lite (64-bit) with <a href="https://www.raspberrypi.com/software/" rel="noopener">Raspberry Pi Imager</a> for a Pi 4 or 5, SSH on. Leave Wi-Fi out</li>
+      <li>Run a cable from the Pi's built-in port to your present router, and keep that router running. Don't connect the Pi's second port (a USB Ethernet adapter, for example) to your present network: MUCrouter hands out addresses there</li>
+      <li>Install all the software with our script:<br><code>curl -fsSLO https://mucbits.ca/<wbr>mucrouter/<wbr>install.sh</code><br><code>sudo sh install.sh</code></li>
+    </ol>
+    <p><a href="install.sh">The script</a> checks the Pi and the package keys, brings Raspberry Pi OS up to date and installs MUCrouter. Then it asks again before it takes over the network and reboots, which ends your SSH connection. After the reboot, open the setup page straight away: the first visitor sets the admin password.</p>
+    <p>On your present network, the Pi probably has a new address after that reboot. Look for its hostname in your present router's list of connected devices and open https:// and that address (<a href="../router-manual/manual/install.html#new-address">other ways to find it</a>). Or run a cable from a computer straight to the Pi's second port and open https://172.16.10.1/</p>
+    <p>Use a freshly written card: MUCrouter takes over the whole Pi.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <img class="signal" src="../assets/signal.webp" alt="">
+  <p>&copy; 2026 MUC &middot; <a href="../privacy.html">Privacy</a> &middot; <a href="report.html">Report a problem</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+</body>
+</html>

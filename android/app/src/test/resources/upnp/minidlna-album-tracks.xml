@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1"><Result>&lt;DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" xmlns:dlna="urn:schemas-dlna-org:metadata-1-0/"&gt;
+&lt;item id="1$7$299$0" parentID="1$7$299" restricted="1" refID="64$2$58$6"&gt;&lt;dc:title&gt;Example Track&lt;/dc:title&gt;&lt;upnp:class&gt;object.item.audioItem.musicTrack&lt;/upnp:class&gt;&lt;dc:creator&gt;Example Artist&lt;/dc:creator&gt;&lt;dc:date&gt;2000-01-01&lt;/dc:date&gt;&lt;upnp:artist&gt;Example Artist&lt;/upnp:artist&gt;&lt;upnp:album&gt;Example Album&lt;/upnp:album&gt;&lt;upnp:genre&gt;Pop&lt;/upnp:genre&gt;&lt;res size="3055827" duration="0:03:10.989" bitrate="128000" sampleFrequency="44100" nrAudioChannels="2" protocolInfo="http-get:*:audio/mpeg:DLNA.ORG_PN=MP3;DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"&gt;http://192.0.2.61:8200/MediaItems/10950.mp3&lt;/res&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</Result>
+<NumberReturned>1</NumberReturned>
+<TotalMatches>1</TotalMatches>
+<UpdateID>0</UpdateID></u:BrowseResponse></s:Body></s:Envelope>

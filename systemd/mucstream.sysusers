@@ -1,0 +1,7 @@
+# MUCstreamer system users.
+u mucstream-web - "MucStream web settings" /nonexistent
+u mucstream-display - "MucStream HDMI screen" /nonexistent
+# The screen draws through /dev/dri (group video for the display, render for the GPU) and reads
+# the firmware's power state through /dev/vcio (video).
+m mucstream-display video
+m mucstream-display render

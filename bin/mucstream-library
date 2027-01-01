@@ -1,0 +1,7 @@
+#!/bin/sh
+# Media servers the streamer lists in the app, for servers it can't discover
+# (for example a NAS on another network).
+#   mucstream-library                    list them (configured and discovered)
+#   mucstream-library add HOST[:PORT]|URL
+#   mucstream-library remove NAME|URL
+exec /usr/bin/python3 /usr/lib/mucstream/mucstream_control.py library "$@"

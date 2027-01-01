@@ -1,0 +1,2 @@
+# MUCstreamer state: CA, paired phones, web server keys.
+d /var/lib/mucstream 0755 root root -

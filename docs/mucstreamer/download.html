@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download MUCstreamer &middot; MUC</title>
+<meta name="description" content="Downloads for MUCstreamer: the MUCstreamer Android app, build instructions and source code.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MUC">
+<meta property="og:title" content="Download MUCstreamer &middot; MUC">
+<meta property="og:description" content="Downloads for MUCstreamer: the MUCstreamer Android app, build instructions and source code.">
+<meta property="og:url" content="https://mucbits.ca/mucstreamer/download.html">
+<meta property="og:image" content="https://mucbits.ca/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MUC. out of the void, a signal.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="../index.html"><img src="../assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="../index.html">Home</a><a href="../us.html">Us</a><a href="index.html" aria-current="true">MUCstreamer</a><a href="../router.html">MUCrouter</a><a href="download.html" aria-current="page">Download</a><a href="../join.html">Join</a></div>
+</nav>
+
+<nav class="sub" aria-label="MUCstreamer"><a href="index.html">Overview</a><a href="control.html">Control</a><a href="download.html" aria-current="page">Download</a><a href="guide.html">User guide</a><a href="report.html">Report</a></nav>
+
+<main>
+
+<section class="product first">
+  <p class="eyebrow">Download</p>
+  <h2>Everything you need to build your own.</h2>
+  <p class="note">Provided as-is, without warranty. Build at your own risk.</p>
+  <nav class="products-switch" aria-label="Choose a product">
+    <a class="cta" href="download.html" aria-current="page">MUCstreamer</a>
+    <a class="cta" href="../mucrouter/download.html">MUCrouter</a>
+  </nav>
+  <div class="refs">
+    <div class="ref"><h3>Conductor, the Android app</h3><a href="https://apt.mucbits.ca/app/mucstreamer/" rel="noopener">Download the APK</a><img class="qr" src="../assets/apk-qr.svg" width="132" height="132" alt="QR code: the APK download link, for a phone camera"><a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md#android-app" rel="noopener">Build it yourself</a><span class="soon">Android 16 or later.</span></div>
+    <div class="ref"><h3>Streamer software</h3><a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md#apt-repositories-on-the-pi-once" rel="noopener">Debian packages (apt)</a><a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">Build it yourself</a></div>
+    <div class="ref"><h3>Source code</h3><a href="https://github.com/mucmaster/mucstreamer" rel="noopener">MUCstreamer on GitHub</a><a href="https://github.com/mucmaster/mucstreamer/releases/latest" rel="noopener">Source tarball (to build, latest release)</a><a href="https://github.com/mucmaster/mucstreamer/archive/refs/heads/main.zip" rel="noopener">Download as .zip (for reading)</a><span class="soon">MIT licence (<a href="https://github.com/mucmaster/mucstreamer/blob/main/LICENSE" rel="noopener">LICENSE</a>); fonts under the SIL Open Font License 1.1.</span></div>
+  </div>
+  <div class="install">
+    <h3>New Pi</h3>
+    <ol class="steps">
+      <li>Flash Raspberry Pi OS Lite with <a href="https://www.raspberrypi.com/software/" rel="noopener">Raspberry Pi Imager</a>, SSH on: 64-bit, or 32-bit on a Pi 2. Set your Wi-Fi there too, unless the Pi is on Ethernet (a Pi 2 always is)</li>
+      <li>Install all the software with our script:<br><code>curl -fsSL https://mucbits.ca/<wbr>mucstreamer/<wbr>install.sh | sudo sh</code></li>
+    </ol>
+    <p><a href="install.sh">The script</a> checks the package keys, brings Raspberry Pi OS up to date, installs MUCstreamer and reboots once. Allow about 15 minutes before the streamer is back. While it installs, the Pi's red and green lights take turns; red flashing fast means it stopped.</p>
+    <p class="or"><a href="prepare.html">Or prepare an SD card that installs itself</a></p>
+    <p>No Android phone? Prepare the SD card with "First-pairing mode: Browser" and your Wi-Fi: without the app, Imager or the SD card page is the only way to give the streamer Wi-Fi.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <img class="signal" src="../assets/signal.webp" alt="">
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="../privacy.html">Privacy</a> &middot; <a href="report.html">Report a problem</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+</body>
+</html>

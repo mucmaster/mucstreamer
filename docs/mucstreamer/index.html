@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MUCstreamer &middot; MUC</title>
+<meta name="description" content="The MUCstreamer: a network music streamer in two versions, C-sharp (Coax) and C-flat (RCA).">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MUC">
+<meta property="og:title" content="MUCstreamer &middot; MUC">
+<meta property="og:description" content="The MUCstreamer: a network music streamer in two versions, C-sharp (Coax) and C-flat (RCA).">
+<meta property="og:url" content="https://mucbits.ca/mucstreamer/index.html">
+<meta property="og:image" content="https://mucbits.ca/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MUC. out of the void, a signal.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="../index.html"><img src="../assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="../index.html">Home</a><a href="../us.html">Us</a><a href="index.html" aria-current="page">MUCstreamer</a><a href="../router.html">MUCrouter</a><a href="download.html">Download</a><a href="../join.html">Join</a></div>
+</nav>
+
+<nav class="sub" aria-label="MUCstreamer"><a href="index.html" aria-current="page">Overview</a><a href="control.html">Control</a><a href="download.html">Download</a><a href="guide.html">User guide</a><a href="report.html">Report</a></nav>
+
+<main>
+
+<section class="product first" id="streamer">
+  <p class="eyebrow">MUCstreamer</p>
+  <h2>Open your ears to hear the wonder of the universe.</h2>
+  <p class="note">MUC builds these for itself and shares how. Nothing is for sale.</p>
+  <div class="viewer3d">
+    <iframe id="case3d" src="../streamer-3d/viewer.html?v=csharp&amp;e=premium&amp;ui=0" title="MUCstreamer in 3D. Drag to turn it." allowfullscreen></iframe>
+  </div>
+  <p class="turn">Drag to turn</p>
+  <div class="viewer-switch" role="group" aria-label="Model shown">
+    <button type="button" data-v="csharp" aria-pressed="true"><span class="model">C&#9839;</span> &middot; Coax</button>
+    <button type="button" data-v="cflat" aria-pressed="false"><span class="model">C&#9837;</span> &middot; RCA</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" data-e="premium" aria-pressed="true">Premium</button>
+    <button type="button" data-e="stock" aria-pressed="false">Stock</button>
+  </div>
+  <noscript><img class="hero-shot" src="../assets/coax.webp" alt="MUCstreamer in its black steel case"></noscript>
+  <div class="variants">
+    <article>
+      <img class="mark" src="../assets/logo-c-sharp.webp" alt="MUC C-sharp logo">
+      <h3><span class="model">C&#9839;</span> &middot; Coax</h3>
+      <p>Coaxial S/PDIF digital out. Between the notes, you can hear a whisper from outer space.</p>
+    </article>
+    <article>
+      <img class="mark" src="../assets/logo-c-flat.webp" alt="MUC C-flat logo">
+      <h3><span class="model">C&#9837;</span> &middot; RCA</h3>
+      <p>Analog out on a pair of RCA jacks. You can even hear the space in the studio.</p>
+    </article>
+  </div>
+  <div class="tempo">
+    <p class="eyebrow">Choose your tempo</p>
+    <p class="note">Same sound. Pick your tempo.</p>
+    <div class="tempos">
+      <div><strong>Adagio</strong><span>Raspberry Pi 2</span></div>
+      <div><strong>Andante</strong><span>Raspberry Pi 3</span></div>
+      <div><strong>Allegro</strong><span>Raspberry Pi 4</span></div>
+      <div><strong>Presto</strong><span>Raspberry Pi 5</span></div>
+    </div>
+    <div class="ears">
+      <p>You don't need the fastest Raspberry Pi. The Pi 2 in Adagio rivals many a top-of-the-line streamer.</p>
+      <p>Not too tight. Not too loose&hellip; In tune.</p>
+      <p class="cursed">But if you are cursed with Golden Ears, consider the other models.</p>
+      <p class="sub">If you can hear the difference in speaker cables, step up to Allegro.</p>
+      <p class="sub">If the power cable makes an audible difference to you, you may find that Presto offers that <i lang="fr">je&nbsp;ne&nbsp;sais&nbsp;quoi</i> that you can feel as much as you can hear.</p>
+    </div>
+    <p class="note after">Adagio is Ethernet only, and just as easy to set up: Conductor finds it on your network.</p>
+  </div>
+  <div class="conductor">
+    <a class="shot" href="control.html#app" tabindex="-1" aria-hidden="true"><img src="../assets/app/08-now.webp" alt="" loading="lazy"></a>
+    <div>
+      <p class="eyebrow">Download your Conductor</p>
+      <p class="lead">Play your music.<br>Show its stream.<br>Watch MUCstreamer work.</p>
+      <a class="cta" href="control.html#app">Conductor for Android</a>
+      <p class="note">No Android phone? <a href="control.html#browser">Conduct from a browser</a>.</p>
+    </div>
+  </div>
+  <ul class="specs">
+    <li>Music streaming from local storage (NAS) and Dropbox</li>
+    <li>No harmful sonic manipulation: the music goes straight to the output</li>
+    <li>Connects to your network by wire or Wi-Fi (Adagio: Ethernet only)</li>
+  </ul>
+  <div class="refs">
+    <div class="ref"><h3>Hardware</h3><a href="https://www.raspberrypi.com/products/raspberry-pi-2-model-b/" rel="noopener">Raspberry Pi 2 Model B (Adagio)</a><a href="https://www.raspberrypi.com/products/raspberry-pi-3-model-b-plus/" rel="noopener">Raspberry Pi 3 Model B+ (Andante)</a><a href="https://www.raspberrypi.com/products/raspberry-pi-4-model-b/" rel="noopener">Raspberry Pi 4 Model B (Allegro)</a><a href="https://www.raspberrypi.com/products/raspberry-pi-5/" rel="noopener">Raspberry Pi 5 (Presto)</a><a href="https://www.hifiberry.com/docs/data-sheets/datasheet-digi2-pro/" rel="noopener">HiFiBerry Digi2 Pro (C&#9839;)</a><a href="https://www.hifiberry.com/docs/data-sheets/datasheet-dac2-pro/" rel="noopener">HiFiBerry DAC2 Pro (C&#9837;)</a><span class="soon">Power supply, microSD card and cables: your choice.</span></div>
+    <div class="ref"><h3>Case</h3><span class="soon">Design and 3D-print your own. Ours is above. For a ready-made case that takes the HiFiBerry board, start with</span><a href="https://www.hifiberry.com/shop/cases/steelcase-pi5/" rel="noopener">HiFiBerry steel case for Pi 5 (Presto)</a><a href="https://www.hifiberry.com/shop/cases/universalcase-pi4/" rel="noopener">HiFiBerry Universal steel case Pi4 (Allegro)</a><span class="soon">Adagio and Andante: print your own.</span></div>
+    <div class="ref"><h3>Software</h3><a href="download.html">Downloads</a><a href="guide.html">User guide</a><a href="https://github.com/mucmaster/mucstreamer" rel="noopener">MUCstreamer on GitHub</a><a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">Build it yourself</a></div>
+  </div>
+  <p class="next"><a href="../router.html">Then shut the gates on the earthly invaders.<span>MUCrouter</span></a></p>
+</section>
+
+</main>
+
+<footer>
+  <img class="signal" src="../assets/signal.webp" alt="">
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="../privacy.html">Privacy</a> &middot; <a href="report.html">Report a problem</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+<script>
+(function () {
+  // Switch inside the loaded viewer (same origin) so nothing reloads;
+  // fall back to a reload if the viewer can't be reached.
+  var v = 'csharp', e = 'premium', f = document.getElementById('case3d');
+  function inside(key, val) {
+    try {
+      var btn = f.contentDocument && f.contentDocument.querySelector('button[data-' + key + '="' + val + '"]');
+      if (btn) { btn.click(); return true; }
+    } catch (err) {}
+    return false;
+  }
+  document.querySelectorAll('.viewer-switch button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var key = b.dataset.v ? 'v' : 'e';
+      if (key === 'v') v = b.dataset.v; else e = b.dataset.e;
+      if (!inside(key, b.dataset[key])) f.src = '../streamer-3d/viewer.html?v=' + v + '&e=' + e + '&ui=0';
+      document.querySelectorAll('.viewer-switch button[data-' + key + ']').forEach(function (o) { o.setAttribute('aria-pressed', o === b); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

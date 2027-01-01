@@ -1,0 +1,199 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 MUC -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installing MUCrouter · MUCrouter User Manual</title>
+<link rel="icon" href="../favicon.png" type="image/png">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="index.html"><img src="../logo.webp" alt="MUCrouter"><span>User Manual</span></a>
+  <a class="open" href="../../router.html">← MUCrouter on mucbits.ca</a>
+</header>
+<div class="layout">
+<nav aria-label="Contents">
+<p class="toc-head">Start here</p><ul>
+<li><a href="index.html">Welcome</a></li>
+<li><a href="install.html" aria-current="page">Installing MUCrouter</a></li>
+<li><a href="start.html">Getting started</a></li>
+<li><a href="changes.html">Making changes safely</a></li>
+</ul>
+<p class="toc-head">Pages</p><ul>
+<li><a href="dashboard.html">Dashboard</a></li>
+<li><a href="config.html">Config</a></li>
+</ul>
+<p class="toc-head">Settings</p><ul>
+<li><a href="addressing.html">Addressing</a></li>
+<li><a href="wifi.html">WiFi</a></li>
+<li><a href="dns.html">DNS</a></li>
+<li><a href="firewall.html">Firewall</a></li>
+<li><a href="discovery.html">Discovery</a></li>
+<li><a href="vpn.html">VPN</a></li>
+<li><a href="system.html">System</a></li>
+<li><a href="alerts.html">Alerts</a></li>
+</ul>
+<p class="toc-head">Status</p><ul>
+<li><a href="clients.html">Clients</a></li>
+<li><a href="interfaces.html">Interfaces</a></li>
+<li><a href="wan.html">WAN</a></li>
+<li><a href="usage.html">Usage</a></li>
+<li><a href="drops.html">Drops</a></li>
+<li><a href="diagnostics.html">Diagnostics</a></li>
+</ul>
+<p class="toc-head">Help</p><ul>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+<li><a href="glossary.html">Glossary</a></li>
+</ul>
+</nav>
+<main>
+<p class="crumbs"><a href="index.html">Manual</a> › Start here › Installing MUCrouter</p>
+<h1 id="top">Installing MUCrouter</h1>
+<!-- Temporary, on mucbits.ca only: delete it when MUCrouter's packages are published (with the notice on mucrouter/download.html) -->
+<aside class="warn"><span class="label">Not published yet</span> MUCrouter's packages aren't online yet, so the script finds nothing to install. Wait until this note is gone.</aside>
+<p>This turns a Raspberry Pi with a freshly written card or SSD into a MUCrouter. A script does most of it; the same
+steps <a href="#by-hand">by hand</a> are further down. You do this once per router.</p>
+
+<h2 id="need">What you need</h2>
+<ul>
+  <li>A <strong>Raspberry Pi 4 or 5</strong>, its power supply, and an SD card or SSD. MUCrouter takes the Pi over
+    completely, so don't use one that has another job.</li>
+  <li>A <strong>second wired port</strong> for your home network, such as a USB Ethernet adapter. The built-in port becomes
+    the internet side. For Wi-Fi, see <a href="wifi.html#adapter">Choosing a Wi-Fi adapter</a>.</li>
+  <li>Your <strong>present router</strong>, still running. Set the Pi up behind it, on a cable, and swap the two when the
+    new one works. If something goes wrong, your household stays online.</li>
+  <li>A keyboard and screen for the Pi within reach, or a second card, in case it can't be reached afterwards.</li>
+</ul>
+
+<h2 id="card">1. Write the card</h2>
+<ol>
+  <li>In <strong>Raspberry Pi Imager</strong> choose your Pi, then <span class="ui">Raspberry Pi OS (other) → Raspberry
+    Pi OS Lite (64-bit)</span>. It must be the version based on Debian 13 (trixie), without the desktop.</li>
+  <li>In its settings, choose a hostname (for example <code>mucrouter</code>), a user name and a good password, and turn on
+    SSH. If you have an SSH key, add it there. Leave Wi-Fi out.</li>
+  <li>Plug the Pi's <strong>built-in</strong> Ethernet port into your present router, start it, and log in from your
+    computer: <code>ssh you@mucrouter</code>, or use the address your present router shows for it.</li>
+</ol>
+
+<h2 id="script">2. Run the script</h2>
+<p>On the Pi, download it, look at it, and only then run it:</p>
+<pre><code>curl -fsSLO https://mucbits.ca/mucrouter/install.sh
+sha256sum install.sh
+less install.sh
+sudo sh install.sh</code></pre>
+<p>Compare the checksum from the second line with the one on MUCrouter's release page on GitHub. The two places are kept
+apart, so a script changed in only one of them shows. The script holds the checksum of MUC's signing keys, and the
+system then checks the signature on every package it downloads.</p>
+<p>The script:</p>
+<ol>
+  <li>checks that this is a Pi 4 or 5 with a fresh Raspberry Pi OS Lite, and stops if it isn't
+    (<code>sh install.sh --check</code> does only this);</li>
+  <li>says what it will do and asks. Only the word <code>yes</code> goes on;</li>
+  <li>updates the system and installs MUCrouter. The network stays as it is;</li>
+  <li>checks that you can still reach the Pi afterwards, shows the addresses to use, and asks again;</li>
+  <li>turns the Pi into a router and reboots it. Your SSH connection ends here, and the Pi probably comes back at a
+    <a href="#new-address">new address</a>.</li>
+</ol>
+<p>If it stops half way, run it again: it carries on. It never touches a Pi that is already a MUCrouter.</p>
+
+<h2 id="first-visit">3. Choose the admin password</h2>
+<p>Do this straight away, because <strong>the first visitor sets the password</strong>. After the reboot, open the setup
+page:</p>
+<ul>
+  <li>from your present network: <code>https://</code> and the Pi's address <strong>after the reboot</strong>;</li>
+  <li>from a computer plugged into the Pi's other wired port: <code>https://172.16.10.1/</code>. This one is always the
+    same.</li>
+</ul>
+<h3 id="new-address">The Pi probably has a new address</h3>
+<aside class="warn"><span class="label">Expect it</span> On your present network, the address you wrote down before the
+reboot probably doesn't work any more. Nothing is broken: as a router the Pi identifies itself differently, so your present
+router may take it for a new device and give it another address.</aside>
+<p>To find the new one, do one of these:</p>
+<ul>
+  <li><strong>In your present router</strong>, open its list of connected devices (often called clients or DHCP leases) and
+    look for the hostname you chose for the Pi. If it is there twice, the older entry is the address from before the
+    reboot.</li>
+  <li><strong>On the Pi's own keyboard and screen</strong>, log in and type this. The address is the part before the
+    <code>/</code>:
+<pre><code>ip -4 -br addr show eth0</code></pre></li>
+</ul>
+<p>The address can change again when you write the card again or connect the Pi to another router.</p>
+<p>Expect a <a href="start.html#certificate">certificate warning</a> the first time. Then
+<a href="config.html#import">import a config file</a> or set up your networks on the pages, and
+<a href="config.html#leaving-setup">apply</a>. When everything works, put the Pi in your old router's place.</p>
+
+<h2 id="status">Is everything done?</h2>
+<p>This shows each setup step as done, missing or optional, and what to do about it. It changes nothing:</p>
+<pre><code>sudo mucrouter-setup status</code></pre>
+
+<h2 id="extras">Optional: harder to break into</h2>
+<h3 id="ssh-keys">SSH with a key only</h3>
+<p>With this on, a guessed or stolen password no longer opens SSH. You need an SSH key on the Pi first: from your
+computer, <code>ssh-copy-id you@mucrouter</code>. Then, on the Pi:</p>
+<ol>
+  <li><code>sudo mucrouter-setup ssh on</code>, and leave that window open.</li>
+  <li>In a <strong>new</strong> window on your computer, log in again with your key.</li>
+  <li>There, <code>sudo mucrouter-setup ssh confirm</code>.</li>
+</ol>
+<aside class="router"><picture class="router-icon"><source srcset="../router.svg" media="(prefers-color-scheme: dark)"><img src="../router-light.svg" alt=""></picture><div>Without step 3 the router takes the change back after 5 minutes, or when it restarts.
+It refuses to start if you have no key, and to confirm if nobody has logged in with it.</div></aside>
+<p>Only the account you used can log in by SSH after that. The keyboard and screen on the Pi still take the password. To go
+back: <code>sudo mucrouter-setup ssh off</code>.</p>
+<h3 id="noexec">No programs from temporary folders</h3>
+<p>Everybody may write to the temporary folders, which makes them a favourite place to start unwanted programs.
+<code>sudo mucrouter-setup noexec on</code> forbids starting any from <code>/tmp</code>, <code>/dev/shm</code> and
+<code>/var/tmp</code>, also after a reboot; <code>off</code> allows it again. MUCrouter itself doesn't need them.</p>
+
+<h2 id="by-hand">The same by hand</h2>
+<p>After <a href="#card">writing the card</a>, on the Pi:</p>
+<ol>
+  <li><strong>Check the system.</strong> The first line must say <code>trixie</code>, the second <code>arm64</code>, the
+    third <code>stage2</code> (that is Lite):
+<pre><code>grep VERSION_CODENAME /etc/os-release
+dpkg --print-architecture
+grep -o 'stage[0-9]' /etc/rpi-issue</code></pre></li>
+  <li><strong>Get MUC's signing keys</strong> and check them. The last line must end in <code>OK</code>; if it doesn't,
+    stop:
+<pre><code>curl -fsSLO https://apt.mucbits.ca/muc-archive-keyring.pgp
+echo "ea72aa513cb81cfa1bed933e88f27c6a5c0072bbf1957177e2f5800ea57c9888  muc-archive-keyring.pgp" | sha256sum -c</code></pre></li>
+  <li><strong>Add MUC's package repository:</strong>
+<pre><code>sudo install -m 0644 muc-archive-keyring.pgp /usr/share/keyrings/
+sudo tee /etc/apt/sources.list.d/muc.sources &lt;&lt;'END'
+Types: deb
+URIs: https://apt.mucbits.ca/
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/muc-archive-keyring.pgp
+END</code></pre></li>
+  <li><strong>Update the system and install.</strong> The network stays as it is:
+<pre><code>sudo apt update
+sudo apt full-upgrade
+sudo apt install mucrouter muc-archive-keyring</code></pre></li>
+  <li><strong>Check that you can reach the Pi afterwards</strong>, and read what it says. The address on your present network
+    <a href="#new-address">probably changes</a> in the next step:
+<pre><code>sudo mucrouter-setup ready</code></pre></li>
+  <li><strong>Turn it into a router.</strong> It reboots, and your connection ends:
+<pre><code>sudo mucrouterctl factory-reset --yes</code></pre></li>
+</ol>
+<p>Then go on with <a href="#first-visit">the admin password</a>.</p>
+
+<h2 id="trouble">If it goes wrong</h2>
+<table>
+  <tr><th>What you see</th><th>What to do</th></tr>
+  <tr><td>"Not ready to become a router"</td><td>The network wasn't changed. The message says what to connect; then run the
+    script again.</td></tr>
+  <tr><td>"the signing keys … are not the expected ones"</td><td>Download the script again, since the keys may have been
+    renewed. If it still says so, don't install.</td></tr>
+  <tr><td>The Pi can't be found after the reboot</td><td>It probably has a new address:
+    <a href="#new-address">how to find it</a>. Or plug a computer into the Pi's other wired port and open <code>https://172.16.10.1/</code>.</td></tr>
+  <tr><td>Nothing helps</td><td>Write the card again. Nothing on your present network was changed.</td></tr>
+</table>
+<footer class="pn"><a href="index.html">← Welcome</a><a href="start.html">Getting started →</a></footer>
+<p class="legal"><a href="../../privacy.html">Privacy</a> &middot; Raspberry Pi, HiFiBerry, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+</main>
+</div>
+</body>
+</html>

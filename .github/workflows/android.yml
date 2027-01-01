@@ -1,0 +1,30 @@
+name: Check Android app
+
+# Runs only when started by hand (Actions > Check Android app > Run workflow, or the API): a compile and
+# unit-test check, for example after changing app code. It never runs on commits, signs nothing, keeps
+# no APK and publishes nothing. The APK on each release is built locally by MUCbuilder with the MUC key and
+# no Dropbox key (mucbuild-apk-local --no-dropbox; BUILDING.md, "Published APK"). The version still comes from the release tags.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0   # the version needs the release tags and history (git describe)
+      - run: git fetch --force --tags origin
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # No signing key: release builds fall back to a throwaway debug key (build.gradle.kts).
+      - run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease

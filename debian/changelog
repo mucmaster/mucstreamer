@@ -1,0 +1,41 @@
+mucstreamer (1.38.0-1) trixie; urgency=medium
+
+  * This changelog starts here: entries for earlier releases are not kept.
+  * HDMI: a track with no cover now shows a 45 rpm record in the cover's
+    place, its label (our own) printed with the streamer's live figures,
+    instead of the detailed screen.
+  * HDMI: paused for a minute, any track shows the record too (its cover
+    comes back when it plays on); the detailed screen is now for stopped.
+    Paused, the progress line has no times at its ends. The label's figures
+    keep their green, yellow, amber or red hint, its wave moves as the
+    logo's does, with more room under MUCstreamer; Friends and "busy" are
+    gone from it.
+  * HDMI playing screen: each track's art starts at the left edge, all of it
+    showing, then drifts right and wraps as before (it started mid-screen),
+    about twice as fast: 5 pixels a second. Paused, it drifts on.
+  * HDMI playing screen: the art's copy starts coming in on the left when the
+    art is a sixth off the right edge (it was half).
+  * HDMI: titles in Hebrew (right to left), Greek, Cyrillic, Vietnamese and
+    Central European letters show, instead of a box for each letter.
+  * Web player and app: a track with no cover, and any track paused for a
+    minute, shows the same record as the HDMI screen, its label printed with the live
+    figures in their colours; the cover comes back when the track plays on.
+  * Nothing to play: the web player and the app show the record with a purple
+    label, MUCstreamer in red and the rest gold, credited as "The Pathway to
+    Joy", MUCstreamer · Between Songs. The title, artist and
+    album can be changed on the web Device page, under Bit Mantras, and are
+    kept in /etc/mucstream/song. HDMI keeps the detailed screen; idle = record
+    in /etc/mucstream/display.conf shows the purple record there too.
+  * Web player and app: with nothing in the queue, play opens the library
+    (Music on the web page).
+  * App: the playing track's small wave is gone from the Queue, Library,
+    Anthology and Dropbox lists; its row is like the others, its title gold.
+  * App: while music plays, the mark in the player's corner streams bits into
+    its wave, as the record's label does (only the wave rippled, barely).
+    The wave is simpler at that size, and stands still when the music stops.
+  * App: going back from an album to a long list (NAS, Anthology,
+    Dropbox) shows it where it was left, not at its top.
+  * The record's label also names the Pi (Raspberry Pi 5), in place of the
+    uptime, and the detailed screen does beside the sound card.
+
+ -- MUCstreamer <mucdev@proton.me>  Fri, 01 Jan 2027 12:00:00 +0000

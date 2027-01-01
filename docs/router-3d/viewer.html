@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MUCrouter 360°</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:transparent}
+#s{position:relative;width:100%;height:100%;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;outline:none}
+#s:active{cursor:grabbing}
+#s:focus-visible{box-shadow:inset 0 0 0 2px #9b988f}
+#s img,#s canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#h{position:absolute;left:0;right:0;bottom:10px;text-align:center;color:#9b988f;font:14px system-ui,sans-serif;pointer-events:none;transition:opacity .6s}
+#ui{position:absolute;left:0;right:0;top:10px;display:flex;justify-content:center;gap:8px}
+#ui[hidden]{display:none}
+#ui button{font:14px system-ui,sans-serif;color:#d7d4cc;background:#1a1a1c;border:1px solid #3a3a3d;border-radius:6px;padding:6px 14px;cursor:pointer}
+#ui button[aria-pressed=true]{border-color:#c29a52;color:#fff}
+</style>
+</head>
+<body>
+<div id="s" tabindex="0" role="img">
+<img id="p" alt="" draggable="false">
+<canvas id="c" width="960" height="720"></canvas>
+<div id="h">Drag to turn</div>
+</div>
+<div id="ui" role="group" aria-label="Model shown">
+<button type="button" data-v="keep">Keep</button>
+<button type="button" data-v="citadel">Citadel</button>
+</div>
+<script>
+{
+// One turntable for both models: 48 WebP frames each, with alpha (the page shows through). The same frame number is
+// the same angle in both, so switching keeps the angle. Address options: ?v=keep|citadel (first model, default keep),
+// &ui=0 (hide the buttons and the hint; the page can still click button[data-v]), #still (no auto-spin).
+const N=48,START=42,M={keep:'Keep',citadel:'Citadel'},$=i=>document.getElementById(i);
+const s=$('s'),c=$('c'),x=c.getContext('2d'),h=$('h'),P=$('p'),ui=$('ui'),q=new URLSearchParams(location.search);
+const B=[...ui.querySelectorAll('button[data-v]')],set={};
+let cur=Object.hasOwn(M,q.get('v'))?q.get('v'):'keep',pos=START,drag=null,last=0;
+let auto=!matchMedia('(prefers-reduced-motion: reduce)').matches&&location.hash!=='#still';
+ui.hidden=h.hidden=q.get('ui')==='0';
+const ok=f=>f&&f.complete&&f.naturalWidth;
+const at=()=>((Math.round(pos)%N)+N)%N;
+// Draw the wanted angle, or the nearest one that has loaded; the poster shows until there is any.
+const draw=()=>{
+  const F=set[cur].im,k=at();let f=null;
+  for(let d=0;d<=N/2&&!f;d++)f=[F[(k+d)%N],F[(k-d+N)%N]].find(ok);
+  x.clearRect(0,0,c.width,c.height);
+  if(f)x.drawImage(f,0,0,c.width,c.height);
+  P.style.visibility=f?'hidden':'visible';
+};
+const load=v=>{
+  if(set[v])return;
+  const S=set[v]={im:[],n:0};let left=N;
+  const done=()=>{if(!--left){const o=Object.keys(M).find(m=>!set[m]);if(o)setTimeout(load,300,o)}};
+  // the opening frame first, then the rest
+  for(let j=0;j<N;j++){
+    const i=(START+j)%N,f=new Image();f.decoding='async';
+    f.onload=()=>{S.n++;if(v===cur&&!auto)draw();else if(v===cur&&S.n===1)draw();done()};f.onerror=done;
+    f.src=v+'/frames/f'+String(i).padStart(3,'0')+'.webp';S.im[i]=f;
+  }
+};
+const show=v=>{
+  cur=v;load(v);
+  P.src=v+'/poster.jpg';
+  s.setAttribute('aria-label','MUCrouter '+M[v]+', 360 degree view. Drag or use the arrow keys to turn it.');
+  B.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)));
+  draw();
+};
+B.forEach(b=>b.addEventListener('click',()=>{if(b.dataset.v!==cur)show(b.dataset.v)}));
+s.addEventListener('pointerdown',e=>{drag={x:e.clientX,p:pos};auto=false;h.style.opacity=0;s.setPointerCapture(e.pointerId)});
+s.addEventListener('pointermove',e=>{if(drag){pos=drag.p-(e.clientX-drag.x)/s.clientWidth*N*1.2;draw()}});
+s.addEventListener('pointerup',()=>drag=null);s.addEventListener('pointercancel',()=>drag=null);
+s.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();auto=false;pos+=e.key==='ArrowRight'?-1:1;draw()}});
+show(cur);
+const t=ts=>{const dt=Math.min(64,ts-(last||ts));last=ts;if(auto&&set[cur].n===N){pos+=dt/1000*6;draw()}requestAnimationFrame(t)};requestAnimationFrame(t);
+}
+</script>
+</body>
+</html>

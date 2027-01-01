@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>User guide &middot; MUC</title>
+<meta name="description" content="The user guide for Conductor, the MUCstreamer app: set up a streamer, pair a phone, play music, web settings and sound.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MUC">
+<meta property="og:title" content="User guide &middot; MUC">
+<meta property="og:description" content="The user guide for Conductor, the MUCstreamer app: set up a streamer, pair a phone, play music, web settings and sound.">
+<meta property="og:url" content="https://mucbits.ca/mucstreamer/guide.html">
+<meta property="og:image" content="https://mucbits.ca/assets/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MUC. out of the void, a signal.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E0E0F">
+<link rel="icon" href="../assets/favicon.png" type="image/png">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+
+<nav class="top">
+  <a class="brand" href="../index.html"><img src="../assets/logo-lettering.webp" alt="MUC home"></a>
+  <div class="links"><a href="../index.html">Home</a><a href="../us.html">Us</a><a href="index.html" aria-current="true">MUCstreamer</a><a href="../router.html">MUCrouter</a><a href="download.html">Download</a><a href="../join.html">Join</a></div>
+</nav>
+
+<nav class="sub" aria-label="MUCstreamer"><a href="index.html">Overview</a><a href="control.html">Control</a><a href="download.html">Download</a><a href="guide.html" aria-current="page">User guide</a><a href="report.html">Report</a></nav>
+
+<main class="manual">
+
+<header>
+  <p class="eyebrow">User guide</p>
+  <h2 class="tagline">Music for your eyes.</h2>
+</header>
+
+<nav class="contents" aria-label="Contents">
+  <ul>
+    <li><a href="#installing-the-app">Installing the app</a></li>
+    <li><a href="#start-screen">Start screen</a></li>
+    <li><a href="#set-up-a-streamer">Set up a streamer</a></li>
+    <li><a href="#pair-a-phone">Pair a phone</a></li>
+    <li><a href="#status-page">Status page</a></li>
+    <li><a href="#factory-reset">Factory reset</a></li>
+    <li><a href="#player">Player</a>
+      <ul>
+      <li><a href="#now">Now</a></li>
+      <li><a href="#library">Library</a></li>
+      <li><a href="#anthology">Anthology</a></li>
+      <li><a href="#played-today">Played Today</a></li>
+      <li><a href="#spotify">Spotify</a></li>
+      <li><a href="#dropbox">Dropbox</a></li>
+      <li><a href="#queue">Queue</a></li>
+      </ul>
+    </li>
+    <li><a href="#web-settings">Web settings</a></li>
+    <li><a href="#sound">Sound</a>
+      <ul>
+      <li><a href="#volume-control">Volume control</a></li>
+      </ul>
+    </li>
+  </ul>
+</nav>
+
+<section class="guide">
+<p>For Conductor, the Android app (Android 16 and later) as on <code>main</code> in December 2026. How the streamer works inside is in
+the <a href="https://github.com/mucmaster/mucstreamer/blob/main/README.md" rel="noopener">README</a>; building and installing are in <a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md" rel="noopener">BUILDING.md</a>.</p>
+<h3 id="installing-the-app">Installing the app</h3>
+<p>The app is installed from its APK file. It is not available on Google Play. From 2027, Android may need the "advanced
+flow" or adb (<code>adb install mucstreamer-X.Y.Z.apk</code>) to install apps from unverified developers, as Google's
+developer verification rolls out beyond the first countries
+(<a href="https://developer.android.com/blog/posts/android-developer-verification-building-a-safer-ecosystem-together" rel="noopener">Android developer verification</a>).</p>
+<p>Download the APK from the <a href="download.html">Download page</a>, or build it yourself (<a href="https://github.com/mucmaster/mucstreamer/blob/main/BUILDING.md#android-app" rel="noopener">BUILDING.md</a>). Android updates an app only with an APK signed by the same key, so stay with one source. To switch, uninstall first. That deletes the app's pairings, saved Wi-Fi passwords and Dropbox sign-in, so pair the phone with each streamer again. For Dropbox, build with your Dropbox app key, or add your Dropbox key again.</p>
+<h3 id="start-screen">Start screen</h3>
+<ul>
+<li><strong>MY STREAMERS</strong>: streamers set up or paired from this phone. Each shows its streamer's note:
+  C♯ for S/PDIF out, C♭ for analog out, red when the streamer is online, grey when not; on the right is the Wi-Fi network it is on.</li>
+<li>Tap an online streamer to open its player. An unpaired one opens its status page, to pair.</li>
+<li>Tap an offline one to offer its network to the phone (Android's Wi-Fi panel opens).</li>
+<li>Long-press to <strong>FORGET</strong>: the streamer drops this phone's key, and the phone deletes its copy.</li>
+<li><strong>STREAMERS NEARBY</strong>: streamers not in My streamers. <strong>Bluetooth</strong> means it is waiting for Wi-Fi
+  setup; <strong>Wi-Fi</strong> means it is on your network and can be paired.</li>
+<li><strong>Search</strong> looks for streamers in Bluetooth setup. The first time, Android asks for Nearby devices.</li>
+</ul>
+<h3 id="set-up-a-streamer">Set up a streamer</h3>
+<p>A streamer waits in Bluetooth setup at power-on when none of its saved networks works: a new one, or one
+that was factory reset (then it is called <strong>mucstreamer</strong>). Keep the phone
+within a few metres of it.</p>
+<p>An Adagio (Raspberry Pi 2) is Ethernet only, and just as easy: connect the cable, power it on, and tap it under
+<strong>STREAMERS NEARBY</strong>, where it shows as <strong>Wi-Fi</strong> because it is on your network. Then <a href="#pair-a-phone">pair it</a>.</p>
+<ol>
+<li><strong>Power the streamer on</strong> and wait about a minute.</li>
+<li><strong>Open the app and tap Search.</strong> The first time, Android asks for Nearby devices: allow it.</li>
+<li><strong>Tap New streamer</strong> under STREAMERS NEARBY (marked Bluetooth). Every streamer in Bluetooth setup is
+listed as New streamer until the phone links to it; then its name shows (<strong>mucstreamer</strong> after a factory
+reset).</li>
+<li><strong>Check it is the right one: tap IDENTIFY.</strong> That streamer's green light blinks fast for 30 seconds,
+and a screen on its HDMI port shows its name. <strong>STOP</strong> ends it sooner. Useful when two new streamers
+are both called mucstreamer.</li>
+<li><strong>Name it.</strong> <strong>NAME</strong> starts as its current name. Type a new one if you like (lower-case letters,
+digits and hyphens, such as <code>lounge</code> or <code>pi-5</code>); a name already in My streamers is refused. It becomes
+the streamer's name on the network (<code>lounge.local</code>) and in every app.</li>
+<li><strong>Pick the NETWORK</strong> (WPA/WPA2 personal only; hidden and open networks aren't listed) and type the
+<strong>PASSWORD</strong>. The setup PIN is read from the streamer and filled in; a <strong>SETUP PIN</strong> field appears only
+if the app couldn't read it (then: <code>journalctl -u mucstream-provision -b | grep PIN</code> on the streamer).</li>
+<li><strong>Tap Connect streamer.</strong> The streamer takes the name, joins the network, and pairs this phone. If
+the name can't be used, the app says so and nothing else changes: pick another.</li>
+<li><strong>Join <em>network</em> on this phone</strong> if the phone is on another network; <strong>Done</strong> to finish. The streamer
+is now in MY STREAMERS.</li>
+</ol>
+<p>The <strong>SETUP TOUR</strong> on the start screen plays these steps.</p>
+<h3 id="pair-a-phone">Pair a phone</h3>
+<p>Every phone needs pairing before it can control a streamer. Pairing gives the phone its own key; the
+streamer accepts only phones it has paired.</p>
+<ul>
+<li><strong>At Wi-Fi setup</strong> (<a href="#set-up-a-streamer">Set up a streamer</a>): automatic.</li>
+<li><strong>With a code</strong>: on a phone already paired, open the streamer's status page and tap <strong>ADD</strong> next to
+  PHONES. The code works once, for 5 minutes. On the new phone, open the streamer, tap <strong>Use a code
+  instead</strong>, type it and tap <strong>Pair</strong>. <code>sudo mucstream-pair</code> on the streamer prints a code too.</li>
+<li><strong>With no phone paired at all</strong>: unplug the streamer, plug it back in, and tap <strong>Pair</strong> within 3
+  minutes of it coming online. Once any phone is paired or browser signed in, this stays shut.</li>
+<li><strong>On a browser-first streamer</strong>: always with a code, from <strong>Access</strong> in the web settings.</li>
+</ul>
+<p>A phone unused for 60 days is dropped. Reinstalling the app means pairing again.</p>
+<h3 id="status-page">Status page</h3>
+<p>Open it with the streamer button at the top right of the player.</p>
+<ul>
+<li><strong>Power button</strong> (top right): shuts the streamer down, after a confirm. <strong>Restart <em>name</em></strong> and
+  <strong>Shutdown <em>name</em></strong> are at the bottom.</li>
+<li><strong>IDENTIFY</strong> (next to the name): the streamer's green light blinks fast for 30 seconds and an HDMI
+  screen shows its name. <strong>STOP</strong> ends it.</li>
+<li><strong>RENAME</strong>: a new name (letters, digits, hyphens). The streamer renews its certificates for the new
+  name; this phone follows it. Other phones find it under the new name in STREAMERS NEARBY.</li>
+<li><strong>Online / Offline</strong>, the network, its addresses, <strong>Temperature</strong>, <strong>Power</strong> (OK or Undervoltage),
+  <strong>Disk free</strong>.</li>
+<li><strong>Software</strong>: the streamer's version. Shown as a warning, with the app's version, when the streamer is
+  older than the app; update the streamer.</li>
+<li><strong>MUSIC QUALITY › SHOW</strong>: the streamer measures only while this is shown.</li>
+<li><strong>Music</strong>: green when playback has kept time for the last minute, yellow after a recent hiccup, red
+    while it stalls. With it, the format being played and what the stream needs against what the link can
+    carry (e.g. <code>24/96 · 4.6 of ~36 Mb/s</code>).</li>
+<li><strong>Headroom</strong>: what the link can carry over what the stream needs, now and as a bar per second for the
+    last 5 minutes (taller is more room; green, yellow when the link is tight, red when playback stalled).</li>
+<li><strong>Details</strong>: traffic per connection, drops, and for Wi-Fi the signal and disconnects over the last 5
+    minutes.</li>
+<li><strong>SERVICES</strong>: mpd and upmpdcli, with <strong>RESTART</strong> for each. A red dot is a service that isn't running.</li>
+<li><strong>WI-FI › CHANGE</strong>: move the streamer to another network. It leaves this one, so the phone must be able
+  to reach it on the new one.</li>
+<li><strong>LIBRARIES</strong>: media servers (a NAS) added by address. Servers on the streamer's own network are found
+  by themselves and need nothing here. <strong>ADD</strong> takes a host name, address or URL; <strong>REMOVE</strong> drops one.</li>
+<li><strong>PHONES</strong>: phones paired with this streamer. <strong>ADD</strong> makes a pairing code; <strong>REMOVE</strong> unpairs one.</li>
+<li><strong>FACTORY RESET</strong> (bottom, red): see <a href="#factory-reset">Factory reset</a>.</li>
+</ul>
+<h3 id="factory-reset">Factory reset</h3>
+<p>Makes the streamer as it was on its first start, so it can be set up again, by you or by someone else,
+as a new streamer.</p>
+<ol>
+<li>Open the streamer's status page on a paired phone and tap <strong>FACTORY RESET</strong>.</li>
+<li>Read what it clears and keeps, type the streamer's name, and tap <strong>Reset *name</em></strong>.</li>
+</ol>
+<p>It clears: every phone and browser and their keys, Wi-Fi, libraries added by address,
+settings (name, display, update choices), the update backup, and SSH: new host keys, the
+streamer login's authorized keys removed and its own key pair reissued. The name goes back to
+<strong>mucstreamer</strong>, with new certificates. It keeps the installed software, the Wi-Fi country, the time zone, the
+sound card setting and Ethernet.</p>
+<p>The streamer restarts into Bluetooth setup (<a href="#set-up-a-streamer">Set up a streamer</a>). On Ethernet it is back on the network at once: open
+<strong>mucstreamer</strong> under STREAMERS NEARBY and tap <strong>Pair</strong> within 3 minutes of it starting (no code is
+needed while no phone is paired), then <strong>RENAME</strong> it. This phone forgets it: its pairing and the lists saved
+from it. Other phones keep it under its old name, offline; long-press it there to <strong>FORGET</strong>.</p>
+<p>SSH after a factory reset (only if you use SSH):</p>
+<ol>
+<li>Sign in to the web settings and add your public key again under <strong>Access › SSH</strong>: the reset removed it.</li>
+<li>On your computer, <code>ssh</code> now warns "REMOTE HOST IDENTIFICATION HAS CHANGED", because the streamer has
+new host keys. That is expected. Remove the old entry: <code>ssh-keygen -R name.local</code> (with the name you
+use, also its address if you connect by address).</li>
+<li><code>ssh login@name.local</code> again and answer <strong>yes</strong> to the new fingerprint.</li>
+</ol>
+<p>From the web settings: <strong>System › Factory reset</strong>. The app shows a PIN on the streamer's page; type it in
+the browser within 2 minutes. <strong>DENY</strong> in the app ends the request. On the streamer itself:
+<code>sudo mucstream-reset --factory</code>.</p>
+
+<h3 id="player">Player</h3>
+<p>Three tabs: <strong>NOW</strong>, <strong>LIBRARY</strong>, <strong>QUEUE</strong>. The queue lives on the streamer, so music keeps playing when
+the phone sleeps or leaves. The amplifier sets the level, unless you turn on the streamer's <a href="#volume-control">volume control</a>.</p>
+<h4 id="now">Now</h4>
+<p>Art, title, artist and album, then the format the sound card is actually being sent (e.g. <code>FLAC 96/24</code>;
+MP3 and other lossy files show their bit rate). Drag the bar to seek. Previous, play/pause, next. The heart saves
+the track to your <a href="#anthology">Anthology</a>.</p>
+<h4 id="library">Library</h4>
+<p><strong>Anthology</strong>, then the media servers the streamer can see (your NAS), then <strong>Dropbox</strong>, and last <strong>Played Today</strong>.</p>
+<ul>
+<li>Hold <strong>LIBRARY</strong> at the top to come back to this first page from anywhere. A tap returns to where you left it.</li>
+<li>Tap a folder to open it, a track to play it and the tracks after it.</li>
+<li>An album has <strong>PLAY</strong>, <strong>NEXT</strong> (after the current track) and <strong>QUEUE</strong> (at the end).</li>
+<li>Long-press a track or folder for <strong>Play</strong>, <strong>Play next</strong>, <strong>Add to queue</strong>; a track or album also has <strong>Add to Anthology</strong>.</li>
+<li>Search: type in the box at the top. Results are grouped as ALBUMS, ARTISTS, TRACKS.</li>
+</ul>
+<p>A NAS on another network doesn't answer discovery; add it once in the web settings (<strong>Library › Add</strong>)
+or with <code>sudo mucstream-library add &lt;address&gt;</code> on the streamer.</p>
+<h4 id="anthology">Anthology</h4>
+<p><strong>Library › Anthology</strong>. Your own collection, chosen by you: each streamer keeps one list of albums and one of tracks, from the NAS
+and Dropbox alike. Every phone and browser signed in to that streamer sees and edits the same lists.</p>
+<ul>
+<li>Add: tap the heart on Now (the track that is playing) or beside an album's buttons, or long-press a
+track or album › <strong>Add to Anthology</strong>. The heart fills; tap it again to take it out. New ones go to the top.</li>
+<li><strong>ALBUMS</strong> and <strong>TRACKS</strong> at the top choose which list shows; the phone remembers the last one.</li>
+<li>Your own tabs: tap <strong>+</strong> beside them and type a name, such as Mood music or Save for later. A tab holds albums and
+tracks together, and shows in the app and the browser alike. Slide the names sideways when they don't all fit.</li>
+<li>Once you have tabs of your own, the heart asks where to save: <strong>Anthology</strong> or any of them, with a filled heart beside
+those it is already in. In a long-press menu this is <strong>Save to…</strong>. Something can be in several.</li>
+<li>Move to another tab: hold a row until it lights up, then drag. The other tabs appear along the edge of the
+screen; let go there and it goes to the lit one. Let go anywhere else and nothing changes. To copy instead, tap the
+row twice and hold the second time, then drag. The panel says <strong>MOVE TO</strong> or <strong>COPY TO</strong>.</li>
+<li>To rename or delete a tab, open it, then <strong>EDIT › RENAME</strong> or <strong>DELETE</strong>. Deleting takes its list with it, not the music.</li>
+<li>Tap an album to open it, a track to play the tracks of that tab from there on.</li>
+<li>Change the order: tap <strong>EDIT</strong>, then drag a row by the handle on its left, or hold a finger on the row until it lights up and
+drag. The others make way; let go to drop it there. Hold it at the
+top or bottom edge to scroll a long list.</li>
+<li>Take out: tap <strong>EDIT</strong>, then <strong>×</strong>; or hold it, let go, and choose <strong>Remove from Anthology</strong> (with your own tabs:
+<strong>Save to…</strong> and the list it is in). The music itself is not touched.</li>
+<li><strong>DONE</strong> when finished. Each change is saved on the streamer as you make it.</li>
+<li>Grey: it can't play now. Its library is off the network or no longer has it, or it is in a Dropbox this
+phone isn't signed in to. A Dropbox album or track here keeps only the file's name and place, never a link or the
+sign-in; its name shows to everyone who uses that streamer.</li>
+<li>Up to 500 albums and 500 tracks in each list, and 20 tabs of your own. A factory reset deletes them.</li>
+</ul>
+<h4 id="played-today">Played Today</h4>
+<p><strong>Library › Played Today</strong>. Every track that has played on the streamer today, even for a moment, whoever started it. The
+latest is on top; one that plays again moves up. It empties itself at 3:30 in the morning, in the streamer's time zone.</p>
+<ul>
+<li>Tap a track to play the list from there on.</li>
+<li>Keep one: hold it until it lights up, then drag it to <strong>Anthology</strong> or one of your own tabs. It leaves Played Today; to copy it
+instead, tap it twice and hold the second time, then drag. Or hold it, let go, and choose <strong>Add to Anthology</strong>
+(with your own tabs: <strong>Save to…</strong>), which copies it.</li>
+<li>Nothing can be put into Played Today: only playing does that.</li>
+<li>It holds the latest 500 tracks. Everyone who uses the streamer sees it.</li>
+</ul>
+<h4 id="spotify">Spotify</h4>
+<p>Not supported. The streamer used an unofficial Spotify Connect player (librespot), which Spotify no
+longer gives audio (<a href="https://github.com/librespot-org/librespot/issues/1649" rel="noopener">librespot #1649</a>), so it
+was removed, with the app's Spotify tab.</p>
+<h4 id="dropbox">Dropbox</h4>
+<p>In an app with no Dropbox key of its own (the published APK has none), <strong>Dropbox</strong> is grey and asks for one: type or
+paste it and tap <strong>ADD</strong>. <strong>GET A KEY</strong> opens the <a href="https://chat.whatsapp.com/EmsiLjoN2JT2gDr2GzawxW" rel="noopener">MUC WhatsApp group</a>;
+ask there. The key stays in the app through updates, but not after an uninstall or on a new phone. To change
+it, long-press Dropbox › <strong>Remove Dropbox key</strong> and add the new one; you sign in to Dropbox again. Library ›
+<strong>Dropbox › SIGN IN</strong> (with <strong>PRIVACY POLICY</strong> below it) opens Dropbox's sign-in page; tap Allow. Each phone signs in to its own
+Dropbox, and the streamer never gets the sign-in.</p>
+<ul>
+<li>Folders, then files the streamer can play (FLAC, WAV, AIFF, M4A, MP3, Ogg, DSF/DFF). Names are file
+  names; <code>cover.jpg</code> or <code>folder.jpg</code> is a folder's picture.</li>
+<li>Tap a track to play it and the rest of its folder. Folders with tracks have PLAY, NEXT, QUEUE;
+  long-press a folder to play everything under it. Search finds files by name.</li>
+<li>Dropbox tracks are queued as links that last four hours. While the player is open, the app renews them.
+  With the phone away, a Dropbox track that starts more than about four hours after it was queued or last
+  renewed won't play.</li>
+<li>Long-press the Dropbox row to sign out, or (for a key you added) to <strong>Remove Dropbox key</strong>.</li>
+<li>"This Dropbox key no longer works. Ask for a new one." means the Dropbox app behind the key is gone;
+  remove the key and add a new one.</li>
+</ul>
+<h4 id="queue">Queue</h4>
+<p>Tap a track to jump to it; long-press to <strong>Remove</strong>. <strong>CLEAR</strong> empties the queue.</p>
+<h3 id="web-settings">Web settings</h3>
+<p>Manage the streamer from a browser at <code>https://&lt;streamer&gt;.local</code>.</p>
+<p><strong>Sign in a browser (the usual way):</strong></p>
+<ol>
+<li>Open <code>https://&lt;streamer&gt;.local</code>. The browser warns that the connection isn't private, because the
+   streamer makes its own certificate; continue to the site. (To stop the warning, download <strong>Root
+   certificate</strong> from the sign-in page and trust it for websites.)</li>
+<li>Click <strong>Request access</strong>.</li>
+<li>Open the streamer in the app, or the web settings in a browser that is already signed in. A <strong>Browser
+   sign-in</strong> box shows a 6-digit PIN, the browser's name and its address. No phone at hand:
+   <code>sudo mucstream-pair --browser</code> on the streamer prints the PIN.</li>
+<li>Type the PIN in the browser within 2 minutes and click <strong>Sign in</strong>.</li>
+</ol>
+<p><strong>The first browser on a browser-first streamer</strong> (see <a href="control.html#browser">Browser first-pairing mode</a>): unplug the streamer, plug
+it back in, wait about a minute (a guess; a Pi 5 is quicker than a Pi 2), and click <strong>Request access</strong> within 3 minutes
+of power-on. You are in, with no PIN. This works only while no phone or browser is signed in; after that every
+other browser signs in the usual way, with the PIN shown at the top of the web settings, and phones need a code
+from <strong>Access</strong>. The factory reset PIN shows there too. A streamer set up for the app never lets a browser in
+without a PIN. To change the Wi-Fi later you need the app or SSH (<code>nmcli</code>); the web settings only show it.</p>
+<p><strong>Locked out</strong> (in either mode: a lost phone, browser data cleared, a new browser): shut the streamer down, put an
+empty file named <code>mucstreamer-signin</code> on the SD card's boot drive, and power on. The streamer unpairs every phone,
+signs every browser out and deletes the file; then, within 3 minutes, pair the first phone (App first-pairing mode) or
+sign in the first browser (Browser first-pairing mode). Another paired phone or signed-in browser can also let you
+back in with a code or PIN.</p>
+<p>The browser stays signed in until it goes 30 days without opening the web settings; on a browser-first streamer
+the last signed-in browser stays however long it goes unused. It is listed under
+PHONES in the app (marked browser) and under <strong>Access</strong> in the web settings; <strong>Remove</strong> signs it out.</p>
+<p><strong>Play music from the browser.</strong> <strong>Player</strong> opens first: the cover, the track, its format (while playing,
+what the sound card is sent), a position bar to drag, previous, play or pause, next, and the queue below.
+Click a queued track to play it, <strong>×</strong> to take it out, <strong>Clear</strong> (twice) to empty the queue. <strong>Music</strong> lists
+your libraries (the NAS); open folders down to an album. <strong>Play</strong>, <strong>Next</strong>
+and <strong>Queue</strong> at the top of an album play it now, after the current track, or at the end. Click a track to
+play the album from there, or <strong>⋯</strong> for Play next or Add to queue. The search box finds albums, artists and
+tracks on the NAS. <strong>Music › Anthology</strong> has the streamer's Anthology, the same lists as in the
+app, with the same tabs: <strong>Albums</strong>, <strong>Tracks</strong>, your own, and <strong>+</strong> for a new one. The heart on Player, beside an
+album's buttons or under a track's <strong>⋯</strong> adds or removes; once you have tabs of your own, it asks which. Drag a row and
+let go on a tab to move it there; to copy it, click twice and hold the second time, then drag. On a touch screen, hold the row
+first, as in the app. <strong>Edit</strong> shows a handle to drag each by, <strong>×</strong> to take it out, and <strong>Rename tab</strong> and <strong>Delete tab</strong>
+for your own. Dropbox albums and tracks are grey here: they play from the app.
+<strong>Music › Played Today</strong> lists what has played since 3:30 in the morning, as in the app: drag a row to <strong>Anthology</strong> or a tab
+of your own to move it there, or click twice and hold to copy it.
+The streamer fetches lists and covers for the page, and plays from the NAS
+itself; the browser never reaches the NAS. Not in the browser yet: Dropbox, moving music to another streamer,
+and controls on a phone's lock screen.</p>
+<p>Pages: <strong>Player</strong>, <strong>Music</strong>, <strong>Status</strong> (output format, software, temperature, power, storage, services),
+ <strong>Library</strong> (servers found and added; add a NAS),
+<strong>Device</strong> (name, Wi-Fi country, time zone, volume control), <strong>Network</strong>, <strong>Access</strong> (paired phones and signed-in browsers, a code
+to add a phone, certificates and their renewal, SSH keys), <strong>System</strong> (restart, shut down, logs, factory
+reset).</p>
+<p><strong>SSH</strong> (Access page): paste a public key (one line, <code>ssh-ed25519 AAAA… you@computer</code>) and click <strong>Add
+key</strong> to sign in as the streamer's login (<code>ssh login@name.local</code>, shown on the page). <strong>Remove</strong> drops a
+key. After a factory reset, add your key here again.</p>
+<h3 id="sound">Sound</h3>
+<p>The streamer plays each file in its own format: no resampling, mixer, volume or ReplayGain processing in
+its configuration. Now shows the format the sound card is sent.</p>
+<h4 id="volume-control">Volume control</h4>
+<p>Off unless you turn it on, for each streamer: <strong>VOLUME CONTROL</strong> on the status page in the app, or
+<strong>Device › Volume control</strong> in the web settings. While it is on, a volume slider shows under the play buttons,
+on <strong>NOW</strong> in the app and on <strong>Player</strong> in the browser.</p>
+<ul>
+<li><strong>Off:</strong> the player has no volume stage, so nothing scales the music. The amplifier sets the level.</li>
+<li><strong>On:</strong> the streamer scales every sample to the level. 16-bit music is sent as 24-bit, even at 100.</li>
+<li>Switching restarts the player, which interrupts the music. If music is playing below 100 when you turn it off, it is
+paused first, because the next sound is at full level: turn the amplifier down, then press play.</li>
+</ul>
+</section>
+
+</main>
+
+<footer>
+  <img class="signal" src="../assets/signal.webp" alt="">
+  <p>&copy; 2026 MUC &middot; <a href="https://github.com/mucmaster/mucstreamer">MUCstreamer source</a> &middot; <a href="https://apt.mucbits.ca/app/mucstreamer/" rel="noopener">Download Conductor (APK)</a> &middot; <a href="../privacy.html">Privacy</a> &middot; <a href="report.html">Report a problem</a></p>
+  <p class="fine">Raspberry Pi, HiFiBerry, Radxa, Spotify and Dropbox are trademarks of their owners. MUC is not affiliated with them.</p>
+  <p class="fine">Claude is an AI model made by Anthropic. MUC is independent and not affiliated with or endorsed by Anthropic.</p>
+</footer>
+
+</body>
+</html>
