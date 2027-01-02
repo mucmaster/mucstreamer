@@ -273,9 +273,10 @@ gold lights blinks in sequence while the music moves; the old cover slides away.
 is playing, its Now screen opens: the cover slides in and its name shows in place of NOW / LIBRARY /
 QUEUE for a moment. To cancel before tapping, tap the edge of the cover or press Back.
 
-The whole queue moves, in order, and the current track continues from the same second (it can land
+The queue moves, in order, and the current track continues from the same second (it can land
 up to about a second off). That streamer's own queue is replaced; the one you moved from keeps its
-queue, stopped. Not offered while another app is playing on the streamer.
+whole queue, stopped. Tracks the other streamer can't play are left out of the move. If it can't play the
+current track, its name is grey and says why. Not offered while another app is playing on the streamer.
 
 <p><img src="assets/app/15-move-before.webp" width="240" alt="Now playing on one streamer"> <img src="assets/app/16-move-swipe.webp" width="240" alt="Cover swiped aside: the other streamers to move to"></p>
 
